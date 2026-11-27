@@ -1,7 +1,3 @@
-<p align="center">
-  <img src="docs/assets/oice-banner.svg" alt="oice: learning to fight with a 14-frame delay" width="100%" />
-</p>
-
 # oice
 
 **A FightingICE agent trained from scratch with self-play reinforcement learning. It beats BlackMamba, the 2021 competition champion.**
