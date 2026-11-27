@@ -85,6 +85,23 @@ The diagram traces the pipeline from the official Java game to GPU training and 
 
 ## How it was trained
 
+<p align="center">
+  <a href="docs/assets/oice-training.mp4"><img src="docs/assets/oice-training.gif" alt="Animated overview of training: the Java game, the C engine, PufferLib's 3,840 parallel games, the league of opponents, league generations, and the result against BlackMamba" width="800" /></a>
+</p>
+
+<table>
+  <tr>
+    <td width="33%" valign="top"><img src="docs/assets/training/step-1.png" alt="Step 1: The real game" /><br /><sub><b>1 · The real game.</b> Every agent sees the fight 14 frames late.</sub></td>
+    <td width="33%" valign="top"><img src="docs/assets/training/step-2.png" alt="Step 2: Rewritten in C" /><br /><sub><b>2 · Rewritten in C.</b> Same rules, over a million frames a second.</sub></td>
+    <td width="33%" valign="top"><img src="docs/assets/training/step-3.png" alt="Step 3: 3,840 games at once" /><br /><sub><b>3 · 3,840 games at once.</b> PufferLib's GPU PPO trainer.</sub></td>
+  </tr>
+  <tr>
+    <td width="33%" valign="top"><img src="docs/assets/training/step-4.png" alt="Step 4: Who it fights" /><br /><sub><b>4 · Who it fights.</b> Itself, its past, and a league of 15.</sub></td>
+    <td width="33%" valign="top"><img src="docs/assets/training/step-5.png" alt="Step 5: League generations" /><br /><sub><b>5 · League generations.</b> Generation 1 stayed best and shipped.</sub></td>
+    <td width="33%" valign="top"><img src="docs/assets/training/step-6.png" alt="Step 6: Back in the real game" /><br /><sub><b>6 · Back in the real game.</b> +387 HP a game against BlackMamba.</sub></td>
+  </tr>
+</table>
+
 <p align="center"><img src="docs/assets/ship-recipe.svg" alt="How the agent was trained: its opponent mix, its league, and four league generations, of which the first is released" width="900" /></p>
 
 **Observation, actions, and network**

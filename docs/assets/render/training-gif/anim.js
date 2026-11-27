@@ -13,6 +13,7 @@ const SCENES = [
   { t0: 12.8, t1: 15.6, key: "Generations", step: "5", title: "League generations", cap: "Exploiters attack each champion; new champions train against everything so far." },
   { t0: 15.6, t1: 19.0, key: "BlackMamba", step: "6", title: "Back in the real game", cap: "One plain network, never trained against BlackMamba, in real time." },
 ];
+const SLOW = 1.5; SCENES.forEach(s => { s.t0 *= SLOW; s.t1 *= SLOW; });
 const T = SCENES[SCENES.length - 1].t1;
 const cv = document.getElementById("c"), g = cv.getContext("2d");
 const IMG = {};
