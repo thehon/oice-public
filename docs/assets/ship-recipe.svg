@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 470" width="960" height="470" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" role="img" aria-labelledby="t d">
-  <title id="t">How the shipped agent was trained</title>
-  <desc id="d">Each training game draws an opponent: 25% its current self, 37.5% a growing pool of its own snapshots sampled toward ones it loses to, 37.5% a fixed league of 15. The league holds the previous champion, four exploiters trained to beat it, six clones of competition bots and four scripted bots. The generation-one champion, trained 1.5 billion steps from scratch, is the shipped agent; three later generations scored lower.</desc>
+  <title id="t">How the released agent was trained</title>
+  <desc id="d">Each training game draws an opponent: 25% its current self, 37.5% a growing pool of its own snapshots sampled toward ones it loses to, 37.5% a fixed league of 15. The league holds the previous champion, four exploiters trained to beat it, six clones of competition bots and four scripted bots. The generation-one champion, trained 1.5 billion steps from scratch, is the released agent; three later generations scored lower.</desc>
   <style>
     .bg{fill:#ffffff}.ink{fill:#1f2328}.mute{fill:#59636e}.line{stroke:#d1d9e0}.arrow{stroke:#59636e;fill:none}
     .self{fill:#2f6fde}.pool{fill:#1a9e8f}.league{fill:#c2710c}.ship{fill:#1f883d}.dim{fill:#eaeef2}.dimtxt{fill:#59636e}
@@ -28,7 +28,7 @@
   <path class="arrow" stroke-width="1.5" d="M761 100 L761 140"/>
   <rect class="card" x="595" y="140" width="333" height="132" rx="8"/>
   <text class="ink b" x="611" y="164">The league</text>
-  <circle class="league" cx="617" cy="187" r="5"/><text class="ink s" x="630" y="191">Previous champion (first plain network of line 18)</text>
+  <circle class="league" cx="617" cy="187" r="5"/><text class="ink s" x="630" y="191">Previous champion (earlier plain network)</text>
   <circle class="league" cx="617" cy="209" r="5"/><text class="ink s" x="630" y="213">4 exploiters trained only to beat it</text>
   <text class="mute s" x="630" y="229">standard · defensive · aggressive · zoning</text>
   <circle class="league" cx="617" cy="249" r="5"/><text class="ink s" x="630" y="253">6 competition-bot clones · 4 scripted bots</text>
@@ -45,7 +45,7 @@
   <text class="ink h" x="32" y="334">3 · League generations</text>
   <rect class="ship" x="32" y="356" width="196" height="64" rx="8"/>
   <text x="46" y="382" fill="#fff" class="b">Generation 1 champion</text>
-  <text x="46" y="403" fill="#fff" class="s">Shipped · plain, no search</text>
+  <text x="46" y="403" fill="#fff" class="s">Released · plain, no search</text>
   <g>
     <path class="arrow" stroke-width="1.5" d="M232 388 L262 388"/><path class="arrow" stroke-width="1.5" d="M256 382 L262 388 L256 394"/>
     <rect class="dim" x="266" y="356" width="150" height="64" rx="8"/>

@@ -15,49 +15,49 @@
     <img src="docs/assets/oice-vs-blackmamba-highlights.gif" alt="Our agent (P1) knocking out BlackMamba (P2) at the end of three matches, FightingICE Java game, real time" width="768" />
   </a>
   <br />
-  <em>Our agent (P1) against BlackMamba (P2) in the FightingICE Java game, real time: the three match-ending rounds.<br />
-  <a href="docs/assets/oice-vs-blackmamba-highlights.mp4">Highlights of every round</a> · <a href="docs/assets/oice-vs-blackmamba-full.mp4">Three full games, unedited</a> · <a href="docs/FIGHT_DEMO.md">How they were chosen and recorded</a></em>
+  <em>Our agent (P1) vs. BlackMamba (P2) in the official FightingICE Java game, running in real time: the three match-ending rounds.<br />
+  <a href="docs/assets/oice-vs-blackmamba-highlights.mp4">All-round highlights (MP4)</a> · <a href="docs/assets/oice-vs-blackmamba-full.mp4">Three full games, unedited (MP4)</a> · <a href="docs/FIGHT_DEMO.md">How they were chosen and recorded</a></em>
 </p>
 
 ---
 
-FightingICE is the fighting game of the IEEE Conference on Games AI competition. Every agent sees the fight **14 frames late**, about a quarter of a second, so it must act on where its opponent was, not where it is. BlackMamba won the 2021 competition and beat every agent we built until this one.
+[FightingICE](https://github.com/TeamFightingICE/FightingICE) is a 2D fighting game used for the IEEE Conference on Games AI competition. Each match runs three 60-second rounds at 60 FPS, with 400 HP per round. Every agent receives game state **14 frames late** (nearly a quarter of a second), so it must act on where the opponent *was*, not where they are. BlackMamba won the 2021 competition and beat every agent we built until this one.
 
-Our agent is a single small neural network. It plays from the game state alone, with no look-ahead search and no hand-written rules, and it never met BlackMamba in training.
+Because the official Java game is too slow for billions of training steps, we rewrote its combat engine in C, trained a single small neural network from scratch with self-play in [PufferLib](https://github.com/PufferAI/PufferLib), and evaluated it back inside the real Java game. At play time it acts from the delayed game state alone, with no look-ahead search and no hand-written rules, and it never met BlackMamba during training.
 
-| Opponent | Mode | Games | Won | HP margin per game [95% CI] |
-| --- | --- | ---: | ---: | ---: |
-| **BlackMamba** (2021 #1) | real time | 400 | **88%** | **+387** [+361, +413] |
-| | input-synced | 400 | **91%** | **+409** [+384, +434] |
-| BlackMamba, our agent as player 2 | real time | 400 | **87%** | **+354** [+330, +378] |
-| | input-synced | 400 | **87%** | **+353** [+326, +379] |
-| Eight other competition bots (2018–2021) | real time | 800 | **100%** | +1,002 to +1,130 per bot |
-| The same eight, our agent as player 2 | real time | 800 | **100%** | +1,013 to +1,116 per bot |
-| *For comparison: BlackMamba vs our previous agent* | input-synced | 400 | | −99 [−139, −59] |
+| Opponent | Side | Mode | Games | Won | HP margin per game [95% CI] |
+| --- | :---: | --- | ---: | ---: | ---: |
+| **BlackMamba** (2021 #1) | P1 | real time | 400 | **88%** | **+387** [+361, +413] |
+| **BlackMamba** (2021 #1) | P1 | input-synced | 400 | **91%** | **+409** [+384, +434] |
+| **BlackMamba** (2021 #1) | P2 | real time | 400 | **87%** | **+354** [+330, +378] |
+| **BlackMamba** (2021 #1) | P2 | input-synced | 400 | **87%** | **+353** [+326, +379] |
+| Eight other competition bots (2018–2021) | P1 | real time | 800 | **100%** | +1,002 to +1,130 per bot |
+| Eight other competition bots (2018–2021) | P2 | real time | 800 | **100%** | +1,013 to +1,116 per bot |
 
-- **HP margin:** HP dealt minus HP taken, summed over a game's three rounds. A game is won by winning two of its rounds.
-- **Real time:** the game never waits for either agent. **Input-synced:** it waits for both.
-- **Fixed in advance:** the audit's games, seeds and pass rules were committed before its first game. BlackMamba was never used to train or select anything.
+- **HP margin:** HP dealt minus HP taken, summed over a game's three rounds (maximum ±1,200 HP; +387 is roughly a full health bar ahead per match). A game is won by taking two rounds.
+- **Real time vs. input-synced:** In real time (the official competition setting), the game runs at 60 FPS and never waits for either agent. In input-synced mode, it waits for both agents each frame.
+- **Baseline comparison:** Our previous best agent lost to BlackMamba by **−99** [−139, −59] HP per game over 400 input-synced games.
+- **Pre-registered evaluation:** All evaluation games, seeds, and pass criteria were committed in git before running a single match.
 
-[JOURNEY.md](JOURNEY.md) tells how we got here, dead ends included. [FINDINGS.md](FINDINGS.md) holds every number.
+For the full story (dead ends included), see the chronological research log in [JOURNEY.md](JOURNEY.md). Every measurement and experimental record lives in [FINDINGS.md](FINDINGS.md).
 
 ## Try it yourself
 
-The arena is packaged as two environments on the [Prime Intellect Environments Hub](https://app.primeintellect.ai/dashboard/environments), built on [Verifiers](https://github.com/PrimeIntellect-ai/verifiers). Both use our C simulator, frozen opponents from the research, our scoring and an HTML replay viewer.
+We packaged the C simulator, a suite of fixed opponents from this project, our scoring, and an HTML replay viewer as two environments on the [Prime Intellect Environments Hub](https://app.primeintellect.ai/dashboard/environments), built on [Verifiers](https://github.com/PrimeIntellect-ai/verifiers):
 
-| Hub | Environment | The question | The agent's task |
+| Hub | Environment | Question | Task |
 | --- | --- | --- | --- |
-| <a href="https://app.primeintellect.ai/dashboard/environments/thehon/oice-env"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/prime-intellect-dark.svg" /><img src="docs/assets/prime-intellect-light.svg" alt="Prime Intellect" height="14" /></picture></a> | [**oice-env**](https://app.primeintellect.ai/dashboard/environments/thehon/oice-env) | Can a coding agent write a fighter? | Write a Python controller, test it against frozen opponents, submit one |
-| <a href="https://app.primeintellect.ai/dashboard/environments/thehon/oice-rl-training"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/prime-intellect-dark.svg" /><img src="docs/assets/prime-intellect-light.svg" alt="Prime Intellect" height="14" /></picture></a> | [**oice-rl-training**](https://app.primeintellect.ai/dashboard/environments/thehon/oice-rl-training) | Can a coding agent train a fighter? | Write the learning code, train within a fixed compute budget, submit a policy |
+| <a href="https://app.primeintellect.ai/dashboard/environments/thehon/oice-env"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/prime-intellect-dark.svg" /><img src="docs/assets/prime-intellect-light.svg" alt="Prime Intellect" height="14" /></picture></a> | [**oice-env**](https://app.primeintellect.ai/dashboard/environments/thehon/oice-env) | Can a coding agent write a fighter? | Write a Python controller, test it against fixed opponents, and submit one |
+| <a href="https://app.primeintellect.ai/dashboard/environments/thehon/oice-rl-training"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/prime-intellect-dark.svg" /><img src="docs/assets/prime-intellect-light.svg" alt="Prime Intellect" height="14" /></picture></a> | [**oice-rl-training**](https://app.primeintellect.ai/dashboard/environments/thehon/oice-rl-training) | Can a coding agent train a fighter? | Write the training code, train under a fixed compute budget, and submit a policy |
 
 ```sh
 prime env install thehon/oice-env@0.1.0rc16 --prerelease
 prime env install thehon/oice-rl-training@0.1.0rc10 --prerelease
 ```
 
-The opponents' weights come from the [`oice-env-weights-v1`](https://github.com/thehon/oice-public/releases/tag/oice-env-weights-v1) release and the character tables from FightingICE's own v7.1 release; the [oice-env page](https://app.primeintellect.ai/dashboard/environments/thehon/oice-env) lists the commands that prepare them.
+Opponent weights come from the [`oice-env-weights-v1`](https://github.com/thehon/oice-public/releases/tag/oice-env-weights-v1) release and character data comes from FightingICE v7.1; the [oice-env page](https://app.primeintellect.ai/dashboard/environments/thehon/oice-env) lists the setup commands.
 
-`oice-env` also works as a plain RL environment. `FightingEnv` and the batched `VecFightingEnv` provide reset and step with delayed observations, legal-action masks and a damage reward. The hardest built-in opponent, `policy-s58`, is the agent in the video.
+You can also use `oice-env` directly as a standalone RL environment. `FightingEnv` (and the batched `VecFightingEnv`) expose `reset` and `step` with 14-frame delayed observations, legal-action masks, and HP-difference rewards. Its strongest built-in opponent, `policy-s58`, is the agent in the video above.
 
 ```python
 from oice_env import FightingEnv
@@ -70,51 +70,38 @@ finally:
     env.close()
 ```
 
-The environments include no competition agents, BlackMamba among them, so their scores are not comparable with the table above.
+Note: we don't redistribute third-party competition bots (including BlackMamba), so scores in these environments aren't directly comparable to the benchmark table above.
 
 ## How it fits together
 
 <p align="center"><img src="docs/assets/oice-overview.svg" alt="System map: the FightingICE Java game, our C simulator and PufferLib training, with numbered arrows from the game's rules to the BlackMamba audit and the Prime Intellect environments" width="900" /></p>
 
-1. **Rules rewritten.** FightingICE 7.1's combat is rebuilt in C in [`engine/`](engine/), fast enough to train on.
-2. **Checked against the game.** Recorded Java games become golden fixtures, and the C engine must reproduce them frame by frame.
-3. **Wrapped for PufferLib.** [`env/ocean/fice`](env/ocean/fice/) exposes the engine as a PufferLib environment, with thousands of games in parallel and the 14-frame delay built in.
-4. **Real bots, cloned.** 3,500 Java games recorded through the bridge train imitation clones of six competition bots, which join the training league.
-5. **Weights exported.** The trained network is written out as a small weights file that our C inference code runs on one CPU core.
-6. **Into the real game.** The [bridge](bridge/README.md) plays that network inside the Java game, under the same delay, in real time.
-7. **The audit.** Pre-registered games against BlackMamba, which never took part in training or selection.
-8. **Shared.** The same simulator and frozen policies, the shipped one included, are packaged as the two Prime Intellect environments above.
+The diagram traces the pipeline from the official Java game to GPU training and back:
 
-## The recipe
+- **C combat simulator ([`engine/`](engine/)):** Reimplements FightingICE 7.1's combat physics fast enough for large-scale RL, checked frame-for-frame against recorded Java matches in [`fixtures/`](fixtures/README.md) *(steps 1–2)*.
+- **Parallel RL training ([`env/ocean/fice/`](env/ocean/fice/)):** Wraps the C engine as a PufferLib environment running thousands of delayed games in parallel, alongside imitation clones of six competition bots learned from 3,500 recorded Java games *(steps 3–4)*.
+- **Real-time Java bridge ([`bridge/`](bridge/README.md)):** Exports the trained weights to a small file, runs inference in C on a single CPU core, and plays inside the official Java game for the held-out BlackMamba evaluation *(steps 5–7)*.
+- **Public benchmarks:** Packages the same simulator and trained policies into the two Prime Intellect environments above *(step 8)*.
 
-<p align="center"><img src="docs/assets/ship-recipe.svg" alt="How the agent was trained: its opponent mix, its league, and four league generations, of which the first is shipped" width="900" /></p>
+## How it was trained
 
-**What it sees and does**
-- **Input:** 752 numbers per decision: both fighters' positions, states, HP, energy and projectiles, its own recent keys and a few older snapshots. The game data is 14 frames old; the one live input is whether its own fighter can act now.
-- **Output:** one of 46 moves, chosen whenever its fighter can take a new command, as the game's CommandCenter does.
-- **Network:** a residual MLP, 4 blocks of 512 units, about 1 ms per decision on one CPU core.
-- **At play time:** it samples a move. No search.
+<p align="center"><img src="docs/assets/ship-recipe.svg" alt="How the agent was trained: its opponent mix, its league, and four league generations, of which the first is released" width="900" /></p>
 
-**Who it trains against**
+**Observation, actions, and network**
+- **Input:** 752 features per decision: both fighters' positions, states, HP, energy, and projectiles, plus the agent's own recent actions and a few older snapshots. All game state is 14 frames old; the only live input is whether our fighter can act right now.
+- **Output:** One of 46 moves, sampled whenever the fighter can accept a new command. No search at play time.
+- **Model:** A 4-block, 512-unit residual MLP that takes about 1 ms per decision on a single CPU core.
 
-| Share | Opponent |
-| ---: | --- |
-| 25% | Its current self |
-| 37.5% | Its own past snapshots: a growing pool, weighted toward those it loses to |
-| 37.5% | A fixed league of 15 |
+**Training setup and what mattered**
+- **Algorithm:** PPO with the Muon optimiser across 3,840 parallel games for 1.5 billion steps from scratch, rewarded purely on HP difference.
+- **Opponent mix:** Each game samples from the agent's current self (25%), a growing pool of its own past snapshots weighted toward ones it loses to (37.5%), and a fixed 15-opponent league (37.5%): a prior plain-network champion, four style-specific exploiters (standard, defensive, aggressive, and zoning, each trained for 300M steps only to beat it), six competition-bot clones, and four scripted bots.
+- **Keeping play varied:** An entropy coefficient of `0.02` was critical. Lower values collapsed the policy to near-fixed play within 65M steps.
+- **Handling the 14-frame delay:** During training only, the critic sees the true, undelayed game state, and an auxiliary head predicts what the opponent is doing right now.
 
-The league holds the previous champion; four exploiters, each trained for 300M steps only to beat it, in standard, defensive, aggressive and zoning styles; imitation clones of six competition bots, learned from 3,500 recorded Java games; and four scripted bots.
+**Why Generation 1?** Following [PSRO](https://arxiv.org/abs/1711.00832), we ran four generations of league training: after each champion, we trained fresh exploiters against it and trained new champion seeds from scratch against the expanded league. Surprisingly, Generations 2–4 all lost head-to-head to Generation 1 (by 160–283 HP), so Generation 1 is the agent we release, and any future candidate has to beat the incumbent directly.
 
-**How it learns**
-- **Algorithm:** PPO with the Muon optimiser, 3,840 parallel games, 1.5 billion steps from scratch.
-- **Entropy 0.02:** keeps play varied. Lower values collapsed the policy to near-fixed play within 65M steps.
-- **Critic:** sees the true, undelayed game state, during training only.
-- **Auxiliary head:** predicts what the opponent is doing right now.
-- **Reward:** the HP difference.
-
-**How it was chosen.** The league runs in generations, following [PSRO](https://arxiv.org/abs/1711.00832): train exploiters against the current champion, then train new champion seeds against everything so far. We ran four generations. Every later champion lost head to head to the first, by 160–283 HP, so a new champion must now beat the incumbent directly.
-
-**Where the ideas came from**
+<details>
+<summary><strong>Where the ideas came from (9 papers)</strong></summary>
 
 | Ingredient | Inspiration |
 | --- | --- |
@@ -128,38 +115,41 @@ The league holds the previous champion; four exploiters, each trained for 300M s
 | Delay in fighting games | [Firoiu et al.](https://arxiv.org/abs/1810.07286) (2018) |
 | Confidence intervals over seeds and games | [Agarwal et al.](https://arxiv.org/abs/2108.13264) (NeurIPS 2021) |
 
+</details>
+
 ## How we kept ourselves honest
 
-- **BlackMamba is held out.** Never a training opponent, never a selection metric. Each candidate gets one audit, with games, seeds and verdicts committed in advance.
-- **Real time is measured alone.** Real-time games run on an otherwise idle machine. A batch in which our agent is late on more than 0.5% of frames does not count.
-- **Every number has a record.** [FINDINGS.md](FINDINGS.md) names each result's checkpoint, seeds, games and scorer, including the many results that went against us.
+- **BlackMamba stayed strictly held out.** Never a training opponent and never a selection metric. Each candidate gets a single pre-registered evaluation with games, seeds, and verdicts committed in advance.
+- **Real time was measured on an idle machine.** Any batch in which our agent was late on more than 0.5% of frames didn't count (our final runs had 0.0% late frames).
+- **Negative results are kept alongside wins.** [FINDINGS.md](FINDINGS.md) records every checkpoint, seed, game count, and scorer, including the many experiments that went against us.
 
 ## Run the research stack
 
-You need a C/C++ toolchain and Python; the Java-game checks need a JDK; training needs Linux and CUDA.
+Prerequisites: a C/C++ toolchain and Python (plus a JDK for Java-game checks, and Linux + CUDA for training).
 
 ```sh
-make fetch            # pinned upstream dependencies and game resources
-make venv             # research Python environment
-make -C engine test   # native engine tests
-make gate             # full local validation (long)
+make fetch            # fetch pinned upstream dependencies and game resources
+make venv             # create the research Python environment
+make -C engine test   # run native C engine tests
+make gate             # run the full local validation suite (long)
 ```
 
-To watch a policy in the Java game, start with the [bridge guide](bridge/README.md) and the [local viewing notes](RUNNING_LOCALLY.md). The [GPU runbook](RUNNING_ON_GPU.md#the-pre-flight) covers how training runs are pinned, launched, collected and judged.
+- **Watch a policy play in the Java game:** start with the [bridge guide](bridge/README.md) and the [local viewing notes](RUNNING_LOCALLY.md).
+- **Train on GPUs:** see the [GPU runbook](RUNNING_ON_GPU.md#the-pre-flight) for how training runs are pinned, launched, collected, and judged.
 
 ## Repository
 
 | Path | Contents |
 | --- | --- |
-| [`engine/`](engine/) | C combat engine, policy inference, scripted bots, search, tests |
+| [`engine/`](engine/) | C combat engine, policy inference, scripted bots, search, and tests |
 | [`env/ocean/fice/`](env/ocean/fice/) | PufferLib environment wrapper |
-| [`bridge/`](bridge/README.md) | Runs our agent inside the Java game |
-| [`tools/`](tools/) | Build, training, evaluation and analysis tools |
+| [`bridge/`](bridge/README.md) | Runs our agent inside the official Java game |
+| [`tools/`](tools/) | Build, training, evaluation, and analysis tools |
 | [`sweeps/`](sweeps/) | Experiment configurations and source pins |
-| [`eval/`](eval/README.md) | Evaluation code and the audit records |
-| [`fixtures/`](fixtures/README.md) | Reference trajectories from the Java game |
-| [JOURNEY.md](JOURNEY.md) | The story, in order |
-| [FINDINGS.md](FINDINGS.md) | Every measurement and verdict |
+| [`eval/`](eval/README.md) | Evaluation code and pre-registered audit records |
+| [`fixtures/`](fixtures/README.md) | Reference trajectories recorded from the Java game |
+| [JOURNEY.md](JOURNEY.md) | Chronological research log, dead ends included |
+| [FINDINGS.md](FINDINGS.md) | Full experimental record, numbers, and verdicts |
 
 ## Acknowledgements
 
