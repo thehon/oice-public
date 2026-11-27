@@ -14,7 +14,6 @@
   <a href="https://app.primeintellect.ai/dashboard/environments/thehon/oice-rl-training"><img src="https://img.shields.io/badge/Prime%20Intellect-oice--rl--training-0a7d5a" alt="Prime Intellect: oice-rl-training" /></a>
 </p>
 
-<!-- DRAFT: Henry picks the hero GIF: highlights (below) or full (docs/assets/oice-vs-blackmamba-full.gif). -->
 <p align="center">
   <a href="docs/assets/oice-vs-blackmamba-highlights.mp4">
     <img src="docs/assets/oice-vs-blackmamba-highlights.gif" alt="Highlights: the three match-ending knockouts of our agent (P1) against BlackMamba (P2), FightingICE Java game, real time" width="768" />
@@ -57,7 +56,7 @@ prime env install thehon/oice-env@0.1.0rc16 --prerelease
 prime env install thehon/oice-rl-training@0.1.0rc10 --prerelease
 ```
 
-The policies, `policy-s58` included, come from the [`oice-env-weights-v1`](https://github.com/thehon/oice/releases/tag/oice-env-weights-v1) release, and the character tables from FightingICE's own v7.1 release. The [oice-env README](https://github.com/thehon/oice/blob/env-e31-ship/environments/oice/README.md#install-and-prepare-the-arena) has the five commands that prepare them.
+The policies, `policy-s58` included, come from the [`oice-env-weights-v1`](https://github.com/thehon/oice-public/releases/tag/oice-env-weights-v1) release, and the character tables from FightingICE's own v7.1 release. The [oice-env README](https://github.com/thehon/oice/blob/env-e31-ship/environments/oice/README.md#install-and-prepare-the-arena) has the five commands that prepare them.
 
 ```python
 from oice_env import FightingEnv

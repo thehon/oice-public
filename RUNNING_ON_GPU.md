@@ -239,8 +239,8 @@ python3 --version              # 3.12
 Missing NCCL on a Debian/Ubuntu image is usually `libnccl2 libnccl-dev` from
 the CUDA repo keyed to the image's Ubuntu base.
 
-**Credentials:** the repo is private. Use a short-lived token or a deploy key
-you delete afterwards — a rented box is someone else's machine, and shell
+**Credentials:** cloning needs none. To push results from a box, use a
+short-lived token or a deploy key you delete afterwards — a rented box is someone else's machine, and shell
 history outlives your session.
 
 ---
@@ -248,7 +248,7 @@ history outlives your session.
 ## Step 1 · Clone and fetch
 
 ```sh
-git clone https://github.com/thehon/oice.git
+git clone https://github.com/thehon/oice-public.git oice
 cd oice
 make fetch          # game, resources, parsson; verifies sha256 and both commit pins
 make venv           # pyftg, grpcio, protobuf
