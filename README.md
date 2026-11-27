@@ -72,6 +72,19 @@ finally:
 
 The environments include no competition agents, BlackMamba among them, so their scores are not comparable with the table above.
 
+## How it fits together
+
+<p align="center"><img src="docs/assets/oice-overview.svg" alt="System map: the FightingICE Java game, our C simulator and PufferLib training, with numbered arrows from the game's rules to the BlackMamba audit and the Prime Intellect environments" width="900" /></p>
+
+1. **Rules rewritten.** FightingICE 7.1's combat is rebuilt in C in [`engine/`](engine/), fast enough to train on.
+2. **Checked against the game.** Recorded Java games become golden fixtures, and the C engine must reproduce them frame by frame.
+3. **Wrapped for PufferLib.** [`env/ocean/fice`](env/ocean/fice/) exposes the engine as a PufferLib environment, with thousands of games in parallel and the 14-frame delay built in.
+4. **Real bots, cloned.** 3,500 Java games recorded through the bridge train imitation clones of six competition bots, which join the training league.
+5. **Weights exported.** The trained network is written out as a small weights file that our C inference code runs on one CPU core.
+6. **Into the real game.** The [bridge](bridge/README.md) plays that network inside the Java game, under the same delay, in real time.
+7. **The audit.** Pre-registered games against BlackMamba, which never took part in training or selection.
+8. **Shared.** The same simulator and frozen policies, the shipped one included, are packaged as the two Prime Intellect environments above.
+
 ## The recipe
 
 <p align="center"><img src="docs/assets/ship-recipe.svg" alt="How the agent was trained: its opponent mix, its league, and four league generations, of which the first is shipped" width="900" /></p>
