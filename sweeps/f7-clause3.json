@@ -1,0 +1,34 @@
+{
+  "note": "PHASE7 Task 47, the clause-3 run, on Henry's go. One arm: seed 73, delay 8, 100M, the committed pool. Training is about ninety seconds; the ladder is 30 to 50 minutes; the match is 500 episodes per seat order plus the self-check, on the box after the ladder, detached. wall_clock_s is training only. The rental's --hours must cover the ladder and the match; the sweep default of 4 does. The final checkpoint sha decides whose milestone this is: 1993268a… means it is f7-11-d8's, anything else means this run is the policy the verdict is about. base_commit must be the commit that contains the Task 47 tooling before the go; 9906050 does not.",
+  "base_commit": "3ee39c97172c0b25a3159eceb81c057f46abde6d",
+  "arms": [
+    {
+      "id": "f7-c3-d8-s73",
+      "match": true,
+      "wall_clock_s": 860,
+      "overrides": {
+        "env.delay": "8",
+        "base.seed": "73",
+        "train.total_timesteps": "100000000"
+      },
+      "proposal": {
+        "hypothesis": "Seed 73 at delay 8 and 100M with the committed pool learns: its rung-8 margin increases against the shakedown that did not.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "f7-shakedown"
+        },
+        "parent": "f7-11-d8",
+        "replication": true,
+        "proposer": "grok-4.7, ahead of Henry's go",
+        "rationale": "This is the clause-3 run. Clauses 1, 2, 4 and 6 are already recorded for f7-11-d8. The sweep keeps the final checkpoint and the one before it, and the match is those two, 500 episodes per seat order, on the box after the ladder. The checkpoint sha decides whose milestone it is: if the final sha is 1993268a… the milestone belongs to f7-11-d8 and clause 3 is its; if it does not, this run is the policy the verdict is about and its ladder gives clauses 1 and 2. The committed pool is the ini's, so selfplay is not overridden. Builds on f7-11-d8.",
+        "overrides": {
+          "env.delay": "8",
+          "base.seed": "73",
+          "train.total_timesteps": "100000000"
+        }
+      }
+    }
+  ]
+}

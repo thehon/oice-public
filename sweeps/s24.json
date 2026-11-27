@@ -1,0 +1,105 @@
+{
+  "note": "Stage 8 Task 8.5x: three exploiters of s23-gen2-d8-s77@299892736, the s6 overrides, fast ladder, panel v4. Part of Task 8.5, approved by Henry 2026-10-13.",
+  "base_commit": "627a2fc80ff006c9653ebd49bbae13ce1475d102",
+  "arms": [
+    {
+      "id": "s24-exp-s77-s91",
+      "match": true,
+      "wall_clock_s": 5400,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "base.seed": "91",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_run": "s23-gen2-d8-s77@299892736"
+      },
+      "proposal": {
+        "hypothesis": "A fresh policy trained for 100M steps only against the frozen s23-gen2-d8-s77@299892736 finds a counter-strategy that beats it head to head, but by less than 8.2's exploiters beat s19-pfsp300m-d8-s76.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "decrease",
+          "vs": "s23-gen2-d8-s77"
+        },
+        "parent": "s23-gen2-d8-s77",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Task 8.5 (8.5x)",
+        "rationale": "Task 8.5x, pre-registered in ARCHITECTURE_IMPLEMENTATION.md: three exploiters of the best gen-2 seed, exactly as 8.2 (eval_match.py, 500 episodes per order, delay 14). 8.2's verdict rule applies. Third primary: their mean head-to-head M against gen 2 is below the 8.2 exploiters' mean against s19 (+247, -99, +54), Welch over the three each.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "base.seed": "91",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_run": "s23-gen2-d8-s77@299892736"
+        }
+      }
+    },
+    {
+      "id": "s24-exp-s77-s92",
+      "match": true,
+      "wall_clock_s": 5400,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "base.seed": "92",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_run": "s23-gen2-d8-s77@299892736"
+      },
+      "proposal": {
+        "hypothesis": "A fresh policy trained for 100M steps only against the frozen s23-gen2-d8-s77@299892736 finds a counter-strategy that beats it head to head, but by less than 8.2's exploiters beat s19-pfsp300m-d8-s76.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "decrease",
+          "vs": "s23-gen2-d8-s77"
+        },
+        "parent": "s23-gen2-d8-s77",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Task 8.5 (8.5x)",
+        "rationale": "Task 8.5x, pre-registered in ARCHITECTURE_IMPLEMENTATION.md: three exploiters of the best gen-2 seed, exactly as 8.2 (eval_match.py, 500 episodes per order, delay 14). 8.2's verdict rule applies. Third primary: their mean head-to-head M against gen 2 is below the 8.2 exploiters' mean against s19 (+247, -99, +54), Welch over the three each.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "base.seed": "92",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_run": "s23-gen2-d8-s77@299892736"
+        }
+      }
+    },
+    {
+      "id": "s24-exp-s77-s93",
+      "match": true,
+      "wall_clock_s": 5400,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "base.seed": "93",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_run": "s23-gen2-d8-s77@299892736"
+      },
+      "proposal": {
+        "hypothesis": "A fresh policy trained for 100M steps only against the frozen s23-gen2-d8-s77@299892736 finds a counter-strategy that beats it head to head, but by less than 8.2's exploiters beat s19-pfsp300m-d8-s76.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "decrease",
+          "vs": "s23-gen2-d8-s77"
+        },
+        "parent": "s23-gen2-d8-s77",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Task 8.5 (8.5x)",
+        "rationale": "Task 8.5x, pre-registered in ARCHITECTURE_IMPLEMENTATION.md: three exploiters of the best gen-2 seed, exactly as 8.2 (eval_match.py, 500 episodes per order, delay 14). 8.2's verdict rule applies. Third primary: their mean head-to-head M against gen 2 is below the 8.2 exploiters' mean against s19 (+247, -99, +54), Welch over the three each.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "base.seed": "93",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_run": "s23-gen2-d8-s77@299892736"
+        }
+      }
+    }
+  ]
+}

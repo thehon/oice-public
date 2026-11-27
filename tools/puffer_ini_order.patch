@@ -1,0 +1,59 @@
+--- a/src/pufferl.cu
++++ b/src/pufferl.cu
+@@ -2984,6 +2984,23 @@
+     return r;
+ }
+ 
++// F7 Task 17a. Write <run_id>.ini as soon as the config is resolved, and
++// again after training. A killed arm otherwise leaves the same absence as
++// an arm that never started, and box_collect refuses both. The second write
++// is the same bytes again.
++static void write_run_ini(Ini* ini, const char* log_dir, const char* run_id) {
++    char log_path[4096];
++    snprintf(log_path, sizeof(log_path), "%s/%s.ini", log_dir, run_id);
++    FILE* fp = fopen(log_path, "w");
++    if (!fp) {
++        fprintf(stderr, "failed to open %s for writing\n", log_path);
++        exit(1);
++    }
++    fprintf(fp, "# PufferLib log v1\n");
++    puf_ini_write(fp, ini);
++    fclose(fp);
++}
++
+ TrainResult run_train(Ini* ini, TrainContext* ctx) {
+     int use_selfplay = puf_ini_get(ini, "selfplay", "enabled");
+     if (!use_selfplay) {
+@@ -3024,6 +3041,7 @@
+     if (ctx->artifact_owner) {
+         mkdir_p(checkpoint_dir);
+         mkdir_p(log_dir);
++        write_run_ini(ini, log_dir, run_id);
+     }
+ 
+     PuffeRL* pufferl = create_pufferl(ini, ctx);
+@@ -3273,11 +3291,7 @@
+     char log_path[4096];
+     snprintf(log_path, sizeof(log_path), "%s/%s.ini", log_dir, run_id);
+     if (ctx->artifact_owner) {
+-        FILE* fp = fopen(log_path, "w");
+-        assert(fp && "failed to open log for writing");
+-        fprintf(fp, "# PufferLib log v1\n");
+-        puf_ini_write(fp, ini);
+-        fclose(fp);
++        write_run_ini(ini, log_dir, run_id);
+     }
+ 
+     // Final Protein point (points=1): bot ladder > pool match > train curve.
+@@ -3390,7 +3404,10 @@
+         assert(log_history.size == 0 || dict_find(&last_log, target_key));
+         puf_log_history_add(&log_history, &last_log);
+         FILE* fp = fopen(log_path, "a");
+-        assert(fp && "failed to open log for writing");
++        if (!fp) {
++            fprintf(stderr, "failed to open %s for writing\n", log_path);
++            exit(1);
++        }
+         fprintf(fp, "\n[metrics]\n");
+ 
+         // Last snapshot keys (train + selfplay eval overlays).

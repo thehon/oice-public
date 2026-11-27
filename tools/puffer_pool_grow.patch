@@ -1,0 +1,186 @@
+--- a/src/pufferl.cu
++++ b/src/pufferl.cu
+@@ -2850,6 +2850,8 @@
+     unsigned int rng;
+     char (*pool)[SELFPLAY_PATH_MAX];
+     int pool_size;
++    int pinned; // Task 7.4a. Entries below this index are not evicted.
++    int slot_is_bot[SELFPLAY_MAX_HIST];
+     SelfplayHist hist[SELFPLAY_MAX_HIST];
+ } Selfplay;
+ 
+@@ -2858,15 +2860,27 @@
+         if (strcmp(sp->pool[i], path) == 0) return;
+     }
+     if (sp->pool_size == sp->max_size) {
+-        memmove(sp->pool, sp->pool + 1, (sp->max_size - 1) * sizeof(*sp->pool));
++        int evict = sp->pinned;
++        if (evict < 0) evict = 0;
++        if (evict >= sp->pool_size) return;
++        memmove(sp->pool + evict, sp->pool + evict + 1,
++            (sp->pool_size - evict - 1) * sizeof(*sp->pool));
+         sp->pool_size--;
+     }
+     snprintf(sp->pool[sp->pool_size++], sizeof(sp->pool[0]), "%s", path);
+ }
+ 
+ const char* selfplay_sample(Selfplay* sp) {
+-    int idx = (int)(rand_r(&sp->rng) % (unsigned int)sp->pool_size);
+-    return sp->pool[idx];
++    if (sp->pool_size <= 0) {
++        fprintf(stderr, "selfplay: the pool is empty\n");
++        exit(1);
++    }
++    for (int n = 0; n < sp->pool_size; n++) {
++        int idx = (int)(rand_r(&sp->rng) % (unsigned int)sp->pool_size);
++        if (strncmp(sp->pool[idx], "bot:", 4) != 0) return sp->pool[idx];
++    }
++    fprintf(stderr, "selfplay: the pool has no policy checkpoint\n");
++    exit(1);
+ }
+ 
+ typedef struct {
+@@ -3555,6 +3569,7 @@
+             exit(1);
+         }
+     }
++    int grow = 0;
+     if (!use_selfplay) {
+         puf_ini_put(ini, "vec.num_policies", "1");
+         puf_ini_put(ini, "vec.hist_policy_percent", "0");
+@@ -3607,7 +3622,20 @@
+         selfplay.num_hist = pufferl->num_policies - 1;
+         assert(selfplay.num_hist > 0 && selfplay.num_hist <= SELFPLAY_MAX_HIST
+             && "selfplay requires num_policies in 2..SELFPLAY_MAX_HIST+1");
+-        selfplay.max_size = puf_ini_get(ini, "selfplay", "max_size");
++        // Task 7.4a. frozen is today's pool. grow starts from the same
++        // frozen_path list and appends this run's checkpoints.
++        const char* pool_mode = puf_ini_get_str(ini, "selfplay", "pool_mode");
++        grow = pool_mode && strcmp(pool_mode, "grow") == 0;
++        if (pool_mode && pool_mode[0] && strcmp(pool_mode, "frozen") != 0 && !grow) {
++            fprintf(stderr, "selfplay.pool_mode %s is not frozen or grow\n", pool_mode);
++            exit(1);
++        }
++        if (grow) {
++            double cap = puf_ini_get(ini, "selfplay", "pool_capacity");
++            selfplay.max_size = cap > 0 ? (int)cap : 64;
++        } else {
++            selfplay.max_size = puf_ini_get(ini, "selfplay", "max_size");
++        }
+         assert(selfplay.max_size > 0 && "selfplay.max_size must be positive");
+         selfplay.pool = (char (*)[SELFPLAY_PATH_MAX])calloc(
+             selfplay.max_size, sizeof(*selfplay.pool));
+@@ -3618,6 +3646,11 @@
+         // Task 6.2a. The pool is the frozen checkpoint list. This run's
+         // own saves stay on disk and never enter the pool. N = 1 keeps
+         // the single-path line. N > 1 prints one line per slot.
++        // Task 7.4a. grow without a frozen list is plain self-play.
++        if (grow && !frozen) {
++            fprintf(stderr, "selfplay.pool_mode grow needs selfplay.frozen_path\n");
++            exit(1);
++        }
+         if (frozen) {
+             if (pufferl->vec->hist_envs < 2
+                     || pufferl->vec->learner_seat0 < 1
+@@ -3630,28 +3663,50 @@
+                 exit(1);
+             }
+             if (frozen_count == 1) {
+-                selfplay_add_checkpoint(&selfplay, frozen_paths[0]);
++                // A bot token is a slot, not a weights file. grow must not
++                // sample it: pufferl_load_policy would fopen "bot:8".
++                if (!(grow && strncmp(frozen_paths[0], "bot:", 4) == 0)) {
++                    selfplay_add_checkpoint(&selfplay, frozen_paths[0]);
++                }
+                 printf("selfplay frozen_path %s pool=1 learner_seat0=%d learner_seat1=%d\n",
+                     frozen_paths[0], pufferl->vec->learner_seat0, pufferl->vec->learner_seat1);
+             } else {
+                 for (int i = 0; i < frozen_count; i++) {
+-                    selfplay_add_checkpoint(&selfplay, frozen_paths[i]);
++                    if (!(grow && strncmp(frozen_paths[i], "bot:", 4) == 0)) {
++                        selfplay_add_checkpoint(&selfplay, frozen_paths[i]);
++                    }
+                     printf("selfplay frozen_path %s envs=%d learner_seat0=%d learner_seat1=%d\n",
+                         frozen_paths[i], pufferl->vec->slot_envs[i],
+                         pufferl->vec->slot_seat0[i], pufferl->vec->slot_seat1[i]);
+                 }
+             }
+             fflush(stdout);
++            if (grow) {
++                if (selfplay.max_size <= frozen_count) {
++                    fprintf(stderr,
++                        "selfplay.pool_capacity %d is not above the %d anchors\n",
++                        selfplay.max_size, frozen_count);
++                    exit(1);
++                }
++                // After the adds, so a duplicate path does not pin past the pool.
++                selfplay.pinned = selfplay.pool_size;
++            }
+         } else {
+             selfplay_add_checkpoint(&selfplay, initial_checkpoint);
+         }
++        for (int s = 0; s < SELFPLAY_MAX_HIST; s++) {
++            selfplay.slot_is_bot[s] = s < frozen_count ? frozen_is_bot[s] : 0;
++        }
+         for (int s = 0; s < selfplay.num_hist; s++) {
+             SelfplayHist* hist = &selfplay.hist[s];
+             hist->policy_idx = s + 1;
+             const char* opp_path = (frozen_count > 1)
+                 ? (frozen_is_bot[s] ? frozen_weight : frozen_paths[s])
+                 : selfplay_sample(&selfplay);
++            const char* shown = (frozen_count > 1) ? frozen_paths[s] : opp_path;
+             pufferl_load_policy(pufferl, hist->policy_idx, opp_path);
++            printf("selfplay slot %d step %ld %s\n",
++                s, pufferl->global_step, shown);
+             hist->opp_started_step = current_step;
+         }
+     }
+@@ -3720,19 +3775,23 @@
+                     "%s", saved_checkpoint);
+             }
+         }
+-        if (use_selfplay && saved_checkpoint[0] && !frozen) {
++        if (use_selfplay && saved_checkpoint[0] && (!frozen || grow)) {
+             selfplay_add_checkpoint(&selfplay, saved_checkpoint);
+         }
+ 
+         // Opponent swap mid-episode: treat as truncate + reset (not boundary wait).
+         // Task 6.2a. A frozen opponent stays loaded for the whole run.
+-        if (use_selfplay && !frozen && selfplay.opp_timeout_steps > 0) {
++        // Task 7.4a. grow resamples too, and never reloads a bot slot.
++        if (use_selfplay && (!frozen || grow) && selfplay.opp_timeout_steps > 0) {
+             long step = pufferl->global_step * pufferl->hypers.world_size;
+             for (int s = 0; s < selfplay.num_hist; s++) {
++                if (selfplay.slot_is_bot[s]) continue;
+                 SelfplayHist* hist = &selfplay.hist[s];
+                 if (step - hist->opp_started_step >= selfplay.opp_timeout_steps) {
+-                    pufferl_load_policy(pufferl, hist->policy_idx,
+-                        selfplay_sample(&selfplay));
++                    const char* opp_path = selfplay_sample(&selfplay);
++                    pufferl_load_policy(pufferl, hist->policy_idx, opp_path);
++                    printf("selfplay slot %d step %ld %s\n",
++                        s, pufferl->global_step, opp_path);
+                     hist->opp_started_step = step;
+                 }
+             }
+@@ -3854,13 +3913,19 @@
+     if (final_checkpoint[0]) {
+         snprintf(eval_ckpt, sizeof(eval_ckpt), "%s", final_checkpoint);
+     }
+-    if (frozen) {
++    if (frozen && !grow) {
+         if (selfplay.pool_size != frozen_count) {
+             fprintf(stderr, "selfplay.frozen_path: pool grew to %d\n", selfplay.pool_size);
+             exit(1);
+         }
+         printf("selfplay pool_size %d\n", selfplay.pool_size);
+         fflush(stdout);
++    } else if (grow) {
++        int own = selfplay.pool_size - selfplay.pinned;
++        if (own < 0) own = 0;
++        printf("selfplay pool_size %d pinned %d own %d capacity %d\n",
++            selfplay.pool_size, selfplay.pinned, own, selfplay.max_size);
++        fflush(stdout);
+     }
+     // Close every rank before rank-0 eval. Eval on the live DP trainer leaves
+     // child vec workers in BUF_RUNNING/BUF_WAITING while rank 0 waitpid()s

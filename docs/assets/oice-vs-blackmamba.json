@@ -1,0 +1,144 @@
+{
+ "kind": "recording-of-real-games-not-benchmark",
+ "policy": "s58g1m-main-s58150@1499873280 (shipped 2026-11-27), plain, no search",
+ "weights_sha256": "54d5d62aa5670f4c495180001d45601b5a45d9dfc4e388e3d6dbd434552c3e9e",
+ "opponent": "BlackMamba (2021 competition #1), Java jar; never in the repo",
+ "selection_rule": "fixed before any game: games 1-3 of eval_bridge --seed 40000, all shown, in order",
+ "play": {
+  "host": "Vast 62789743 (quiet whole machine, alone), 2026-11-27",
+  "mode": "real time (--no-input-sync)",
+  "seat": "our agent p1",
+  "delay_frames": 14,
+  "bridge_latency_ms": {
+   "max_ms": 3.444744,
+   "n": 15431,
+   "over_16_67_ms": 0,
+   "p50_ms": 0.574997,
+   "p99_ms": 0.7951380000000002
+  }
+ },
+ "games": [
+  {
+   "game": 1,
+   "replay_dat": "HPMode_PufferAgent_BlackMamba_2026.11.27-06.27.29.dat",
+   "replay_dat_sha256": "161aecbaa12798820b7afdba85876a4b4e85f419c89aa0b9747ba2f7f1d85527",
+   "outcome": "win",
+   "rounds": [
+    {
+     "frames": 2303,
+     "hp_p1_p2": [
+      0,
+      80
+     ]
+    },
+    {
+     "frames": 1550,
+     "hp_p1_p2": [
+      112,
+      0
+     ]
+    },
+    {
+     "frames": 1784,
+     "hp_p1_p2": [
+      152,
+      0
+     ]
+    }
+   ],
+   "captured_frames": 5850
+  },
+  {
+   "game": 2,
+   "replay_dat": "HPMode_PufferAgent_BlackMamba_2026.11.27-06.29.12.dat",
+   "replay_dat_sha256": "c1c204c6117aff40871767c74e499004bec555f588c6d18e5efd889c68a00876",
+   "outcome": "win",
+   "rounds": [
+    {
+     "frames": 1971,
+     "hp_p1_p2": [
+      104,
+      0
+     ]
+    },
+    {
+     "frames": 1953,
+     "hp_p1_p2": [
+      160,
+      0
+     ]
+    },
+    {
+     "frames": 1356,
+     "hp_p1_p2": [
+      340,
+      0
+     ]
+    }
+   ],
+   "captured_frames": 5493
+  },
+  {
+   "game": 3,
+   "replay_dat": "HPMode_PufferAgent_BlackMamba_2026.11.27-06.30.49.dat",
+   "replay_dat_sha256": "0fa7dc82af5fd8589bfa51de8ad302ede4075709eb4a80d3ce65560c997a375b",
+   "outcome": "win",
+   "rounds": [
+    {
+     "frames": 982,
+     "hp_p1_p2": [
+      365,
+      0
+     ]
+    },
+    {
+     "frames": 1769,
+     "hp_p1_p2": [
+      70,
+      0
+     ]
+    },
+    {
+     "frames": 1764,
+     "hp_p1_p2": [
+      129,
+      0
+     ]
+    }
+   ],
+   "captured_frames": 4728
+  }
+ ],
+ "render": {
+  "method": "FightingICE 7.1 Replay scene, patched for rendering only: after each simulated frame both fighters are set to the state the real game recorded for that frame (hp, energy, x, y, action, remaining frame, facing), so the picture is the recorded game; one OpenGL back-buffer image per simulation frame, encoded at 60 Hz game time",
+  "why_patched": "the stock Replay scene re-simulates from keys only and starts fighters at x 40/500 instead of the recorded 100/460, so it drifts (round 1 of game 1 ran to time-out instead of the real KO)",
+  "render_only_changes": [
+   "state forced from the .dat each frame",
+   "debug hit boxes hidden",
+   "SansSerif 16 HUD font"
+  ],
+  "check": "every round in the render ends on the same frame as the real game (2303/1550/1784, 1971/1953/1356, 982/1769/1764)",
+  "patch": "render/replay_state_capture.diff",
+  "patch_sha256": "7dfaa521f07ff04bc11ebf1eb12e8f85fdb2dd8fa19cf07cda588ab60e75e138",
+  "game_jar_sha256": "046c9a58f62653f547a3c2e47f12969d6c8ef98a528668d378ec956ea13ab910"
+ },
+ "cuts": {
+  "full": {
+   "mp4": "oice-vs-blackmamba-full.mp4",
+   "gif": "oice-vs-blackmamba-full.gif",
+   "content": "games 1-3 whole and unedited (captions added); GIF = first 15 s of game 1 after the round-start screen"
+  },
+  "highlights": {
+   "mp4": "oice-vs-blackmamba-highlights.mp4",
+   "gif": "oice-vs-blackmamba-highlights.gif",
+   "content": "labelled HIGHLIGHTS: the last 8 s of every round, all 9 rounds including the one we lost, final frame held 0.8 s; GIF = seconds 3.5-8.5 of each game's final-round clip (the three match-ending KOs)"
+  }
+ },
+ "media_sha256": {
+  "oice-vs-blackmamba-full.mp4": "f0c89bac6d4fbc89ca976a08b3f5e6f6404ec1932cb34a8874b4a18ae4080da7",
+  "oice-vs-blackmamba-full.gif": "99b80849b7207c1e4676c4648ce19097c4a0aa82ade11236aa45fb08ec989f33",
+  "oice-vs-blackmamba-highlights.mp4": "7a0cd7c65b9a96625642dff17a52e25612cc1a113861d651880ddce9cb199b1b",
+  "oice-vs-blackmamba-highlights.gif": "fcc6db951c4b47d0f4322eb2b5545454cba09935f3a570ef5a55e680b05c9aca"
+ },
+ "blackmamba_files_in_repo": false
+}

@@ -1,0 +1,132 @@
+--- a/src/pufferl.cu
++++ b/src/pufferl.cu
+@@ -436,6 +436,8 @@
+     unsigned char* action_mask;
+     int* worker_state;
+     int shutdown;
++    // Task 8.6b. Row width from env.obs_spec. 3 is 264, 4 is 516.
++    int obs_row;
+     pthread_t* threads;
+     float* accum;
+     int num_workers;
+@@ -1167,6 +1169,19 @@
+     return n;
+ }
+ 
++// Task 8.6b. The trainer allocates this many floats per row.
++static int obs_row_for_spec(int spec) {
++    if (spec == 3) {
++        return FICE_OBS_V3_SIZE;
++    }
++    if (spec == 4) {
++        return FICE_OBS_SIZE;
++    }
++    fprintf(stderr, "env.obs_spec %d is not 3 or 4\n", spec);
++    exit(1);
++    return 0;
++}
++
+ static void env_setup(PuffeRL* p, VecEnv* vec, Dict* vk, Dict* ek) {
+     if (PUF_BACKEND == PUF_GPU) {
+         assert(vec->buffers == 1 && "GPU env: num_buffers must be 1");
+@@ -1216,7 +1231,7 @@
+ #endif
+     vec->size = num_envs;
+ 
+-    size_t obs_bytes = total_agents * OBS_SIZE * sizeof(obs_t);
++    size_t obs_bytes = (size_t)total_agents * (size_t)vec->obs_row * sizeof(obs_t);
+     size_t mask_bytes = total_agents * vec->mask_size * sizeof(unsigned char);
+     cudaHostAlloc((void**)&vec->observations, obs_bytes, cudaHostAllocPortable);
+     cudaHostAlloc((void**)&vec->actions, total_agents * NUM_ATNS * sizeof(float),
+@@ -1343,7 +1358,7 @@
+                 }
+                 int phys = cursors[policy]++;
+                 Agent* a = &eptr->agents[s];
+-                a->observations = vec->observations + (size_t)phys * OBS_SIZE;
++                a->observations = vec->observations + (size_t)phys * (size_t)vec->obs_row;
+                 a->actions = vec->actions + (size_t)phys * NUM_ATNS;
+                 a->rewards = vec->rewards + phys;
+                 a->terminals = vec->terminals + phys;
+@@ -1366,9 +1381,9 @@
+     VecEnv* v = p->vec;
+     EnvBuf* e = &p->env;
+     long mask = v->mask_size;
+-    cudaMemcpyAsync(e->obs.data + (size_t)start * OBS_SIZE,
+-        v->observations + (size_t)start * OBS_SIZE,
+-        n * OBS_SIZE * sizeof(obs_t), cudaMemcpyHostToDevice, stream);
++    cudaMemcpyAsync(e->obs.data + (size_t)start * (size_t)v->obs_row,
++        v->observations + (size_t)start * (size_t)v->obs_row,
++        (size_t)n * (size_t)v->obs_row * sizeof(obs_t), cudaMemcpyHostToDevice, stream);
+     cudaMemcpyAsync(e->rewards.data + start, v->rewards + start,
+         n * sizeof(float), cudaMemcpyHostToDevice, stream);
+     cudaMemcpyAsync(e->terminals.data + start, v->terminals + start,
+@@ -1430,7 +1445,9 @@
+         mask_n += sizes[i];
+     }
+     fprintf(out, "{\"reset\":%d,\"action\":%d,\"obs\":[", need_reset, (int)action);
+-    for (int i = 0; i < OBS_SIZE; i++) {
++    // Task 8.6b. The dumped row is the width the env wrote.
++    int row = env->obs_width > 0 ? env->obs_width : OBS_SIZE;
++    for (int i = 0; i < row; i++) {
+         if (i) {
+             fputc(',', out);
+         }
+@@ -2215,10 +2232,12 @@
+     vec->num_policies = num_policies;
+     vec->policy_layout = (int*)calloc(1, (vec->num_policies + 1) * sizeof(int));
+     vec->mask_size = act_n;
++    // Task 8.6b. Set before the device alloc and before env_setup's host pins.
++    vec->obs_row = obs_row_for_spec((int)puf_ini_get(ini, "env", "obs_spec"));
+ 
+     // Device env IO (EnvBuf).
+     pufferl->env = {
+-        .obs =         {.shape = {total_agents, OBS_SIZE}},
++        .obs =         {.shape = {total_agents, vec->obs_row}},
+         .actions =     {.shape = {total_agents, NUM_ATNS}},
+         .rewards =     {.shape = {total_agents}},
+         .terminals =   {.shape = {total_agents}},
+@@ -2226,12 +2245,12 @@
+     };
+     EnvBuf* env = &pufferl->env;
+     size_t mask_bytes = total_agents * act_n * sizeof(unsigned char);
+-    cudaMalloc((void**)&env->obs.data, total_agents * OBS_SIZE * sizeof(obs_t));
++    cudaMalloc((void**)&env->obs.data, (size_t)total_agents * (size_t)vec->obs_row * sizeof(obs_t));
+     cudaMalloc((void**)&env->actions.data, total_agents * NUM_ATNS * sizeof(float));
+     cudaMalloc((void**)&env->rewards.data, total_agents * sizeof(float));
+     cudaMalloc((void**)&env->terminals.data, total_agents * sizeof(float));
+     cudaMalloc((void**)&env->action_mask.data, mask_bytes);
+-    cudaMemset(env->obs.data, 0, total_agents * OBS_SIZE * sizeof(obs_t));
++    cudaMemset(env->obs.data, 0, (size_t)total_agents * (size_t)vec->obs_row * sizeof(obs_t));
+     cudaMemset(env->actions.data, 0, total_agents * NUM_ATNS * sizeof(float));
+     cudaMemset(env->rewards.data, 0, total_agents * sizeof(float));
+     cudaMemset(env->terminals.data, 0, total_agents * sizeof(float));
+@@ -2287,7 +2306,7 @@
+     nvmlInit();
+     nvmlDeviceGetHandleByIndex(hypers.gpu_id, &pufferl->nvml_device);
+ 
+-    int input_size = OBS_SIZE;
++    int input_size = vec->obs_row;
+     int hidden_size = hypers.hidden_size;
+     int num_layers = hypers.num_layers;
+     int decoder_output_size = is_continuous ? num_action_heads : act_n;
+@@ -3711,8 +3730,8 @@
+             side);
+         exit(1);
+     }
+-    int learner_spec = FICE_OBS_SPEC_VERSION;
+-    int learner_obs = OBS_SIZE;
++    int learner_spec = (int)puf_ini_get(ini, "env", "obs_spec");
++    int learner_obs = obs_row_for_spec(learner_spec);
+     int learner_hidden = (int)puf_ini_get(ini, "policy", "hidden_size");
+     int learner_layers = (int)puf_ini_get(ini, "policy", "num_layers");
+     int learner_enc = ini_encoder_kind(ini, "policy", "encoder", 0);
+@@ -3882,7 +3901,8 @@
+         }
+         // Task 8.6. Only when the pool's observation is the v3 prefix.
+         // A matching run does not gain the key.
+-        if (frozen && !grow_early && ref_obs > 0 && ref_obs != OBS_SIZE) {
++        if (frozen && !grow_early && ref_obs > 0
++                && ref_obs != obs_row_for_spec((int)puf_ini_get(ini, "env", "obs_spec"))) {
+             char ob[32];
+             snprintf(ob, sizeof(ob), "%ld", ref_obs);
+             puf_ini_put(ini, "vec.hist_policy_obs_size", ob);

@@ -1,0 +1,161 @@
+--- a/src/pufferl.cu
++++ b/src/pufferl.cu
+@@ -314,6 +314,7 @@
+     float min_ent_coef_ratio;
+     bool anneal_ent_coef;
+     bool decision_loss; // Task 7.3. 0 keeps today's loss scale.
++    float ema_decay; // Task 9.2a. 0 keeps the live weights only.
+     float gamma;
+     float gae_lambda;
+     bool vtrace;
+@@ -605,6 +606,11 @@
+     int* decision_nd;
+     float* decision_inv;
+     float* decision_stats;
++    // Task 9.2a. Device fp32 EMA of policies[0].master_weights. NULL when
++    // ema_decay is 0, so that path allocates and launches nothing.
++    float* ema_weights;
++    int ema_ready;
++    int ema_updates; // Task 9.2g. Epochs since the zero start. Save divides by (1 - decay^t).
+ } PuffeRL;
+ 
+ static int agree_argmax(void);
+@@ -2059,6 +2064,8 @@
+             puf_find_latest_checkpoint(path, out, out_size, best_time);
+         } else if (S_ISREG(st.st_mode)) {
+             size_t plen = strlen(path);
++            // Task 9.2a. An EMA file ends in .bin too. It is not a resume point.
++            if (plen >= 8 && strcmp(path + plen - 8, ".ema.bin") == 0) continue;
+             if (plen < 4 || strcmp(path + plen - 4, ".bin") != 0) continue;
+             if (st.st_ctime < *best_time) continue;
+             *best_time = st.st_ctime;
+@@ -2108,6 +2115,73 @@
+     assert(rename(tmp, path) == 0 && "failed to publish weights");
+ }
+ 
++// Task 9.2a. ema = decay*ema + (1-decay)*w. One launch per epoch, after
++// train_impl returns, so it is outside CUDA-graph capture.
++// Task 9.2g. The buffer starts at 0. The file is ema / (1 - decay^t),
++// so the random init is not a term.
++__global__ void ema_lerp(float* ema, const float* weights, float decay, int n) {
++    int idx = blockIdx.x * blockDim.x + threadIdx.x;
++    if (idx < n) {
++        ema[idx] = decay * ema[idx] + (1.0f - decay) * weights[idx];
++    }
++}
++
++static void puf_save_device_fp32(const float* data, int64_t nbytes,
++        const char* path, float scale) {
++    char* buf = (char*)malloc(nbytes);
++    cudaMemcpy(buf, data, nbytes, cudaMemcpyDeviceToHost);
++    if (scale != 1.0f) {
++        float* w = (float*)buf;
++        int64_t n = nbytes / (int64_t)sizeof(float);
++        for (int64_t i = 0; i < n; i++) w[i] *= scale;
++    }
++    char tmp[4096];
++    snprintf(tmp, sizeof(tmp), "%s.tmp.%d", path, getpid());
++    FILE* fp = fopen(tmp, "wb");
++    assert(fp && "failed to open ema weights for writing");
++    assert(fwrite(buf, 1, nbytes, fp) == (size_t)nbytes
++        && "failed to write ema weights");
++    fclose(fp);
++    free(buf);
++    assert(rename(tmp, path) == 0 && "failed to publish ema weights");
++}
++
++// Task 9.2g. 1 / (1 - decay^t), in the same float32 product the host test uses.
++static float puf_ema_bias_scale(float decay, int updates) {
++    float acc = 1.0f;
++    int i;
++    for (i = 0; i < updates; i++) acc *= decay;
++    return 1.0f / (1.0f - acc);
++}
++
++static void puf_ema_update(PuffeRL* p) {
++    Float mw;
++    int n;
++    if (!(p->hypers.ema_decay > 0.0f) || p->ema_weights == NULL) return;
++    mw = p->policies[0].master_weights;
++    n = numel(mw.shape);
++    // Task 9.2g. The buffer is zero at create. Copying the live weights
++    // here would put the random init back into the average.
++    ema_lerp<<<grid_size(n), BLOCK_SIZE, 0, p->train_stream>>>(
++        p->ema_weights, mw.data, p->hypers.ema_decay, n);
++    cudaStreamSynchronize(p->train_stream);
++    p->ema_updates += 1;
++    p->ema_ready = 1;
++}
++
++static void puf_save_ema_beside(PuffeRL* p, const char* live_path) {
++    char path[4096];
++    size_t nlen;
++    if (!(p->hypers.ema_decay > 0.0f) || p->ema_weights == NULL || p->ema_updates <= 0) return;
++    nlen = strlen(live_path);
++    if (nlen < 4 || nlen + 4 >= sizeof(path)) return;
++    memcpy(path, live_path, nlen - 4);
++    memcpy(path + (nlen - 4), ".ema.bin", 9);
++    puf_save_device_fp32(p->ema_weights,
++        numel(p->policies[0].master_weights.shape) * (int64_t)sizeof(float), path,
++        puf_ema_bias_scale(p->hypers.ema_decay, p->ema_updates));
++}
++
+ void puf_load_weights_into(Float dst, Prec params,
+         cudaStream_t stream, const char* path) {
+     int64_t nbytes = numel(dst.shape) * sizeof(float);
+@@ -2175,6 +2235,7 @@
+         .min_ent_coef_ratio = puf_ini_get(ini, "train", "min_ent_coef_ratio"),
+         .anneal_ent_coef = puf_ini_get(ini, "train", "anneal_ent_coef") != 0,
+         .decision_loss = puf_ini_get(ini, "train", "decision_loss") != 0,
++        .ema_decay = puf_ini_get(ini, "train", "ema_decay"),
+         .gamma = puf_ini_get(ini, "train", "gamma"),
+         .gae_lambda = puf_ini_get(ini, "train", "gae_lambda"),
+         .vtrace = puf_ini_get(ini, "train", "vtrace") != 0,
+@@ -2476,6 +2537,15 @@
+         master_weights_setup(&pol->master_weights, &pol->param,
+             !pol->frozen, pufferl->default_stream);
+     }
++    // Task 9.2g. Start at zero. Decay 0 allocates nothing. t = 0 has no
++    // correction, so the step-0 save writes no EMA file.
++    if (hypers.ema_decay > 0.0f) {
++        long n = numel(primary->master_weights.shape);
++        assert(cudaMalloc((void**)&pufferl->ema_weights, n * sizeof(float)) == cudaSuccess);
++        assert(cudaMemset(pufferl->ema_weights, 0, n * sizeof(float)) == cudaSuccess);
++        pufferl->ema_ready = 1;
++        pufferl->ema_updates = 0;
++    }
+     if (hypers.async) {
+         puf_copy(&pufferl->actor_param, &primary->param, pufferl->default_stream);
+         cudaStreamSynchronize(pufferl->default_stream);
+@@ -3955,6 +4025,7 @@
+         snprintf(initial_checkpoint, sizeof(initial_checkpoint),
+             "%s/%016ld.bin", checkpoint_dir, pufferl->global_step);
+         puf_save_weights(pufferl, initial_checkpoint);
++        puf_save_ema_beside(pufferl, initial_checkpoint);
+         selfplay.num_hist = pufferl->num_policies - 1;
+         assert(selfplay.num_hist > 0 && selfplay.num_hist <= SELFPLAY_MAX_HIST
+             && "selfplay requires num_policies in 2..SELFPLAY_MAX_HIST+1");
+@@ -4107,6 +4178,7 @@
+             RolloutBuf train_src = rollout_time_view(&pufferl->rollouts,
+                 ready_slot * pufferl->hypers.horizon, pufferl->hypers.horizon);
+             train_impl(pufferl, &train_src);
++            puf_ema_update(pufferl);
+ 
+             if (prefetch_next) {
+                 rollout_finish(pufferl, t0);
+@@ -4116,6 +4188,7 @@
+         } else {
+             rollouts(pufferl);
+             train_impl(pufferl, NULL);
++            puf_ema_update(pufferl);
+         }
+ 
+         char saved_checkpoint[4096] = {0};
+@@ -4125,6 +4198,7 @@
+                 "%s/%016ld.bin", checkpoint_dir, pufferl->global_step);
+             if (ctx->artifact_owner || use_selfplay) {
+                 puf_save_weights(pufferl, saved_checkpoint);
++                puf_save_ema_beside(pufferl, saved_checkpoint);
+             }
+             if (ctx->artifact_owner) {
+                 snprintf(final_checkpoint, sizeof(final_checkpoint),

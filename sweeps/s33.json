@@ -1,0 +1,50 @@
+{
+  "note": "ARCHITECTURE_IMPLEMENTATION.md Task 10.7c, relaunch 2: variant arm (s32 in s3-obsv3-d8-s76's slot). Paired with sweeps/s33c.json.",
+  "base_commit": "5c7cc440ec4ed46a06b8c4ee81beb2ba1740dc72",
+  "arms": [
+    {
+      "id": "s33-warm-s32swap-d8-s75",
+      "wall_clock_s": 2700,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s32-exp-ship-s94@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "train.total_timesteps": "100000000",
+        "selfplay.pfsp_p": "2",
+        "base.seed": "75",
+        "train.init_run": "s23-gen2-d8-s77@299892736"
+      },
+      "proposal": {
+        "hypothesis": "Swapping the learned pressure opponent s32-exp-ship-s94 @ 99614720 into the s30c warm-start pool (ship + 100M, grow/PFSP) in place of s3-obsv3-d8-s76 closes the hole s32 found without losing held-out strength, against a control that drops s3-obsv3-d8-s76 alone.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s30c-warm100m-d8-s75"
+        },
+        "parent": "s30c-warm100m-d8-s75",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Task 10.7c (pressure-pool canary)",
+        "rationale": "Task 10.7c canary, relaunch 2 (Henry 2026-10-25: swap + new control; the trainer takes at most 8 frozen opponents). The only difference from the control s33-warm-drop76-d8-s75 is s32 in s3-obsv3-d8-s76's pool slot. Canary screen (single seed, not a strength claim), against the matched control s33-warm-drop76-d8-s75: (1) variant vs s32 head to head W improves on the control's vs s32 in both orders; (2) panel v4 held-out mean M >= control's minus 50; (3) bot8 M not more than 100 below the control's; (4) variant vs ship head to head W lower bound > 0.50 in both orders. All four pass -> five fresh seed pairs under the TAL-04 framework (new go). Any fails -> the pressure-pool line closes. predicts.vs names s30c75 because the dry run accepts only an adopted ladder; the screens use the matched control s33-warm-drop76-d8-s75.",
+        "overrides": {
+          "env.delay": "8",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s32-exp-ship-s94@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "train.total_timesteps": "100000000",
+          "selfplay.pfsp_p": "2",
+          "base.seed": "75",
+          "train.init_run": "s23-gen2-d8-s77@299892736"
+        }
+      }
+    }
+  ]
+}

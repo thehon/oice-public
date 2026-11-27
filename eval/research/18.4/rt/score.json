@@ -1,0 +1,145 @@
+{
+ "base": {
+  "ERHEA_PI": {
+   "M": 255.52,
+   "late_share": 0.0,
+   "match_win_rate": 0.86,
+   "n": 50
+  },
+  "JayBot_GM": {
+   "M": 1045.22,
+   "late_share": 0.0,
+   "match_win_rate": 1.0,
+   "n": 50
+  },
+  "MctsAi23i": {
+   "M": 1112.9,
+   "late_share": 0.0,
+   "match_win_rate": 1.0,
+   "n": 50
+  },
+  "MctsAiZoning": {
+   "M": 1068.58,
+   "late_share": 0.0,
+   "match_win_rate": 1.0,
+   "n": 50
+  },
+  "RHEA_PI": {
+   "M": 641.6,
+   "late_share": 0.0,
+   "match_win_rate": 1.0,
+   "n": 50
+  },
+  "ReiwaThunder": {
+   "M": 973.84,
+   "late_share": 0.0,
+   "match_win_rate": 1.0,
+   "n": 50
+  },
+  "TeraThunder": {
+   "M": 233.38,
+   "late_share": 0.0,
+   "match_win_rate": 0.86,
+   "n": 50
+  },
+  "Thunder2021": {
+   "M": -291.3,
+   "late_share": 0.0,
+   "match_win_rate": 0.1,
+   "n": 50
+  }
+ },
+ "bots": {
+  "ERHEA_PI": {
+   "M": 1062.35,
+   "late_share": 0.0,
+   "match_win_rate": 1.0,
+   "n": 100
+  },
+  "JayBot_GM": {
+   "M": 1129.77,
+   "late_share": 0.0,
+   "match_win_rate": 1.0,
+   "n": 100
+  },
+  "MctsAi23i": {
+   "M": 1116.24,
+   "late_share": 0.0,
+   "match_win_rate": 1.0,
+   "n": 100
+  },
+  "MctsAiZoning": {
+   "M": 1114.55,
+   "late_share": 0.0,
+   "match_win_rate": 1.0,
+   "n": 100
+  },
+  "RHEA_PI": {
+   "M": 1002.24,
+   "late_share": 0.0,
+   "match_win_rate": 1.0,
+   "n": 100
+  },
+  "ReiwaThunder": {
+   "M": 1074.41,
+   "late_share": 0.0,
+   "match_win_rate": 1.0,
+   "n": 100
+  },
+  "TeraThunder": {
+   "M": 1056.97,
+   "late_share": 0.0,
+   "match_win_rate": 1.0,
+   "n": 100
+  },
+  "Thunder2021": {
+   "M": 1034.52,
+   "late_share": 0.0,
+   "match_win_rate": 1.0,
+   "n": 100
+  }
+ },
+ "cand_minus_base": {
+  "ERHEA_PI": {
+   "M": 806.8299999999999,
+   "match_win_rate": 0.14
+  },
+  "JayBot_GM": {
+   "M": 84.54999999999995,
+   "match_win_rate": 0.0
+  },
+  "MctsAi23i": {
+   "M": 3.339999999999918,
+   "match_win_rate": 0.0
+  },
+  "MctsAiZoning": {
+   "M": 45.97000000000003,
+   "match_win_rate": 0.0
+  },
+  "RHEA_PI": {
+   "M": 360.64,
+   "match_win_rate": 0.0
+  },
+  "ReiwaThunder": {
+   "M": 100.57000000000005,
+   "match_win_rate": 0.0
+  },
+  "TeraThunder": {
+   "M": 823.59,
+   "match_win_rate": 0.14
+  },
+  "Thunder2021": {
+   "M": 1325.82,
+   "match_win_rate": 0.9
+  }
+ },
+ "reasons": [],
+ "summary": {
+  "max_late_share": 0.0,
+  "mean_M": 1073.88125,
+  "mean_match_win_rate": 1.0,
+  "worst_M": 1002.24,
+  "worst_match_win_rate": 1.0
+ },
+ "verdict": "CONFIRMED"
+}

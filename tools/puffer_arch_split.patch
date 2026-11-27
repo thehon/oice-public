@@ -1,0 +1,98 @@
+--- a/src/pufferl.cu
++++ b/src/pufferl.cu
+@@ -3537,7 +3537,11 @@
+     return buf;
+ }
+ 
+-static void frozen_opponent_check(Ini* ini, const char* path) {
++// Task 8.3. Frozen mode: members must agree with each other, and obs
++// still has to match the learner. grow: one architecture for both,
++// refused here rather than by a weight-count mismatch at load.
++static void frozen_opponent_check(Ini* ini, const char* path,
++        long* ref_hidden, long* ref_layers, int grow) {
+     struct stat st;
+     if (stat(path, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size <= 0) {
+         fprintf(stderr, "selfplay.frozen_path: missing %s\n", path);
+@@ -3575,13 +3579,30 @@
+     int learner_obs = OBS_SIZE;
+     int learner_hidden = (int)puf_ini_get(ini, "policy", "hidden_size");
+     int learner_layers = (int)puf_ini_get(ini, "policy", "num_layers");
+-    if (obs_spec != learner_spec || obs_size != learner_obs
+-            || hidden != learner_hidden || layers != learner_layers) {
++    if (obs_spec != learner_spec || obs_size != learner_obs) {
+         fprintf(stderr,
+-            "selfplay.frozen_path: sidecar obs_spec %ld obs_size %ld hidden_size %ld num_layers %ld,"
+-            " learner is %d %d %d %d\n",
+-            obs_spec, obs_size, hidden, layers,
+-            learner_spec, learner_obs, learner_hidden, learner_layers);
++            "selfplay.frozen_path: sidecar obs_spec %ld obs_size %ld, learner is %d %d\n",
++            obs_spec, obs_size, learner_spec, learner_obs);
++        exit(1);
++    }
++    if (grow) {
++        if (hidden != learner_hidden || layers != learner_layers) {
++            fprintf(stderr,
++                "selfplay.pool_mode grow needs one architecture for the learner and the pool (Task 8.7)\n");
++            exit(1);
++        }
++        return;
++    }
++    if (*ref_hidden < 0) {
++        *ref_hidden = hidden;
++        *ref_layers = layers;
++        return;
++    }
++    if (hidden != *ref_hidden || layers != *ref_layers) {
++        fprintf(stderr,
++            "selfplay.frozen_path: %s hidden_size %ld num_layers %ld,"
++            " first frozen member is %ld %ld\n",
++            side, hidden, layers, *ref_hidden, *ref_layers);
+         exit(1);
+     }
+ }
+@@ -3634,6 +3655,9 @@
+     int frozen = frozen_count > 0;
+     int frozen_is_bot[SELFPLAY_MAX_HIST];
+     const char* frozen_weight = NULL;
++    long ref_hidden = -1, ref_layers = -1;
++    const char* pool_mode_early = puf_ini_get_str(ini, "selfplay", "pool_mode");
++    int grow_early = pool_mode_early && strcmp(pool_mode_early, "grow") == 0;
+     memset(frozen_is_bot, 0, sizeof(frozen_is_bot));
+     if (frozen && !use_selfplay) {
+         fprintf(stderr, "selfplay.frozen_path is set while selfplay.enabled is 0\n");
+@@ -3655,7 +3679,7 @@
+             if (!frozen_weight) {
+                 frozen_weight = frozen_paths[i];
+             }
+-            frozen_opponent_check(ini, frozen_paths[i]);
++            frozen_opponent_check(ini, frozen_paths[i], &ref_hidden, &ref_layers, grow_early);
+         }
+         if (policies == 0) {
+             fprintf(stderr, "selfplay.frozen_path: all-bot list\n");
+@@ -3681,13 +3705,20 @@
+             && "selfplay requires vec.num_policies in 2..SELFPLAY_MAX_HIST+1");
+         assert(puf_ini_get(ini, "vec", "hist_policy_percent") > 0
+             && "selfplay requires vec.hist_policy_percent > 0");
+-        // Pool opps are this run's checkpoints, unless frozen_path names one
+-        // opponent. Hist arch must match policy either way.
++        // Task 8.3. No frozen pool, and grow, keep the learner's
++        // architecture in the hist slots (grow has already refused a
++        // difference). Frozen mode takes the members' shared architecture,
++        // which may differ from [policy]. The put stays here so a matching
++        // 256 run writes the same ini it did before.
+         char hb[32], lb[32];
+-        snprintf(hb, sizeof(hb), "%d",
+-            (int)puf_ini_get(ini, "policy", "hidden_size"));
+-        snprintf(lb, sizeof(lb), "%d",
+-            (int)puf_ini_get(ini, "policy", "num_layers"));
++        int hist_h = (int)puf_ini_get(ini, "policy", "hidden_size");
++        int hist_l = (int)puf_ini_get(ini, "policy", "num_layers");
++        if (frozen && !grow_early && ref_hidden > 0) {
++            hist_h = (int)ref_hidden;
++            hist_l = (int)ref_layers;
++        }
++        snprintf(hb, sizeof(hb), "%d", hist_h);
++        snprintf(lb, sizeof(lb), "%d", hist_l);
+         puf_ini_put(ini, "vec.hist_policy_hidden_size", hb);
+         puf_ini_put(ini, "vec.hist_policy_num_layers", lb);
+         double ladder[SELFPLAY_MAX_LADDER];

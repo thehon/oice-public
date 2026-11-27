@@ -1,0 +1,42 @@
+third_party/*
+third_party/PufferLib/
+!third_party/fetch.sh
+!third_party/checksums.sha256
+!third_party/comp_ais.sha256
+.venv/
+__pycache__/
+/runs/
+engine/build/
+engine/build-portability-*/
+engine/runs/
+eval/reports/*
+!eval/reports/f7/
+!eval/reports/f7-cadence/
+!eval/reports/f7-box/
+eval/bridge_checkpoints/
+# 14P.0c. Regenerated from the captures by tools/performance_bench.py.
+eval/research/14P.0c/corpus.bench
+# F6 Task 4: eval/runs/*.json manifests ARE committed (D6). The bare
+# "runs/" pattern this replaced also matched eval/runs/ (gitignore isn't
+# anchored to root unless it starts with /), which would have silently
+# discarded every manifest -- anchored the two scratch runs/ dirs
+# (top-level and engine/) individually instead.
+# F7 Task 17a: a sweep arm's console, pid and sentinel are scratch.
+sweeps/out/
+# Credentials for tools/vast.py (F7 Task 32). Never committed.
+.env
+.env.*
+
+# Stage 10 probe corpus: commit manifests, draw.json and SHA256SUMS; trace bodies are regenerable from them.
+eval/research/tal-probe-v1/captures/**/*.gz
+eval/research/tal-probe-v1/probe/*/rows.jsonl
+eval/research/tal-probe-v2/captures/**/*.gz
+eval/research/tal-probe-v2/probe/*/rows.jsonl
+# 14P.0c raw captures; the bench reads captures/ship/*.json.gz
+eval/research/14P.0c/captures/s32-seat0/
+eval/research/14P.0c/captures/s40a2-seat1/
+eval/research/16.0b/sim-guard-logs.tgz
+eval/research/16.0a-r/capture-14.1-rerun.tar.xz
+eval/research/18.0/capture/
+eval/research/18.3/clones-lc1/**/*.bin
+eval/research/18.3/clones-argmax/**/*.bin

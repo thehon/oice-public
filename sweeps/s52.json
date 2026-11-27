@@ -1,0 +1,287 @@
+{
+ "note": "16.12: the 16.10b C arms with EXP1 and s42a (a Thunder-like stand-in) in the training mix, 208 envs each of 1024 per buffer. Five paired seeds. No launch until Henry's go; the reviewer sets base_commit to the launch commit and launch_allowed.",
+ "base_commit": "313dc8771f37be551ce6d578fcb0c0243e34cda0",
+ "launch_allowed": false,
+ "arms": [
+  {
+   "id": "s52a-D-d14-s181",
+   "wall_clock_s": 10800,
+   "panel": "v4",
+   "ladder": "fast",
+   "population_allow": [
+    "s34a2-exp-shipsearch-s95",
+    "s42a-cont-d14-s102"
+   ],
+   "overrides": {
+    "env.delay": "14",
+    "vec.hist_policy_percent": "1.0",
+    "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+    "train.ent_coef": "0.0003",
+    "selfplay.pool_mode": "grow",
+    "base.checkpoint_interval": "10",
+    "selfplay.opp_timeout_steps": "10000000",
+    "base.seed": "181",
+    "train.total_timesteps": "100000000",
+    "selfplay.pfsp_p": "2",
+    "train.init_run": "s41c-ctl-d14-s101@99614720",
+    "env.obs_spec": "8",
+    "env.read_block_off": "1",
+    "selfplay.population_runs": "s34a2-exp-shipsearch-s95@99614720,s42a-cont-d14-s102@99614720",
+    "selfplay.population_share": "0.40625"
+   },
+   "proposal": {
+    "hypothesis": "16.12 seed 181: the 16.10b control arm s49a-C-d14-s181 with a second population member. EXP1 and s42a (a Thunder-like stand-in that STAND_D_DB_BB pays against) share 416 of 1024 envs per buffer, 208 each; the obs v8 block is written as zeros, as in the C arm.",
+    "predicts": {
+     "metric": "M",
+     "rung": 8,
+     "direction": "increase",
+     "vs": "s41c-ctl-d14-s101"
+    },
+    "parent": "s41c-ctl-d14-s101",
+    "proposer": "16.12a prep, ARCHITECTURE_IMPLEMENTATION.md",
+    "rationale": "Pre-registered before launch. Paired by seed with s49a-C-d14-s181: the same warm start, pool, PFSP, ent_coef, seed and block flag, and a different population. Waiver: population_allow lists both members (s34a2 is calibration split; s42a is in no split table) because the ticket trains against both on purpose and scores against EXP1 and against s42b and s42c. Scored at the final checkpoint 99614720 by eval/research/16.12/score.py under the frozen 16.12 stage-1 rule. No launch until Henry's go.",
+    "overrides": {
+     "env.delay": "14",
+     "vec.hist_policy_percent": "1.0",
+     "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+     "train.ent_coef": "0.0003",
+     "selfplay.pool_mode": "grow",
+     "base.checkpoint_interval": "10",
+     "selfplay.opp_timeout_steps": "10000000",
+     "base.seed": "181",
+     "train.total_timesteps": "100000000",
+     "selfplay.pfsp_p": "2",
+     "train.init_run": "s41c-ctl-d14-s101@99614720",
+     "env.obs_spec": "8",
+     "env.read_block_off": "1",
+     "selfplay.population_runs": "s34a2-exp-shipsearch-s95@99614720,s42a-cont-d14-s102@99614720",
+     "selfplay.population_share": "0.40625"
+    }
+   }
+  },
+  {
+   "id": "s52b-D-d14-s182",
+   "wall_clock_s": 10800,
+   "panel": "v4",
+   "ladder": "fast",
+   "population_allow": [
+    "s34a2-exp-shipsearch-s95",
+    "s42a-cont-d14-s102"
+   ],
+   "overrides": {
+    "env.delay": "14",
+    "vec.hist_policy_percent": "1.0",
+    "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+    "train.ent_coef": "0.0003",
+    "selfplay.pool_mode": "grow",
+    "base.checkpoint_interval": "10",
+    "selfplay.opp_timeout_steps": "10000000",
+    "base.seed": "182",
+    "train.total_timesteps": "100000000",
+    "selfplay.pfsp_p": "2",
+    "train.init_run": "s41c-ctl-d14-s101@99614720",
+    "env.obs_spec": "8",
+    "env.read_block_off": "1",
+    "selfplay.population_runs": "s34a2-exp-shipsearch-s95@99614720,s42a-cont-d14-s102@99614720",
+    "selfplay.population_share": "0.40625"
+   },
+   "proposal": {
+    "hypothesis": "16.12 seed 182: the 16.10b control arm s49b-C-d14-s182 with a second population member. EXP1 and s42a (a Thunder-like stand-in that STAND_D_DB_BB pays against) share 416 of 1024 envs per buffer, 208 each; the obs v8 block is written as zeros, as in the C arm.",
+    "predicts": {
+     "metric": "M",
+     "rung": 8,
+     "direction": "increase",
+     "vs": "s41c-ctl-d14-s101"
+    },
+    "parent": "s41c-ctl-d14-s101",
+    "proposer": "16.12a prep, ARCHITECTURE_IMPLEMENTATION.md",
+    "rationale": "Pre-registered before launch. Paired by seed with s49b-C-d14-s182: the same warm start, pool, PFSP, ent_coef, seed and block flag, and a different population. Waiver: population_allow lists both members (s34a2 is calibration split; s42a is in no split table) because the ticket trains against both on purpose and scores against EXP1 and against s42b and s42c. Scored at the final checkpoint 99614720 by eval/research/16.12/score.py under the frozen 16.12 stage-1 rule. No launch until Henry's go.",
+    "overrides": {
+     "env.delay": "14",
+     "vec.hist_policy_percent": "1.0",
+     "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+     "train.ent_coef": "0.0003",
+     "selfplay.pool_mode": "grow",
+     "base.checkpoint_interval": "10",
+     "selfplay.opp_timeout_steps": "10000000",
+     "base.seed": "182",
+     "train.total_timesteps": "100000000",
+     "selfplay.pfsp_p": "2",
+     "train.init_run": "s41c-ctl-d14-s101@99614720",
+     "env.obs_spec": "8",
+     "env.read_block_off": "1",
+     "selfplay.population_runs": "s34a2-exp-shipsearch-s95@99614720,s42a-cont-d14-s102@99614720",
+     "selfplay.population_share": "0.40625"
+    }
+   }
+  },
+  {
+   "id": "s52c-D-d14-s183",
+   "wall_clock_s": 10800,
+   "panel": "v4",
+   "ladder": "fast",
+   "population_allow": [
+    "s34a2-exp-shipsearch-s95",
+    "s42a-cont-d14-s102"
+   ],
+   "overrides": {
+    "env.delay": "14",
+    "vec.hist_policy_percent": "1.0",
+    "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+    "train.ent_coef": "0.0003",
+    "selfplay.pool_mode": "grow",
+    "base.checkpoint_interval": "10",
+    "selfplay.opp_timeout_steps": "10000000",
+    "base.seed": "183",
+    "train.total_timesteps": "100000000",
+    "selfplay.pfsp_p": "2",
+    "train.init_run": "s41c-ctl-d14-s101@99614720",
+    "env.obs_spec": "8",
+    "env.read_block_off": "1",
+    "selfplay.population_runs": "s34a2-exp-shipsearch-s95@99614720,s42a-cont-d14-s102@99614720",
+    "selfplay.population_share": "0.40625"
+   },
+   "proposal": {
+    "hypothesis": "16.12 seed 183: the 16.10b control arm s49c-C-d14-s183 with a second population member. EXP1 and s42a (a Thunder-like stand-in that STAND_D_DB_BB pays against) share 416 of 1024 envs per buffer, 208 each; the obs v8 block is written as zeros, as in the C arm.",
+    "predicts": {
+     "metric": "M",
+     "rung": 8,
+     "direction": "increase",
+     "vs": "s41c-ctl-d14-s101"
+    },
+    "parent": "s41c-ctl-d14-s101",
+    "proposer": "16.12a prep, ARCHITECTURE_IMPLEMENTATION.md",
+    "rationale": "Pre-registered before launch. Paired by seed with s49c-C-d14-s183: the same warm start, pool, PFSP, ent_coef, seed and block flag, and a different population. Waiver: population_allow lists both members (s34a2 is calibration split; s42a is in no split table) because the ticket trains against both on purpose and scores against EXP1 and against s42b and s42c. Scored at the final checkpoint 99614720 by eval/research/16.12/score.py under the frozen 16.12 stage-1 rule. No launch until Henry's go.",
+    "overrides": {
+     "env.delay": "14",
+     "vec.hist_policy_percent": "1.0",
+     "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+     "train.ent_coef": "0.0003",
+     "selfplay.pool_mode": "grow",
+     "base.checkpoint_interval": "10",
+     "selfplay.opp_timeout_steps": "10000000",
+     "base.seed": "183",
+     "train.total_timesteps": "100000000",
+     "selfplay.pfsp_p": "2",
+     "train.init_run": "s41c-ctl-d14-s101@99614720",
+     "env.obs_spec": "8",
+     "env.read_block_off": "1",
+     "selfplay.population_runs": "s34a2-exp-shipsearch-s95@99614720,s42a-cont-d14-s102@99614720",
+     "selfplay.population_share": "0.40625"
+    }
+   }
+  },
+  {
+   "id": "s52d-D-d14-s184",
+   "wall_clock_s": 10800,
+   "panel": "v4",
+   "ladder": "fast",
+   "population_allow": [
+    "s34a2-exp-shipsearch-s95",
+    "s42a-cont-d14-s102"
+   ],
+   "overrides": {
+    "env.delay": "14",
+    "vec.hist_policy_percent": "1.0",
+    "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+    "train.ent_coef": "0.0003",
+    "selfplay.pool_mode": "grow",
+    "base.checkpoint_interval": "10",
+    "selfplay.opp_timeout_steps": "10000000",
+    "base.seed": "184",
+    "train.total_timesteps": "100000000",
+    "selfplay.pfsp_p": "2",
+    "train.init_run": "s41c-ctl-d14-s101@99614720",
+    "env.obs_spec": "8",
+    "env.read_block_off": "1",
+    "selfplay.population_runs": "s34a2-exp-shipsearch-s95@99614720,s42a-cont-d14-s102@99614720",
+    "selfplay.population_share": "0.40625"
+   },
+   "proposal": {
+    "hypothesis": "16.12 seed 184: the 16.10b control arm s49d-C-d14-s184 with a second population member. EXP1 and s42a (a Thunder-like stand-in that STAND_D_DB_BB pays against) share 416 of 1024 envs per buffer, 208 each; the obs v8 block is written as zeros, as in the C arm.",
+    "predicts": {
+     "metric": "M",
+     "rung": 8,
+     "direction": "increase",
+     "vs": "s41c-ctl-d14-s101"
+    },
+    "parent": "s41c-ctl-d14-s101",
+    "proposer": "16.12a prep, ARCHITECTURE_IMPLEMENTATION.md",
+    "rationale": "Pre-registered before launch. Paired by seed with s49d-C-d14-s184: the same warm start, pool, PFSP, ent_coef, seed and block flag, and a different population. Waiver: population_allow lists both members (s34a2 is calibration split; s42a is in no split table) because the ticket trains against both on purpose and scores against EXP1 and against s42b and s42c. Scored at the final checkpoint 99614720 by eval/research/16.12/score.py under the frozen 16.12 stage-1 rule. No launch until Henry's go.",
+    "overrides": {
+     "env.delay": "14",
+     "vec.hist_policy_percent": "1.0",
+     "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+     "train.ent_coef": "0.0003",
+     "selfplay.pool_mode": "grow",
+     "base.checkpoint_interval": "10",
+     "selfplay.opp_timeout_steps": "10000000",
+     "base.seed": "184",
+     "train.total_timesteps": "100000000",
+     "selfplay.pfsp_p": "2",
+     "train.init_run": "s41c-ctl-d14-s101@99614720",
+     "env.obs_spec": "8",
+     "env.read_block_off": "1",
+     "selfplay.population_runs": "s34a2-exp-shipsearch-s95@99614720,s42a-cont-d14-s102@99614720",
+     "selfplay.population_share": "0.40625"
+    }
+   }
+  },
+  {
+   "id": "s52e-D-d14-s185",
+   "wall_clock_s": 10800,
+   "panel": "v4",
+   "ladder": "fast",
+   "population_allow": [
+    "s34a2-exp-shipsearch-s95",
+    "s42a-cont-d14-s102"
+   ],
+   "overrides": {
+    "env.delay": "14",
+    "vec.hist_policy_percent": "1.0",
+    "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+    "train.ent_coef": "0.0003",
+    "selfplay.pool_mode": "grow",
+    "base.checkpoint_interval": "10",
+    "selfplay.opp_timeout_steps": "10000000",
+    "base.seed": "185",
+    "train.total_timesteps": "100000000",
+    "selfplay.pfsp_p": "2",
+    "train.init_run": "s41c-ctl-d14-s101@99614720",
+    "env.obs_spec": "8",
+    "env.read_block_off": "1",
+    "selfplay.population_runs": "s34a2-exp-shipsearch-s95@99614720,s42a-cont-d14-s102@99614720",
+    "selfplay.population_share": "0.40625"
+   },
+   "proposal": {
+    "hypothesis": "16.12 seed 185: the 16.10b control arm s49e-C-d14-s185 with a second population member. EXP1 and s42a (a Thunder-like stand-in that STAND_D_DB_BB pays against) share 416 of 1024 envs per buffer, 208 each; the obs v8 block is written as zeros, as in the C arm.",
+    "predicts": {
+     "metric": "M",
+     "rung": 8,
+     "direction": "increase",
+     "vs": "s41c-ctl-d14-s101"
+    },
+    "parent": "s41c-ctl-d14-s101",
+    "proposer": "16.12a prep, ARCHITECTURE_IMPLEMENTATION.md",
+    "rationale": "Pre-registered before launch. Paired by seed with s49e-C-d14-s185: the same warm start, pool, PFSP, ent_coef, seed and block flag, and a different population. Waiver: population_allow lists both members (s34a2 is calibration split; s42a is in no split table) because the ticket trains against both on purpose and scores against EXP1 and against s42b and s42c. Scored at the final checkpoint 99614720 by eval/research/16.12/score.py under the frozen 16.12 stage-1 rule. No launch until Henry's go.",
+    "overrides": {
+     "env.delay": "14",
+     "vec.hist_policy_percent": "1.0",
+     "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+     "train.ent_coef": "0.0003",
+     "selfplay.pool_mode": "grow",
+     "base.checkpoint_interval": "10",
+     "selfplay.opp_timeout_steps": "10000000",
+     "base.seed": "185",
+     "train.total_timesteps": "100000000",
+     "selfplay.pfsp_p": "2",
+     "train.init_run": "s41c-ctl-d14-s101@99614720",
+     "env.obs_spec": "8",
+     "env.read_block_off": "1",
+     "selfplay.population_runs": "s34a2-exp-shipsearch-s95@99614720,s42a-cont-d14-s102@99614720",
+     "selfplay.population_share": "0.40625"
+    }
+   }
+  }
+ ]
+}

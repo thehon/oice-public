@@ -1,0 +1,216 @@
+{
+  "note": "Stage 7 experiment 4, 300M: growing pool with PFSP (pfsp_p 2) on s10 + ent3e4, five seeds. Launch approved in advance by Henry 2026-10-10.",
+  "base_commit": "bdd57c4a1bdebfdeea678e024fb5f1ddaaa96a4f",
+  "arms": [
+    {
+      "id": "s19-pfsp300m-d8-s73",
+      "wall_clock_s": 2700,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "base.seed": "73",
+        "train.total_timesteps": "300000000",
+        "selfplay.pfsp_p": "2"
+      },
+      "proposal": {
+        "hypothesis": "Prioritised sampling fixes the uniform draw's non-stationarity: s10 + ent3e4 with pool_mode grow and pfsp_p 2 at 300M holds rung 8 and lifts held-out panel v4 M over s14-bot300m-d8-s73, with seed SD at the frozen-pool level.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s14-bot300m-d8-s73"
+        },
+        "parent": "s10-botleague-d8-s73",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Stage 7 experiment 4",
+        "rationale": "Stage 7 experiment 4, ARCHITECTURE_IMPLEMENTATION.md Task 7.4b: the s18 recipe (s10 + ent3e4, grow) with selfplay.pfsp_p 2 (weight (1-w)^2 + 0.05 over the pool). Same gate as experiment 3, with the s18 arms as the additional comparison.",
+        "overrides": {
+          "env.delay": "8",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "base.seed": "73",
+          "train.total_timesteps": "300000000",
+          "selfplay.pfsp_p": "2"
+        }
+      }
+    },
+    {
+      "id": "s19-pfsp300m-d8-s75",
+      "wall_clock_s": 2700,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "base.seed": "75",
+        "train.total_timesteps": "300000000",
+        "selfplay.pfsp_p": "2"
+      },
+      "proposal": {
+        "hypothesis": "Prioritised sampling fixes the uniform draw's non-stationarity: s10 + ent3e4 with pool_mode grow and pfsp_p 2 at 300M holds rung 8 and lifts held-out panel v4 M over s14-bot300m-d8-s75, with seed SD at the frozen-pool level.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s14-bot300m-d8-s75"
+        },
+        "parent": "s10-botleague-d8-s75",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Stage 7 experiment 4",
+        "rationale": "Stage 7 experiment 4, ARCHITECTURE_IMPLEMENTATION.md Task 7.4b: the s18 recipe (s10 + ent3e4, grow) with selfplay.pfsp_p 2 (weight (1-w)^2 + 0.05 over the pool). Same gate as experiment 3, with the s18 arms as the additional comparison.",
+        "overrides": {
+          "env.delay": "8",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "base.seed": "75",
+          "train.total_timesteps": "300000000",
+          "selfplay.pfsp_p": "2"
+        }
+      }
+    },
+    {
+      "id": "s19-pfsp300m-d8-s76",
+      "wall_clock_s": 2700,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "base.seed": "76",
+        "train.total_timesteps": "300000000",
+        "selfplay.pfsp_p": "2"
+      },
+      "proposal": {
+        "hypothesis": "Prioritised sampling fixes the uniform draw's non-stationarity: s10 + ent3e4 with pool_mode grow and pfsp_p 2 at 300M holds rung 8 and lifts held-out panel v4 M over s14-bot300m-d8-s76, with seed SD at the frozen-pool level.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s14-bot300m-d8-s76"
+        },
+        "parent": "s10-botleague-d8-s76",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Stage 7 experiment 4",
+        "rationale": "Stage 7 experiment 4, ARCHITECTURE_IMPLEMENTATION.md Task 7.4b: the s18 recipe (s10 + ent3e4, grow) with selfplay.pfsp_p 2 (weight (1-w)^2 + 0.05 over the pool). Same gate as experiment 3, with the s18 arms as the additional comparison.",
+        "overrides": {
+          "env.delay": "8",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "base.seed": "76",
+          "train.total_timesteps": "300000000",
+          "selfplay.pfsp_p": "2"
+        }
+      }
+    },
+    {
+      "id": "s19-pfsp300m-d8-s77",
+      "wall_clock_s": 2700,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "base.seed": "77",
+        "train.total_timesteps": "300000000",
+        "selfplay.pfsp_p": "2"
+      },
+      "proposal": {
+        "hypothesis": "Prioritised sampling fixes the uniform draw's non-stationarity: s10 + ent3e4 with pool_mode grow and pfsp_p 2 at 300M holds rung 8 and lifts held-out panel v4 M over s14-bot300m-d8-s77, with seed SD at the frozen-pool level.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s14-bot300m-d8-s77"
+        },
+        "parent": "s10-botleague-d8-s77",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Stage 7 experiment 4",
+        "rationale": "Stage 7 experiment 4, ARCHITECTURE_IMPLEMENTATION.md Task 7.4b: the s18 recipe (s10 + ent3e4, grow) with selfplay.pfsp_p 2 (weight (1-w)^2 + 0.05 over the pool). Same gate as experiment 3, with the s18 arms as the additional comparison.",
+        "overrides": {
+          "env.delay": "8",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "base.seed": "77",
+          "train.total_timesteps": "300000000",
+          "selfplay.pfsp_p": "2"
+        }
+      }
+    },
+    {
+      "id": "s19-pfsp300m-d8-s78",
+      "wall_clock_s": 2700,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "base.seed": "78",
+        "train.total_timesteps": "300000000",
+        "selfplay.pfsp_p": "2"
+      },
+      "proposal": {
+        "hypothesis": "Prioritised sampling fixes the uniform draw's non-stationarity: s10 + ent3e4 with pool_mode grow and pfsp_p 2 at 300M holds rung 8 and lifts held-out panel v4 M over s14-bot300m-d8-s78, with seed SD at the frozen-pool level.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s14-bot300m-d8-s78"
+        },
+        "parent": "s10-botleague-d8-s78",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Stage 7 experiment 4",
+        "rationale": "Stage 7 experiment 4, ARCHITECTURE_IMPLEMENTATION.md Task 7.4b: the s18 recipe (s10 + ent3e4, grow) with selfplay.pfsp_p 2 (weight (1-w)^2 + 0.05 over the pool). Same gate as experiment 3, with the s18 arms as the additional comparison.",
+        "overrides": {
+          "env.delay": "8",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "base.seed": "78",
+          "train.total_timesteps": "300000000",
+          "selfplay.pfsp_p": "2"
+        }
+      }
+    }
+  ]
+}

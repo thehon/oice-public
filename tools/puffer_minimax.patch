@@ -1,0 +1,162 @@
+--- a/src/pufferl.cu
++++ b/src/pufferl.cu
+@@ -315,6 +315,7 @@
+     bool anneal_ent_coef;
+     bool decision_loss; // Task 7.3. 0 keeps today's loss scale.
+     float ema_decay; // Task 9.2a. 0 keeps the live weights only.
++    float minimax_coef; // Task 9.5a. 0 leaves rewards alone.
+     float gamma;
+     float gae_lambda;
+     bool vtrace;
+@@ -611,6 +612,9 @@
+     float* ema_weights;
+     int ema_ready;
+     int ema_updates; // Task 9.2g. Epochs since the zero start. Save divides by (1 - decay^t).
++    // Task 9.5a. Learner agent -> frozen seat's agent, or -1. NULL when
++    // minimax_coef is 0, so the reward path launches nothing.
++    int* minimax_opp;
+ } PuffeRL;
+ 
+ static int agree_argmax(void);
+@@ -1829,6 +1833,29 @@
+     *dst = t;
+ }
+ 
++// Task 9.5a. rewards are (agent, time) after the transpose. The frozen
++// seat's value at t+1 is the one its rollout forward already stored.
++// A terminal row, and the last row of the horizon, use V = 0.
++__global__ void minimax_reward(precision_t* rewards, const precision_t* values,
++        const precision_t* terminals, const int* opp, int T, int B,
++        float coef, float gamma) {
++    int idx = blockIdx.x * blockDim.x + threadIdx.x;
++    if (idx >= B * T) {
++        return;
++    }
++    int agent = idx / T;
++    int t = idx - agent * T;
++    int other = opp[agent];
++    if (other < 0) {
++        return;
++    }
++    float v = 0.0f;
++    if (t + 1 < T && to_float(terminals[idx]) == 0.0f) {
++        v = to_float(values[other * T + (t + 1)]);
++    }
++    rewards[idx] = from_float(to_float(rewards[idx]) - coef * gamma * v);
++}
++
+ static void train_epoch_gpu(PuffeRL* pufferl, RolloutBuf src, int slot,
+         cudaStream_t stream) {
+     Hypers* hypers = &pufferl->hypers;
+@@ -1860,6 +1887,15 @@
+         numel(rollouts->rewards.shape)), BLOCK_SIZE, 0, stream>>>(
+         rollouts->rewards.data, -1.0f, 1.0f, numel(rollouts->rewards.shape));
+ 
++    // Task 9.5a. After the clamp, before GAE. Coef 0 does not reach this
++    // launch, so the reward buffer stays the one the clamp wrote.
++    if (hypers->minimax_coef > 0.0f && pufferl->minimax_opp != NULL) {
++        int rows = T * B;
++        minimax_reward<<<grid_size(rows), BLOCK_SIZE, 0, stream>>>(
++            rollouts->rewards.data, rollouts->values.data, rollouts->terminals.data,
++            pufferl->minimax_opp, T, B, hypers->minimax_coef, hypers->gamma);
++    }
++
+     if (hypers->reset_every_horizon || src.initial_states.data == NULL) {
+         cudaMemsetAsync(pufferl->train_state.data, 0,
+             numel(pufferl->train_state.shape) * sizeof(precision_t), stream);
+@@ -2236,6 +2272,7 @@
+         .anneal_ent_coef = puf_ini_get(ini, "train", "anneal_ent_coef") != 0,
+         .decision_loss = puf_ini_get(ini, "train", "decision_loss") != 0,
+         .ema_decay = puf_ini_get(ini, "train", "ema_decay"),
++        .minimax_coef = puf_ini_get(ini, "selfplay", "minimax_coef"),
+         .gamma = puf_ini_get(ini, "train", "gamma"),
+         .gae_lambda = puf_ini_get(ini, "train", "gae_lambda"),
+         .vtrace = puf_ini_get(ini, "train", "vtrace") != 0,
+@@ -3902,6 +3939,49 @@
+     return n;
+ }
+ 
++// Task 9.5a. One host walk after the env places its seats. Coef 0
++// allocates nothing.
++static void puf_minimax_bind(PuffeRL* p) {
++    VecEnv* vec;
++    int agents;
++    int* host;
++    int env_i;
++    if (!(p->hypers.minimax_coef > 0.0f)) {
++        return;
++    }
++    vec = p->vec;
++    agents = p->hypers.total_agents;
++    host = (int*)malloc((size_t)agents * sizeof(int));
++    assert(host && "minimax opponent map");
++    for (int i = 0; i < agents; i++) {
++        host[i] = -1;
++    }
++    for (env_i = 0; env_i < vec->size; env_i++) {
++        Env* eptr = &vec->envs[env_i];
++        int learner;
++        int opponent;
++        int phys[2];
++        if (eptr->num_agents < 2 || vec->env_slot == NULL || vec->env_learner == NULL) {
++            continue;
++        }
++        opponent = vec->env_slot[env_i];
++        learner = vec->env_learner[env_i];
++        if (opponent <= 0 || learner < 0 || learner > 1) {
++            continue;
++        }
++        phys[0] = (int)(eptr->agents[0].rewards - vec->rewards);
++        phys[1] = (int)(eptr->agents[1].rewards - vec->rewards);
++        if (phys[learner] < 0 || phys[learner] >= agents) {
++            continue;
++        }
++        host[phys[learner]] = phys[1 - learner];
++    }
++    assert(cudaMalloc((void**)&p->minimax_opp, (size_t)agents * sizeof(int)) == cudaSuccess);
++    assert(cudaMemcpy(p->minimax_opp, host, (size_t)agents * sizeof(int),
++        cudaMemcpyHostToDevice) == cudaSuccess);
++    free(host);
++}
++
+ TrainResult run_train(Ini* ini, TrainContext* ctx) {
+     int use_selfplay = puf_ini_get(ini, "selfplay", "enabled");
+     char frozen_paths[SELFPLAY_MAX_HIST][SELFPLAY_PATH_MAX];
+@@ -3943,6 +4023,29 @@
+             exit(1);
+         }
+     }
++    // Task 9.5a. The value used is the frozen seat's rollout value. A bot
++    // slot has no value head that was played, and a run with no frozen
++    // path has no frozen seat.
++    {
++        double minimax = puf_ini_get(ini, "selfplay", "minimax_coef");
++        if (minimax < 0.0) {
++            fprintf(stderr, "selfplay.minimax_coef must be >= 0\n");
++            exit(1);
++        }
++        if (minimax > 0.0 && !frozen) {
++            fprintf(stderr, "selfplay.minimax_coef > 0 requires selfplay.frozen_path\n");
++            exit(1);
++        }
++        if (minimax > 0.0) {
++            for (int i = 0; i < frozen_count; i++) {
++                if (frozen_is_bot[i]) {
++                    fprintf(stderr,
++                        "selfplay.minimax_coef > 0 is refused with a bot: slot; a bot has no value\n");
++                    exit(1);
++                }
++            }
++        }
++    }
+     if (frozen_count > 1) {
+         int npol = (int)puf_ini_get(ini, "vec", "num_policies");
+         if (npol != frozen_count + 1) {
+@@ -4019,6 +4122,7 @@
+     }
+ 
+     PuffeRL* pufferl = create_pufferl(ini, ctx);
++    puf_minimax_bind(pufferl);
+     Selfplay selfplay = {0};
+     if (use_selfplay) {
+         char initial_checkpoint[4096];

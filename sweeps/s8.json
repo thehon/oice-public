@@ -1,0 +1,161 @@
+{
+  "note": "ARCHITECTURE_IMPLEMENTATION.md Stage 6 experiment 4. Five arms on the reference seeds: the s7 league with half the envs returned to plain self-play (vec.hist_policy_percent 0.5), panel v2. Compared with the reference group and the s7 league group, both already on panel v2.",
+  "base_commit": "893ec8c7f0badc794c99c086c81e195bf89084cc",
+  "arms": [
+    {
+      "id": "s8-mix50-d8-s73",
+      "wall_clock_s": 860,
+      "panel": "v2",
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "base.seed": "73",
+        "vec.hist_policy_percent": "0.5",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720"
+      },
+      "proposal": {
+        "hypothesis": "Mixing plain self-play back in (half the envs; the other half play the four frozen v3 opponents) recovers the scripted-bot margin the pure league lost, raising seed 73's rung 9 M above the same seed's pure league run, while keeping most of the league's gain against held-out strong policies.",
+        "predicts": {
+          "metric": "M",
+          "rung": 9,
+          "direction": "increase",
+          "vs": "s7-league-d8-s73"
+        },
+        "parent": "s7-league-d8-s73",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Stage 6 experiment 4",
+        "rationale": "Stage 6 experiment 4, pre-registered in ARCHITECTURE_IMPLEMENTATION.md. Same overrides as the s7 league arm except vec.hist_policy_percent 0.5 (512 of 1024 envs per buffer play the frozen opponents; about a third of learner samples). Primary, both required for the default: (1) held-out M (compare.py --panel v2 --members exp-s93,v3-g999-s76), mix vs the reference group s3-obsv3-d8-s{73,75,76}, s4-v3ref-d8-s{77,78}, both seats significant increases, Welch on seed means, Holm over two seats; (2) guard: bot9 M and rung 8 M vs the reference group, four cells, Holm over four, no significant decrease. Secondary: vs the s7 league group on bot9 M and held-out M; panel v2 M; seed spread. The guard only catches a large loss (rung 8 reference SD ~200 HP). exp-s93 shares a recipe with two training opponents; v3-g999-s76 is the cleaner held-out member.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "base.seed": "73",
+          "vec.hist_policy_percent": "0.5",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720"
+        }
+      }
+    },
+    {
+      "id": "s8-mix50-d8-s75",
+      "wall_clock_s": 860,
+      "panel": "v2",
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "base.seed": "75",
+        "vec.hist_policy_percent": "0.5",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720"
+      },
+      "proposal": {
+        "hypothesis": "Mixing plain self-play back in (half the envs; the other half play the four frozen v3 opponents) recovers the scripted-bot margin the pure league lost, raising seed 75's rung 9 M above the same seed's pure league run, while keeping most of the league's gain against held-out strong policies.",
+        "predicts": {
+          "metric": "M",
+          "rung": 9,
+          "direction": "increase",
+          "vs": "s7-league-d8-s75"
+        },
+        "parent": "s7-league-d8-s75",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Stage 6 experiment 4",
+        "rationale": "Stage 6 experiment 4, pre-registered in ARCHITECTURE_IMPLEMENTATION.md. Same overrides as the s7 league arm except vec.hist_policy_percent 0.5 (512 of 1024 envs per buffer play the frozen opponents; about a third of learner samples). Primary, both required for the default: (1) held-out M (compare.py --panel v2 --members exp-s93,v3-g999-s76), mix vs the reference group s3-obsv3-d8-s{73,75,76}, s4-v3ref-d8-s{77,78}, both seats significant increases, Welch on seed means, Holm over two seats; (2) guard: bot9 M and rung 8 M vs the reference group, four cells, Holm over four, no significant decrease. Secondary: vs the s7 league group on bot9 M and held-out M; panel v2 M; seed spread. The guard only catches a large loss (rung 8 reference SD ~200 HP). exp-s93 shares a recipe with two training opponents; v3-g999-s76 is the cleaner held-out member.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "base.seed": "75",
+          "vec.hist_policy_percent": "0.5",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720"
+        }
+      }
+    },
+    {
+      "id": "s8-mix50-d8-s76",
+      "wall_clock_s": 860,
+      "panel": "v2",
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "base.seed": "76",
+        "vec.hist_policy_percent": "0.5",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720"
+      },
+      "proposal": {
+        "hypothesis": "Mixing plain self-play back in (half the envs; the other half play the four frozen v3 opponents) recovers the scripted-bot margin the pure league lost, raising seed 76's rung 9 M above the same seed's pure league run, while keeping most of the league's gain against held-out strong policies.",
+        "predicts": {
+          "metric": "M",
+          "rung": 9,
+          "direction": "increase",
+          "vs": "s7-league-d8-s76"
+        },
+        "parent": "s7-league-d8-s76",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Stage 6 experiment 4",
+        "rationale": "Stage 6 experiment 4, pre-registered in ARCHITECTURE_IMPLEMENTATION.md. Same overrides as the s7 league arm except vec.hist_policy_percent 0.5 (512 of 1024 envs per buffer play the frozen opponents; about a third of learner samples). Primary, both required for the default: (1) held-out M (compare.py --panel v2 --members exp-s93,v3-g999-s76), mix vs the reference group s3-obsv3-d8-s{73,75,76}, s4-v3ref-d8-s{77,78}, both seats significant increases, Welch on seed means, Holm over two seats; (2) guard: bot9 M and rung 8 M vs the reference group, four cells, Holm over four, no significant decrease. Secondary: vs the s7 league group on bot9 M and held-out M; panel v2 M; seed spread. The guard only catches a large loss (rung 8 reference SD ~200 HP). exp-s93 shares a recipe with two training opponents; v3-g999-s76 is the cleaner held-out member.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "base.seed": "76",
+          "vec.hist_policy_percent": "0.5",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720"
+        }
+      }
+    },
+    {
+      "id": "s8-mix50-d8-s77",
+      "wall_clock_s": 860,
+      "panel": "v2",
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "base.seed": "77",
+        "vec.hist_policy_percent": "0.5",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720"
+      },
+      "proposal": {
+        "hypothesis": "Mixing plain self-play back in (half the envs; the other half play the four frozen v3 opponents) recovers the scripted-bot margin the pure league lost, raising seed 77's rung 9 M above the same seed's pure league run, while keeping most of the league's gain against held-out strong policies.",
+        "predicts": {
+          "metric": "M",
+          "rung": 9,
+          "direction": "increase",
+          "vs": "s7-league-d8-s77"
+        },
+        "parent": "s7-league-d8-s77",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Stage 6 experiment 4",
+        "rationale": "Stage 6 experiment 4, pre-registered in ARCHITECTURE_IMPLEMENTATION.md. Same overrides as the s7 league arm except vec.hist_policy_percent 0.5 (512 of 1024 envs per buffer play the frozen opponents; about a third of learner samples). Primary, both required for the default: (1) held-out M (compare.py --panel v2 --members exp-s93,v3-g999-s76), mix vs the reference group s3-obsv3-d8-s{73,75,76}, s4-v3ref-d8-s{77,78}, both seats significant increases, Welch on seed means, Holm over two seats; (2) guard: bot9 M and rung 8 M vs the reference group, four cells, Holm over four, no significant decrease. Secondary: vs the s7 league group on bot9 M and held-out M; panel v2 M; seed spread. The guard only catches a large loss (rung 8 reference SD ~200 HP). exp-s93 shares a recipe with two training opponents; v3-g999-s76 is the cleaner held-out member.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "base.seed": "77",
+          "vec.hist_policy_percent": "0.5",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720"
+        }
+      }
+    },
+    {
+      "id": "s8-mix50-d8-s78",
+      "wall_clock_s": 860,
+      "panel": "v2",
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "base.seed": "78",
+        "vec.hist_policy_percent": "0.5",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720"
+      },
+      "proposal": {
+        "hypothesis": "Mixing plain self-play back in (half the envs; the other half play the four frozen v3 opponents) recovers the scripted-bot margin the pure league lost, raising seed 78's rung 9 M above the same seed's pure league run, while keeping most of the league's gain against held-out strong policies.",
+        "predicts": {
+          "metric": "M",
+          "rung": 9,
+          "direction": "increase",
+          "vs": "s7-league-d8-s78"
+        },
+        "parent": "s7-league-d8-s78",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Stage 6 experiment 4",
+        "rationale": "Stage 6 experiment 4, pre-registered in ARCHITECTURE_IMPLEMENTATION.md. Same overrides as the s7 league arm except vec.hist_policy_percent 0.5 (512 of 1024 envs per buffer play the frozen opponents; about a third of learner samples). Primary, both required for the default: (1) held-out M (compare.py --panel v2 --members exp-s93,v3-g999-s76), mix vs the reference group s3-obsv3-d8-s{73,75,76}, s4-v3ref-d8-s{77,78}, both seats significant increases, Welch on seed means, Holm over two seats; (2) guard: bot9 M and rung 8 M vs the reference group, four cells, Holm over four, no significant decrease. Secondary: vs the s7 league group on bot9 M and held-out M; panel v2 M; seed spread. The guard only catches a large loss (rung 8 reference SD ~200 HP). exp-s93 shares a recipe with two training opponents; v3-g999-s76 is the cleaner held-out member.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "base.seed": "78",
+          "vec.hist_policy_percent": "0.5",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720"
+        }
+      }
+    }
+  ]
+}

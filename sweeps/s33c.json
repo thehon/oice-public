@@ -1,0 +1,50 @@
+{
+  "note": "ARCHITECTURE_IMPLEMENTATION.md Task 10.7c, relaunch 2: matched control arm (s3-obsv3-d8-s76 dropped). Paired with sweeps/s33.json.",
+  "base_commit": "5c7cc440ec4ed46a06b8c4ee81beb2ba1740dc72",
+  "arms": [
+    {
+      "id": "s33-warm-drop76-d8-s75",
+      "wall_clock_s": 2700,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "train.total_timesteps": "100000000",
+        "selfplay.pfsp_p": "2",
+        "base.seed": "75",
+        "train.init_run": "s23-gen2-d8-s77@299892736"
+      },
+      "proposal": {
+        "hypothesis": "Control for the 10.7c canary: s30c-warm100m-d8-s75's recipe with s3-obsv3-d8-s76 dropped from the pool, so the variant s33-warm-s32swap-d8-s75 differs from it only by s32.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "decrease",
+          "vs": "s30c-warm100m-d8-s75"
+        },
+        "parent": "s30c-warm100m-d8-s75",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Task 10.7c (pressure-pool canary)",
+        "rationale": "Task 10.7c canary, relaunch 2, matched control (Henry 2026-10-25). s30c75's recipe minus s3-obsv3-d8-s76 (a near-duplicate of the s3-obsv3-d8-s75 member). Not itself screened; it is the reference for the variant's four screens. The predicts field is required by tools/research.py; the expectation is no material change from s30c75, and this arm is not screened.",
+        "overrides": {
+          "env.delay": "8",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "train.total_timesteps": "100000000",
+          "selfplay.pfsp_p": "2",
+          "base.seed": "75",
+          "train.init_run": "s23-gen2-d8-s77@299892736"
+        }
+      }
+    }
+  ]
+}

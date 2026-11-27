@@ -1,0 +1,96 @@
+{
+  "note": "The pool as a pool, on Henry's go 2026-09-30: rotate every 20M steps from checkpoints saved every ~10M, three seeds, each against the same seed with the committed pool. Runs after the seed-fork sweep; f7-pool-s76's reference is f7-seeds-s76 from that sweep. Laddered on the box after training, adopted here at frame cadence.",
+  "base_commit": "525e1e896bca9b341577184f3077e35beac2a10a",
+  "arms": [
+    {
+      "id": "f7-pool-s73",
+      "wall_clock_s": 860,
+      "overrides": {
+        "env.delay": "8",
+        "base.seed": "73",
+        "train.total_timesteps": "100000000",
+        "selfplay.opp_timeout_steps": "20000000",
+        "base.checkpoint_interval": "19"
+      },
+      "proposal": {
+        "hypothesis": "A pool that rotates within the run, five opponents drawn from about ten saved checkpoints instead of the random initial weights for all 100M steps, increases the rung-8 margin on seed 73 against the same seed with the committed pool.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "f7-11-d8"
+        },
+        "parent": "F7-004",
+        "proposer": "claude-fable-5.1, on Henry's go",
+        "rationale": "The committed pool never rotates inside a 100M run: [selfplay] opp_timeout_steps is 200M, so the opponent drawn at step zero, the random initial weights, is the history seat's opponent for the whole run, and [base] checkpoint_interval 95 saves two checkpoints. Both were sized for 1B. This arm makes the pool a pool at 100M: opp_timeout_steps 20M (five rotations) and checkpoint_interval 19 epochs (about 10M steps, about ten checkpoints against max_size 16). Same seed as its reference so the comparison is within one seed's draw; three seeds (73, 75, 76) so a basin flip on one of them is visible as such. Builds on f7-17b-hist0 against f7-17b-ctrl (+300 HP on rung 8 at delay 14, which FINDINGS Step 4 now reads as a good-basin run against a low-basin one) and on the seed fork.",
+        "overrides": {
+          "env.delay": "8",
+          "base.seed": "73",
+          "train.total_timesteps": "100000000",
+          "selfplay.opp_timeout_steps": "20000000",
+          "base.checkpoint_interval": "19"
+        }
+      }
+    },
+    {
+      "id": "f7-pool-s75",
+      "wall_clock_s": 860,
+      "overrides": {
+        "env.delay": "8",
+        "base.seed": "75",
+        "train.total_timesteps": "100000000",
+        "selfplay.opp_timeout_steps": "20000000",
+        "base.checkpoint_interval": "19"
+      },
+      "proposal": {
+        "hypothesis": "A pool that rotates within the run, five opponents drawn from about ten saved checkpoints instead of the random initial weights for all 100M steps, increases the rung-8 margin on seed 75 against the same seed with the committed pool.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "f7-s4-d8-s75"
+        },
+        "parent": "F7-004",
+        "proposer": "claude-fable-5.1, on Henry's go",
+        "rationale": "The committed pool never rotates inside a 100M run: [selfplay] opp_timeout_steps is 200M, so the opponent drawn at step zero, the random initial weights, is the history seat's opponent for the whole run, and [base] checkpoint_interval 95 saves two checkpoints. Both were sized for 1B. This arm makes the pool a pool at 100M: opp_timeout_steps 20M (five rotations) and checkpoint_interval 19 epochs (about 10M steps, about ten checkpoints against max_size 16). Same seed as its reference so the comparison is within one seed's draw; three seeds (73, 75, 76) so a basin flip on one of them is visible as such. Builds on f7-17b-hist0 against f7-17b-ctrl (+300 HP on rung 8 at delay 14, which FINDINGS Step 4 now reads as a good-basin run against a low-basin one) and on the seed fork.",
+        "overrides": {
+          "env.delay": "8",
+          "base.seed": "75",
+          "train.total_timesteps": "100000000",
+          "selfplay.opp_timeout_steps": "20000000",
+          "base.checkpoint_interval": "19"
+        }
+      }
+    },
+    {
+      "id": "f7-pool-s76",
+      "wall_clock_s": 860,
+      "overrides": {
+        "env.delay": "8",
+        "base.seed": "76",
+        "train.total_timesteps": "100000000",
+        "selfplay.opp_timeout_steps": "20000000",
+        "base.checkpoint_interval": "19"
+      },
+      "proposal": {
+        "hypothesis": "A pool that rotates within the run, five opponents drawn from about ten saved checkpoints instead of the random initial weights for all 100M steps, increases the rung-8 margin on seed 76 against the same seed with the committed pool.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "f7-seeds-s76"
+        },
+        "parent": "F7-004",
+        "proposer": "claude-fable-5.1, on Henry's go",
+        "rationale": "The committed pool never rotates inside a 100M run: [selfplay] opp_timeout_steps is 200M, so the opponent drawn at step zero, the random initial weights, is the history seat's opponent for the whole run, and [base] checkpoint_interval 95 saves two checkpoints. Both were sized for 1B. This arm makes the pool a pool at 100M: opp_timeout_steps 20M (five rotations) and checkpoint_interval 19 epochs (about 10M steps, about ten checkpoints against max_size 16). Same seed as its reference so the comparison is within one seed's draw; three seeds (73, 75, 76) so a basin flip on one of them is visible as such. Builds on f7-17b-hist0 against f7-17b-ctrl (+300 HP on rung 8 at delay 14, which FINDINGS Step 4 now reads as a good-basin run against a low-basin one) and on the seed fork.",
+        "overrides": {
+          "env.delay": "8",
+          "base.seed": "76",
+          "train.total_timesteps": "100000000",
+          "selfplay.opp_timeout_steps": "20000000",
+          "base.checkpoint_interval": "19"
+        }
+      }
+    }
+  ]
+}

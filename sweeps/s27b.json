@@ -1,0 +1,211 @@
+{
+  "note": "Stage 9 Task 9.1 screen, s27b: env.obs_spec 5 on the cheap recipe, seeds 73, 75, 76, 77, 78, fast ladder, panel v4, EMA 0.99 and tournament, gated against the ent3e4 group. Launch approved by Henry 2026-10-18.",
+  "base_commit": "cb97c739ba52b6e0c6b884027c42c28fe0357c0e",
+  "arms": [
+    {
+      "id": "s27-obsv5-d8-s73",
+      "wall_clock_s": 7200,
+      "panel": "v4",
+      "ladder": "fast",
+      "tournament": true,
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "base.seed": "73",
+        "train.ent_coef": "0.0003",
+        "env.obs_spec": "5",
+        "train.ema_decay": "0.99",
+        "base.checkpoint_interval": "10"
+      },
+      "proposal": {
+        "hypothesis": "Observation v5 (v4 plus the projected present: the delayed frame rolled forward through our own in-flight keys, through the wire path the bridge uses) on the cheap recipe (s10 + ent3e4, frozen pool, 100M) lifts rung 8 M and held-out panel v4 M over s16-ent3e4-d8-s73, by more than the ent3e4 seed SD.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s16-ent3e4-d8-s73"
+        },
+        "parent": "s16-ent3e4-d8-s73",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Task 9.1 (s27 screen)",
+        "rationale": "Task 9.1 screen, five seeds at 100M on the cheap recipe, gated as 8.4 against the ent3e4 group (P1 rung 8 holds, P2 held-out panel v4 M up, paired by seed). Also 9.2's reporting: train.ema_decay 0.99 (EMA is a side copy, training unchanged) and base.checkpoint_interval 10 (19 live checkpoints at 100M; the frozen pool does not read them), tournament true. EMA and the tournament pick are reported, not adopted, until s28. Split over two boxes (s27a v4, s27b v5) for wall clock.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "base.seed": "73",
+          "train.ent_coef": "0.0003",
+          "env.obs_spec": "5",
+          "train.ema_decay": "0.99",
+          "base.checkpoint_interval": "10"
+        }
+      }
+    },
+    {
+      "id": "s27-obsv5-d8-s75",
+      "wall_clock_s": 7200,
+      "panel": "v4",
+      "ladder": "fast",
+      "tournament": true,
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "base.seed": "75",
+        "train.ent_coef": "0.0003",
+        "env.obs_spec": "5",
+        "train.ema_decay": "0.99",
+        "base.checkpoint_interval": "10"
+      },
+      "proposal": {
+        "hypothesis": "Observation v5 (v4 plus the projected present: the delayed frame rolled forward through our own in-flight keys, through the wire path the bridge uses) on the cheap recipe (s10 + ent3e4, frozen pool, 100M) lifts rung 8 M and held-out panel v4 M over s15-ent3e4-d8-s75, by more than the ent3e4 seed SD.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s15-ent3e4-d8-s75"
+        },
+        "parent": "s15-ent3e4-d8-s75",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Task 9.1 (s27 screen)",
+        "rationale": "Task 9.1 screen, five seeds at 100M on the cheap recipe, gated as 8.4 against the ent3e4 group (P1 rung 8 holds, P2 held-out panel v4 M up, paired by seed). Also 9.2's reporting: train.ema_decay 0.99 (EMA is a side copy, training unchanged) and base.checkpoint_interval 10 (19 live checkpoints at 100M; the frozen pool does not read them), tournament true. EMA and the tournament pick are reported, not adopted, until s28. Split over two boxes (s27a v4, s27b v5) for wall clock.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "base.seed": "75",
+          "train.ent_coef": "0.0003",
+          "env.obs_spec": "5",
+          "train.ema_decay": "0.99",
+          "base.checkpoint_interval": "10"
+        }
+      }
+    },
+    {
+      "id": "s27-obsv5-d8-s76",
+      "wall_clock_s": 7200,
+      "panel": "v4",
+      "ladder": "fast",
+      "tournament": true,
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "base.seed": "76",
+        "train.ent_coef": "0.0003",
+        "env.obs_spec": "5",
+        "train.ema_decay": "0.99",
+        "base.checkpoint_interval": "10"
+      },
+      "proposal": {
+        "hypothesis": "Observation v5 (v4 plus the projected present: the delayed frame rolled forward through our own in-flight keys, through the wire path the bridge uses) on the cheap recipe (s10 + ent3e4, frozen pool, 100M) lifts rung 8 M and held-out panel v4 M over s15-ent3e4-d8-s76, by more than the ent3e4 seed SD.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s15-ent3e4-d8-s76"
+        },
+        "parent": "s15-ent3e4-d8-s76",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Task 9.1 (s27 screen)",
+        "rationale": "Task 9.1 screen, five seeds at 100M on the cheap recipe, gated as 8.4 against the ent3e4 group (P1 rung 8 holds, P2 held-out panel v4 M up, paired by seed). Also 9.2's reporting: train.ema_decay 0.99 (EMA is a side copy, training unchanged) and base.checkpoint_interval 10 (19 live checkpoints at 100M; the frozen pool does not read them), tournament true. EMA and the tournament pick are reported, not adopted, until s28. Split over two boxes (s27a v4, s27b v5) for wall clock.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "base.seed": "76",
+          "train.ent_coef": "0.0003",
+          "env.obs_spec": "5",
+          "train.ema_decay": "0.99",
+          "base.checkpoint_interval": "10"
+        }
+      }
+    },
+    {
+      "id": "s27-obsv5-d8-s77",
+      "wall_clock_s": 7200,
+      "panel": "v4",
+      "ladder": "fast",
+      "tournament": true,
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "base.seed": "77",
+        "train.ent_coef": "0.0003",
+        "env.obs_spec": "5",
+        "train.ema_decay": "0.99",
+        "base.checkpoint_interval": "10"
+      },
+      "proposal": {
+        "hypothesis": "Observation v5 (v4 plus the projected present: the delayed frame rolled forward through our own in-flight keys, through the wire path the bridge uses) on the cheap recipe (s10 + ent3e4, frozen pool, 100M) lifts rung 8 M and held-out panel v4 M over s15-ent3e4-d8-s77, by more than the ent3e4 seed SD.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s15-ent3e4-d8-s77"
+        },
+        "parent": "s15-ent3e4-d8-s77",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Task 9.1 (s27 screen)",
+        "rationale": "Task 9.1 screen, five seeds at 100M on the cheap recipe, gated as 8.4 against the ent3e4 group (P1 rung 8 holds, P2 held-out panel v4 M up, paired by seed). Also 9.2's reporting: train.ema_decay 0.99 (EMA is a side copy, training unchanged) and base.checkpoint_interval 10 (19 live checkpoints at 100M; the frozen pool does not read them), tournament true. EMA and the tournament pick are reported, not adopted, until s28. Split over two boxes (s27a v4, s27b v5) for wall clock.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "base.seed": "77",
+          "train.ent_coef": "0.0003",
+          "env.obs_spec": "5",
+          "train.ema_decay": "0.99",
+          "base.checkpoint_interval": "10"
+        }
+      }
+    },
+    {
+      "id": "s27-obsv5-d8-s78",
+      "wall_clock_s": 7200,
+      "panel": "v4",
+      "ladder": "fast",
+      "tournament": true,
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "base.seed": "78",
+        "train.ent_coef": "0.0003",
+        "env.obs_spec": "5",
+        "train.ema_decay": "0.99",
+        "base.checkpoint_interval": "10"
+      },
+      "proposal": {
+        "hypothesis": "Observation v5 (v4 plus the projected present: the delayed frame rolled forward through our own in-flight keys, through the wire path the bridge uses) on the cheap recipe (s10 + ent3e4, frozen pool, 100M) lifts rung 8 M and held-out panel v4 M over s16-ent3e4-d8-s78, by more than the ent3e4 seed SD.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s16-ent3e4-d8-s78"
+        },
+        "parent": "s16-ent3e4-d8-s78",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Task 9.1 (s27 screen)",
+        "rationale": "Task 9.1 screen, five seeds at 100M on the cheap recipe, gated as 8.4 against the ent3e4 group (P1 rung 8 holds, P2 held-out panel v4 M up, paired by seed). Also 9.2's reporting: train.ema_decay 0.99 (EMA is a side copy, training unchanged) and base.checkpoint_interval 10 (19 live checkpoints at 100M; the frozen pool does not read them), tournament true. EMA and the tournament pick are reported, not adopted, until s28. Split over two boxes (s27a v4, s27b v5) for wall clock.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "base.seed": "78",
+          "train.ent_coef": "0.0003",
+          "env.obs_spec": "5",
+          "train.ema_decay": "0.99",
+          "base.checkpoint_interval": "10"
+        }
+      }
+    }
+  ]
+}

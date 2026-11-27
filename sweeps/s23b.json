@@ -1,0 +1,90 @@
+{
+  "note": "Stage 8 Task 8.5 gen-2 main, seeds 77, 78: s19-pfsp300m overrides with frozen_runs swaps to s21-exp-s76-s91 and s21-exp-s76-s93. Launch approved by Henry 2026-10-13.",
+  "base_commit": "54a62a76441f8a50237cae04fc8c5ec0deb6f4be",
+  "arms": [
+    {
+      "id": "s23-gen2-d8-s77",
+      "wall_clock_s": 2700,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "base.seed": "77",
+        "train.total_timesteps": "300000000",
+        "selfplay.pfsp_p": "2"
+      },
+      "proposal": {
+        "hypothesis": "Gen 2: the s19-pfsp300m recipe with two frozen_runs swaps (s6-exp-s75-s91 -> s21-exp-s76-s91, s7-league-d8-s73 -> s21-exp-s76-s93, the 8.2 exploiters of s19-s76 with the highest head-to-head M) holds rung 8 and lifts held-out panel v4 M over s19-pfsp300m-d8-s77.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s19-pfsp300m-d8-s77"
+        },
+        "parent": "s19-pfsp300m-d8-s77",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Task 8.5",
+        "rationale": "Task 8.5, pre-registered in ARCHITECTURE_IMPLEMENTATION.md. P1: rung 8 M vs s19-pfsp300m, no seat below -100. P2: held-out v4 M vs s19-pfsp300m, Welch, Holm. Secondary: held-out without exp-s93 and league-s78. One sibling of each held-out lineage stays in the pool (s6-exp-s75-s92, s7-league-d8-s75). If P2 holds or improves, 8.5x: three fresh exploiters of the best gen-2 seed, as 8.2.",
+        "overrides": {
+          "env.delay": "8",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "base.seed": "77",
+          "train.total_timesteps": "300000000",
+          "selfplay.pfsp_p": "2"
+        }
+      }
+    },
+    {
+      "id": "s23-gen2-d8-s78",
+      "wall_clock_s": 2700,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "base.seed": "78",
+        "train.total_timesteps": "300000000",
+        "selfplay.pfsp_p": "2"
+      },
+      "proposal": {
+        "hypothesis": "Gen 2: the s19-pfsp300m recipe with two frozen_runs swaps (s6-exp-s75-s91 -> s21-exp-s76-s91, s7-league-d8-s73 -> s21-exp-s76-s93, the 8.2 exploiters of s19-s76 with the highest head-to-head M) holds rung 8 and lifts held-out panel v4 M over s19-pfsp300m-d8-s78.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s19-pfsp300m-d8-s78"
+        },
+        "parent": "s19-pfsp300m-d8-s78",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Task 8.5",
+        "rationale": "Task 8.5, pre-registered in ARCHITECTURE_IMPLEMENTATION.md. P1: rung 8 M vs s19-pfsp300m, no seat below -100. P2: held-out v4 M vs s19-pfsp300m, Welch, Holm. Secondary: held-out without exp-s93 and league-s78. One sibling of each held-out lineage stays in the pool (s6-exp-s75-s92, s7-league-d8-s75). If P2 holds or improves, 8.5x: three fresh exploiters of the best gen-2 seed, as 8.2.",
+        "overrides": {
+          "env.delay": "8",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "base.seed": "78",
+          "train.total_timesteps": "300000000",
+          "selfplay.pfsp_p": "2"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,159 @@
+{
+  "engine": {
+    "abi": 2,
+    "obs_spec": 9
+  },
+  "harness": "eval_bridge",
+  "latency": {
+    "max_ms": 5.921336,
+    "n": 249919,
+    "over_16_67_ms": 0,
+    "p50_ms": 2.006181,
+    "p99_ms": 2.2280386000000005
+  },
+  "opponent": {
+    "bot": null,
+    "bots_md": 4,
+    "char": "ZEN",
+    "jar_ai": "RHEA_PI",
+    "jar_sha256": "20e3d604526d322134a0f21d697db9ecbda1334cb49d77e3aa49a7e5abcbb810",
+    "search": null,
+    "state": "fresh",
+    "weights": null
+  },
+  "policy": {
+    "abi": 2,
+    "action_repeat": "unavailable",
+    "commit": "634b68706a77deae1a9f41efe41fa53fca6c9b94-dirty",
+    "decoding": "sample",
+    "kind": "checkpoint",
+    "obs_spec": 3,
+    "seeds": [
+      21100
+    ],
+    "sidecar": "eval/bridge_checkpoints/s41c-ctl-d14-s101/0000000099614720.json",
+    "sidecar_sha256": "a89e563b7f6990a013583d636c87933d55817b3cfa0b262e4140a5d7d62b6725",
+    "weights": "eval/bridge_checkpoints/s41c-ctl-d14-s101/0000000099614720.bin",
+    "weights_argument": "eval/bridge_checkpoints/s41c-ctl-d14-s101/0000000099614720.bin",
+    "weights_sha256": "c13cbd374297e19e6f40f4f7b8127547da9bc30858b030c7a64b57142b9590d5"
+  },
+  "results": {
+    "attacks_into_block": null,
+    "attacks_landed_per_round": null,
+    "entropy_in_range": null,
+    "episode_length": {
+      "high": 5221.019335999004,
+      "low": 4778.0606640009955,
+      "mean": 4999.54,
+      "n": 50
+    },
+    "final_round_mean_score": {
+      "high": 1.014868570238343,
+      "low": 0.9051314297616567,
+      "mean": 0.96,
+      "n": 50
+    },
+    "fireballs_per_round": null,
+    "hp_ahead_rate": {
+      "high": 1.0,
+      "low": 0.9286499658256813,
+      "n": 50,
+      "value": 1.0
+    },
+    "hp_differential": {
+      "high": 686.7547554084839,
+      "low": 596.4452445915161,
+      "mean": 641.6,
+      "n": 50
+    },
+    "hp_differential_final": {
+      "high": 256.14157792842224,
+      "low": 190.05842207157775,
+      "mean": 223.1,
+      "n": 50
+    },
+    "match_draw_rate": {
+      "high": 0.07135003417431873,
+      "low": 0.0,
+      "n": 50,
+      "value": 0.0
+    },
+    "match_loss_rate": {
+      "high": 0.07135003417431873,
+      "low": 0.0,
+      "n": 50,
+      "value": 0.0
+    },
+    "match_mean_score": {
+      "high": 1.0,
+      "low": 1.0,
+      "mean": 1.0,
+      "n": 50
+    },
+    "match_win_rate": {
+      "high": 1.0,
+      "low": 0.9286499658256813,
+      "n": 50,
+      "value": 1.0
+    },
+    "mean_distance": {
+      "high": 149.19238350239826,
+      "low": 141.4310358697692,
+      "mean": 145.31170968608373,
+      "n": 50
+    },
+    "time_cornered": {
+      "high": 0.213070894163085,
+      "low": 0.16270800264441704,
+      "mean": 0.18788944840375102,
+      "n": 50
+    },
+    "win_rate": {
+      "high": 0.9889613473391734,
+      "low": 0.8653966212204532,
+      "n": 50,
+      "value": 0.96
+    }
+  },
+  "run": {
+    "honest": "unavailable",
+    "independent_per_game_reseed": false,
+    "input_sync": false,
+    "latency_samples": 249919,
+    "opponent_search": null,
+    "opponent_search_opponent_model": null,
+    "opponent_search_opponent_model_sha256": "unavailable",
+    "rng_policy": "one continuing stream from the run seed; not reseeded per game",
+    "search": null,
+    "search_lead": "unavailable",
+    "search_opponent_model": null,
+    "search_opponent_model_sha256": "unavailable",
+    "search_threads": "unavailable",
+    "seat": 0,
+    "seed": 21100
+  },
+  "schema": 1,
+  "scoring_contract": {
+    "legacy_win_rate": "final_round_mean_score",
+    "match_rule": "round_majority",
+    "version": 2
+  },
+  "setup": {
+    "action_repeat": 4,
+    "char_p1": "ZEN",
+    "char_p2": "ZEN",
+    "delay": 14,
+    "episodes": 50,
+    "honest": null,
+    "opponent_search_opponent_model": null,
+    "round_frames": 3600,
+    "rounds": 3,
+    "search": null,
+    "search_opponent_model": null,
+    "search_threads": null,
+    "seeds": [
+      21100
+    ]
+  },
+  "source": "bridge"
+}

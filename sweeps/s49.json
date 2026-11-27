@@ -1,0 +1,557 @@
+{
+ "note": "16.10b: EXP1 in the training mix (208 of 1024 envs), with the opponent-reading block (B) and without it (C). Five paired seeds. No launch until Henry's go; the reviewer sets base_commit to the launch commit and launch_allowed after the 16.10a box order (gpu phase, schedule-pool-test, the s50 leak check).",
+ "base_commit": "313dc8771f37be551ce6d578fcb0c0243e34cda0",
+ "launch_allowed": false,
+ "arms": [
+  {
+   "id": "s49a-C-d14-s181",
+   "wall_clock_s": 10800,
+   "panel": "v4",
+   "ladder": "fast",
+   "population_allow": [
+    "s34a2-exp-shipsearch-s95"
+   ],
+   "overrides": {
+    "env.delay": "14",
+    "vec.hist_policy_percent": "1.0",
+    "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+    "train.ent_coef": "0.0003",
+    "selfplay.pool_mode": "grow",
+    "base.checkpoint_interval": "10",
+    "selfplay.opp_timeout_steps": "10000000",
+    "base.seed": "181",
+    "train.total_timesteps": "100000000",
+    "selfplay.pfsp_p": "2",
+    "train.init_run": "s41c-ctl-d14-s101@99614720",
+    "env.obs_spec": "8",
+    "env.read_block_off": "1",
+    "selfplay.population_runs": "s34a2-exp-shipsearch-s95@99614720",
+    "selfplay.population_share": "0.203125"
+   },
+   "proposal": {
+    "hypothesis": "16.10b seed 181: an obs v8 arm warm-started from s41c-ctl-d14-s101@99614720, 100M steps, EXP1 in the mix (208 of 1024 envs), the control: the block's 16 inputs are written as zeros, so the net cannot read the history.",
+    "predicts": {
+     "metric": "M",
+     "rung": 8,
+     "direction": "increase",
+     "vs": "s41c-ctl-d14-s101"
+    },
+    "parent": "s41c-ctl-d14-s101",
+    "proposer": "16.10b prep, ARCHITECTURE_IMPLEMENTATION.md",
+    "rationale": "Pre-registered before launch. Paired seeds 181-185, control then block, the same seed. Scored at the final checkpoint 99614720 by eval/research/16.10/score.py under the frozen 16.10b rule. No launch until Henry's go and the 16.10a box order.",
+    "overrides": {
+     "env.delay": "14",
+     "vec.hist_policy_percent": "1.0",
+     "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+     "train.ent_coef": "0.0003",
+     "selfplay.pool_mode": "grow",
+     "base.checkpoint_interval": "10",
+     "selfplay.opp_timeout_steps": "10000000",
+     "base.seed": "181",
+     "train.total_timesteps": "100000000",
+     "selfplay.pfsp_p": "2",
+     "train.init_run": "s41c-ctl-d14-s101@99614720",
+     "env.obs_spec": "8",
+     "env.read_block_off": "1",
+     "selfplay.population_runs": "s34a2-exp-shipsearch-s95@99614720",
+     "selfplay.population_share": "0.203125"
+    }
+   }
+  },
+  {
+   "id": "s49b-C-d14-s182",
+   "wall_clock_s": 10800,
+   "panel": "v4",
+   "ladder": "fast",
+   "population_allow": [
+    "s34a2-exp-shipsearch-s95"
+   ],
+   "overrides": {
+    "env.delay": "14",
+    "vec.hist_policy_percent": "1.0",
+    "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+    "train.ent_coef": "0.0003",
+    "selfplay.pool_mode": "grow",
+    "base.checkpoint_interval": "10",
+    "selfplay.opp_timeout_steps": "10000000",
+    "base.seed": "182",
+    "train.total_timesteps": "100000000",
+    "selfplay.pfsp_p": "2",
+    "train.init_run": "s41c-ctl-d14-s101@99614720",
+    "env.obs_spec": "8",
+    "env.read_block_off": "1",
+    "selfplay.population_runs": "s34a2-exp-shipsearch-s95@99614720",
+    "selfplay.population_share": "0.203125"
+   },
+   "proposal": {
+    "hypothesis": "16.10b seed 182: an obs v8 arm warm-started from s41c-ctl-d14-s101@99614720, 100M steps, EXP1 in the mix (208 of 1024 envs), the control: the block's 16 inputs are written as zeros, so the net cannot read the history.",
+    "predicts": {
+     "metric": "M",
+     "rung": 8,
+     "direction": "increase",
+     "vs": "s41c-ctl-d14-s101"
+    },
+    "parent": "s41c-ctl-d14-s101",
+    "proposer": "16.10b prep, ARCHITECTURE_IMPLEMENTATION.md",
+    "rationale": "Pre-registered before launch. Paired seeds 181-185, control then block, the same seed. Scored at the final checkpoint 99614720 by eval/research/16.10/score.py under the frozen 16.10b rule. No launch until Henry's go and the 16.10a box order.",
+    "overrides": {
+     "env.delay": "14",
+     "vec.hist_policy_percent": "1.0",
+     "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+     "train.ent_coef": "0.0003",
+     "selfplay.pool_mode": "grow",
+     "base.checkpoint_interval": "10",
+     "selfplay.opp_timeout_steps": "10000000",
+     "base.seed": "182",
+     "train.total_timesteps": "100000000",
+     "selfplay.pfsp_p": "2",
+     "train.init_run": "s41c-ctl-d14-s101@99614720",
+     "env.obs_spec": "8",
+     "env.read_block_off": "1",
+     "selfplay.population_runs": "s34a2-exp-shipsearch-s95@99614720",
+     "selfplay.population_share": "0.203125"
+    }
+   }
+  },
+  {
+   "id": "s49c-C-d14-s183",
+   "wall_clock_s": 10800,
+   "panel": "v4",
+   "ladder": "fast",
+   "population_allow": [
+    "s34a2-exp-shipsearch-s95"
+   ],
+   "overrides": {
+    "env.delay": "14",
+    "vec.hist_policy_percent": "1.0",
+    "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+    "train.ent_coef": "0.0003",
+    "selfplay.pool_mode": "grow",
+    "base.checkpoint_interval": "10",
+    "selfplay.opp_timeout_steps": "10000000",
+    "base.seed": "183",
+    "train.total_timesteps": "100000000",
+    "selfplay.pfsp_p": "2",
+    "train.init_run": "s41c-ctl-d14-s101@99614720",
+    "env.obs_spec": "8",
+    "env.read_block_off": "1",
+    "selfplay.population_runs": "s34a2-exp-shipsearch-s95@99614720",
+    "selfplay.population_share": "0.203125"
+   },
+   "proposal": {
+    "hypothesis": "16.10b seed 183: an obs v8 arm warm-started from s41c-ctl-d14-s101@99614720, 100M steps, EXP1 in the mix (208 of 1024 envs), the control: the block's 16 inputs are written as zeros, so the net cannot read the history.",
+    "predicts": {
+     "metric": "M",
+     "rung": 8,
+     "direction": "increase",
+     "vs": "s41c-ctl-d14-s101"
+    },
+    "parent": "s41c-ctl-d14-s101",
+    "proposer": "16.10b prep, ARCHITECTURE_IMPLEMENTATION.md",
+    "rationale": "Pre-registered before launch. Paired seeds 181-185, control then block, the same seed. Scored at the final checkpoint 99614720 by eval/research/16.10/score.py under the frozen 16.10b rule. No launch until Henry's go and the 16.10a box order.",
+    "overrides": {
+     "env.delay": "14",
+     "vec.hist_policy_percent": "1.0",
+     "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+     "train.ent_coef": "0.0003",
+     "selfplay.pool_mode": "grow",
+     "base.checkpoint_interval": "10",
+     "selfplay.opp_timeout_steps": "10000000",
+     "base.seed": "183",
+     "train.total_timesteps": "100000000",
+     "selfplay.pfsp_p": "2",
+     "train.init_run": "s41c-ctl-d14-s101@99614720",
+     "env.obs_spec": "8",
+     "env.read_block_off": "1",
+     "selfplay.population_runs": "s34a2-exp-shipsearch-s95@99614720",
+     "selfplay.population_share": "0.203125"
+    }
+   }
+  },
+  {
+   "id": "s49d-C-d14-s184",
+   "wall_clock_s": 10800,
+   "panel": "v4",
+   "ladder": "fast",
+   "population_allow": [
+    "s34a2-exp-shipsearch-s95"
+   ],
+   "overrides": {
+    "env.delay": "14",
+    "vec.hist_policy_percent": "1.0",
+    "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+    "train.ent_coef": "0.0003",
+    "selfplay.pool_mode": "grow",
+    "base.checkpoint_interval": "10",
+    "selfplay.opp_timeout_steps": "10000000",
+    "base.seed": "184",
+    "train.total_timesteps": "100000000",
+    "selfplay.pfsp_p": "2",
+    "train.init_run": "s41c-ctl-d14-s101@99614720",
+    "env.obs_spec": "8",
+    "env.read_block_off": "1",
+    "selfplay.population_runs": "s34a2-exp-shipsearch-s95@99614720",
+    "selfplay.population_share": "0.203125"
+   },
+   "proposal": {
+    "hypothesis": "16.10b seed 184: an obs v8 arm warm-started from s41c-ctl-d14-s101@99614720, 100M steps, EXP1 in the mix (208 of 1024 envs), the control: the block's 16 inputs are written as zeros, so the net cannot read the history.",
+    "predicts": {
+     "metric": "M",
+     "rung": 8,
+     "direction": "increase",
+     "vs": "s41c-ctl-d14-s101"
+    },
+    "parent": "s41c-ctl-d14-s101",
+    "proposer": "16.10b prep, ARCHITECTURE_IMPLEMENTATION.md",
+    "rationale": "Pre-registered before launch. Paired seeds 181-185, control then block, the same seed. Scored at the final checkpoint 99614720 by eval/research/16.10/score.py under the frozen 16.10b rule. No launch until Henry's go and the 16.10a box order.",
+    "overrides": {
+     "env.delay": "14",
+     "vec.hist_policy_percent": "1.0",
+     "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+     "train.ent_coef": "0.0003",
+     "selfplay.pool_mode": "grow",
+     "base.checkpoint_interval": "10",
+     "selfplay.opp_timeout_steps": "10000000",
+     "base.seed": "184",
+     "train.total_timesteps": "100000000",
+     "selfplay.pfsp_p": "2",
+     "train.init_run": "s41c-ctl-d14-s101@99614720",
+     "env.obs_spec": "8",
+     "env.read_block_off": "1",
+     "selfplay.population_runs": "s34a2-exp-shipsearch-s95@99614720",
+     "selfplay.population_share": "0.203125"
+    }
+   }
+  },
+  {
+   "id": "s49e-C-d14-s185",
+   "wall_clock_s": 10800,
+   "panel": "v4",
+   "ladder": "fast",
+   "population_allow": [
+    "s34a2-exp-shipsearch-s95"
+   ],
+   "overrides": {
+    "env.delay": "14",
+    "vec.hist_policy_percent": "1.0",
+    "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+    "train.ent_coef": "0.0003",
+    "selfplay.pool_mode": "grow",
+    "base.checkpoint_interval": "10",
+    "selfplay.opp_timeout_steps": "10000000",
+    "base.seed": "185",
+    "train.total_timesteps": "100000000",
+    "selfplay.pfsp_p": "2",
+    "train.init_run": "s41c-ctl-d14-s101@99614720",
+    "env.obs_spec": "8",
+    "env.read_block_off": "1",
+    "selfplay.population_runs": "s34a2-exp-shipsearch-s95@99614720",
+    "selfplay.population_share": "0.203125"
+   },
+   "proposal": {
+    "hypothesis": "16.10b seed 185: an obs v8 arm warm-started from s41c-ctl-d14-s101@99614720, 100M steps, EXP1 in the mix (208 of 1024 envs), the control: the block's 16 inputs are written as zeros, so the net cannot read the history.",
+    "predicts": {
+     "metric": "M",
+     "rung": 8,
+     "direction": "increase",
+     "vs": "s41c-ctl-d14-s101"
+    },
+    "parent": "s41c-ctl-d14-s101",
+    "proposer": "16.10b prep, ARCHITECTURE_IMPLEMENTATION.md",
+    "rationale": "Pre-registered before launch. Paired seeds 181-185, control then block, the same seed. Scored at the final checkpoint 99614720 by eval/research/16.10/score.py under the frozen 16.10b rule. No launch until Henry's go and the 16.10a box order.",
+    "overrides": {
+     "env.delay": "14",
+     "vec.hist_policy_percent": "1.0",
+     "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+     "train.ent_coef": "0.0003",
+     "selfplay.pool_mode": "grow",
+     "base.checkpoint_interval": "10",
+     "selfplay.opp_timeout_steps": "10000000",
+     "base.seed": "185",
+     "train.total_timesteps": "100000000",
+     "selfplay.pfsp_p": "2",
+     "train.init_run": "s41c-ctl-d14-s101@99614720",
+     "env.obs_spec": "8",
+     "env.read_block_off": "1",
+     "selfplay.population_runs": "s34a2-exp-shipsearch-s95@99614720",
+     "selfplay.population_share": "0.203125"
+    }
+   }
+  },
+  {
+   "id": "s49f-B-d14-s181",
+   "wall_clock_s": 10800,
+   "panel": "v4",
+   "ladder": "fast",
+   "population_allow": [
+    "s34a2-exp-shipsearch-s95"
+   ],
+   "overrides": {
+    "env.delay": "14",
+    "vec.hist_policy_percent": "1.0",
+    "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+    "train.ent_coef": "0.0003",
+    "selfplay.pool_mode": "grow",
+    "base.checkpoint_interval": "10",
+    "selfplay.opp_timeout_steps": "10000000",
+    "base.seed": "181",
+    "train.total_timesteps": "100000000",
+    "selfplay.pfsp_p": "2",
+    "train.init_run": "s41c-ctl-d14-s101@99614720",
+    "env.obs_spec": "8",
+    "env.read_block_off": "0",
+    "selfplay.population_runs": "s34a2-exp-shipsearch-s95@99614720",
+    "selfplay.population_share": "0.203125"
+   },
+   "proposal": {
+    "hypothesis": "16.10b seed 181: an obs v8 arm warm-started from s41c-ctl-d14-s101@99614720, 100M steps, EXP1 in the mix (208 of 1024 envs), the block: the opponent-reading block is on.",
+    "predicts": {
+     "metric": "M",
+     "rung": 8,
+     "direction": "increase",
+     "vs": "s41c-ctl-d14-s101"
+    },
+    "parent": "s41c-ctl-d14-s101",
+    "proposer": "16.10b prep, ARCHITECTURE_IMPLEMENTATION.md",
+    "rationale": "Pre-registered before launch. Paired seeds 181-185, control then block, the same seed. Scored at the final checkpoint 99614720 by eval/research/16.10/score.py under the frozen 16.10b rule. No launch until Henry's go and the 16.10a box order.",
+    "overrides": {
+     "env.delay": "14",
+     "vec.hist_policy_percent": "1.0",
+     "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+     "train.ent_coef": "0.0003",
+     "selfplay.pool_mode": "grow",
+     "base.checkpoint_interval": "10",
+     "selfplay.opp_timeout_steps": "10000000",
+     "base.seed": "181",
+     "train.total_timesteps": "100000000",
+     "selfplay.pfsp_p": "2",
+     "train.init_run": "s41c-ctl-d14-s101@99614720",
+     "env.obs_spec": "8",
+     "env.read_block_off": "0",
+     "selfplay.population_runs": "s34a2-exp-shipsearch-s95@99614720",
+     "selfplay.population_share": "0.203125"
+    }
+   }
+  },
+  {
+   "id": "s49g-B-d14-s182",
+   "wall_clock_s": 10800,
+   "panel": "v4",
+   "ladder": "fast",
+   "population_allow": [
+    "s34a2-exp-shipsearch-s95"
+   ],
+   "overrides": {
+    "env.delay": "14",
+    "vec.hist_policy_percent": "1.0",
+    "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+    "train.ent_coef": "0.0003",
+    "selfplay.pool_mode": "grow",
+    "base.checkpoint_interval": "10",
+    "selfplay.opp_timeout_steps": "10000000",
+    "base.seed": "182",
+    "train.total_timesteps": "100000000",
+    "selfplay.pfsp_p": "2",
+    "train.init_run": "s41c-ctl-d14-s101@99614720",
+    "env.obs_spec": "8",
+    "env.read_block_off": "0",
+    "selfplay.population_runs": "s34a2-exp-shipsearch-s95@99614720",
+    "selfplay.population_share": "0.203125"
+   },
+   "proposal": {
+    "hypothesis": "16.10b seed 182: an obs v8 arm warm-started from s41c-ctl-d14-s101@99614720, 100M steps, EXP1 in the mix (208 of 1024 envs), the block: the opponent-reading block is on.",
+    "predicts": {
+     "metric": "M",
+     "rung": 8,
+     "direction": "increase",
+     "vs": "s41c-ctl-d14-s101"
+    },
+    "parent": "s41c-ctl-d14-s101",
+    "proposer": "16.10b prep, ARCHITECTURE_IMPLEMENTATION.md",
+    "rationale": "Pre-registered before launch. Paired seeds 181-185, control then block, the same seed. Scored at the final checkpoint 99614720 by eval/research/16.10/score.py under the frozen 16.10b rule. No launch until Henry's go and the 16.10a box order.",
+    "overrides": {
+     "env.delay": "14",
+     "vec.hist_policy_percent": "1.0",
+     "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+     "train.ent_coef": "0.0003",
+     "selfplay.pool_mode": "grow",
+     "base.checkpoint_interval": "10",
+     "selfplay.opp_timeout_steps": "10000000",
+     "base.seed": "182",
+     "train.total_timesteps": "100000000",
+     "selfplay.pfsp_p": "2",
+     "train.init_run": "s41c-ctl-d14-s101@99614720",
+     "env.obs_spec": "8",
+     "env.read_block_off": "0",
+     "selfplay.population_runs": "s34a2-exp-shipsearch-s95@99614720",
+     "selfplay.population_share": "0.203125"
+    }
+   }
+  },
+  {
+   "id": "s49h-B-d14-s183",
+   "wall_clock_s": 10800,
+   "panel": "v4",
+   "ladder": "fast",
+   "population_allow": [
+    "s34a2-exp-shipsearch-s95"
+   ],
+   "overrides": {
+    "env.delay": "14",
+    "vec.hist_policy_percent": "1.0",
+    "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+    "train.ent_coef": "0.0003",
+    "selfplay.pool_mode": "grow",
+    "base.checkpoint_interval": "10",
+    "selfplay.opp_timeout_steps": "10000000",
+    "base.seed": "183",
+    "train.total_timesteps": "100000000",
+    "selfplay.pfsp_p": "2",
+    "train.init_run": "s41c-ctl-d14-s101@99614720",
+    "env.obs_spec": "8",
+    "env.read_block_off": "0",
+    "selfplay.population_runs": "s34a2-exp-shipsearch-s95@99614720",
+    "selfplay.population_share": "0.203125"
+   },
+   "proposal": {
+    "hypothesis": "16.10b seed 183: an obs v8 arm warm-started from s41c-ctl-d14-s101@99614720, 100M steps, EXP1 in the mix (208 of 1024 envs), the block: the opponent-reading block is on.",
+    "predicts": {
+     "metric": "M",
+     "rung": 8,
+     "direction": "increase",
+     "vs": "s41c-ctl-d14-s101"
+    },
+    "parent": "s41c-ctl-d14-s101",
+    "proposer": "16.10b prep, ARCHITECTURE_IMPLEMENTATION.md",
+    "rationale": "Pre-registered before launch. Paired seeds 181-185, control then block, the same seed. Scored at the final checkpoint 99614720 by eval/research/16.10/score.py under the frozen 16.10b rule. No launch until Henry's go and the 16.10a box order.",
+    "overrides": {
+     "env.delay": "14",
+     "vec.hist_policy_percent": "1.0",
+     "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+     "train.ent_coef": "0.0003",
+     "selfplay.pool_mode": "grow",
+     "base.checkpoint_interval": "10",
+     "selfplay.opp_timeout_steps": "10000000",
+     "base.seed": "183",
+     "train.total_timesteps": "100000000",
+     "selfplay.pfsp_p": "2",
+     "train.init_run": "s41c-ctl-d14-s101@99614720",
+     "env.obs_spec": "8",
+     "env.read_block_off": "0",
+     "selfplay.population_runs": "s34a2-exp-shipsearch-s95@99614720",
+     "selfplay.population_share": "0.203125"
+    }
+   }
+  },
+  {
+   "id": "s49i-B-d14-s184",
+   "wall_clock_s": 10800,
+   "panel": "v4",
+   "ladder": "fast",
+   "population_allow": [
+    "s34a2-exp-shipsearch-s95"
+   ],
+   "overrides": {
+    "env.delay": "14",
+    "vec.hist_policy_percent": "1.0",
+    "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+    "train.ent_coef": "0.0003",
+    "selfplay.pool_mode": "grow",
+    "base.checkpoint_interval": "10",
+    "selfplay.opp_timeout_steps": "10000000",
+    "base.seed": "184",
+    "train.total_timesteps": "100000000",
+    "selfplay.pfsp_p": "2",
+    "train.init_run": "s41c-ctl-d14-s101@99614720",
+    "env.obs_spec": "8",
+    "env.read_block_off": "0",
+    "selfplay.population_runs": "s34a2-exp-shipsearch-s95@99614720",
+    "selfplay.population_share": "0.203125"
+   },
+   "proposal": {
+    "hypothesis": "16.10b seed 184: an obs v8 arm warm-started from s41c-ctl-d14-s101@99614720, 100M steps, EXP1 in the mix (208 of 1024 envs), the block: the opponent-reading block is on.",
+    "predicts": {
+     "metric": "M",
+     "rung": 8,
+     "direction": "increase",
+     "vs": "s41c-ctl-d14-s101"
+    },
+    "parent": "s41c-ctl-d14-s101",
+    "proposer": "16.10b prep, ARCHITECTURE_IMPLEMENTATION.md",
+    "rationale": "Pre-registered before launch. Paired seeds 181-185, control then block, the same seed. Scored at the final checkpoint 99614720 by eval/research/16.10/score.py under the frozen 16.10b rule. No launch until Henry's go and the 16.10a box order.",
+    "overrides": {
+     "env.delay": "14",
+     "vec.hist_policy_percent": "1.0",
+     "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+     "train.ent_coef": "0.0003",
+     "selfplay.pool_mode": "grow",
+     "base.checkpoint_interval": "10",
+     "selfplay.opp_timeout_steps": "10000000",
+     "base.seed": "184",
+     "train.total_timesteps": "100000000",
+     "selfplay.pfsp_p": "2",
+     "train.init_run": "s41c-ctl-d14-s101@99614720",
+     "env.obs_spec": "8",
+     "env.read_block_off": "0",
+     "selfplay.population_runs": "s34a2-exp-shipsearch-s95@99614720",
+     "selfplay.population_share": "0.203125"
+    }
+   }
+  },
+  {
+   "id": "s49j-B-d14-s185",
+   "wall_clock_s": 10800,
+   "panel": "v4",
+   "ladder": "fast",
+   "population_allow": [
+    "s34a2-exp-shipsearch-s95"
+   ],
+   "overrides": {
+    "env.delay": "14",
+    "vec.hist_policy_percent": "1.0",
+    "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+    "train.ent_coef": "0.0003",
+    "selfplay.pool_mode": "grow",
+    "base.checkpoint_interval": "10",
+    "selfplay.opp_timeout_steps": "10000000",
+    "base.seed": "185",
+    "train.total_timesteps": "100000000",
+    "selfplay.pfsp_p": "2",
+    "train.init_run": "s41c-ctl-d14-s101@99614720",
+    "env.obs_spec": "8",
+    "env.read_block_off": "0",
+    "selfplay.population_runs": "s34a2-exp-shipsearch-s95@99614720",
+    "selfplay.population_share": "0.203125"
+   },
+   "proposal": {
+    "hypothesis": "16.10b seed 185: an obs v8 arm warm-started from s41c-ctl-d14-s101@99614720, 100M steps, EXP1 in the mix (208 of 1024 envs), the block: the opponent-reading block is on.",
+    "predicts": {
+     "metric": "M",
+     "rung": 8,
+     "direction": "increase",
+     "vs": "s41c-ctl-d14-s101"
+    },
+    "parent": "s41c-ctl-d14-s101",
+    "proposer": "16.10b prep, ARCHITECTURE_IMPLEMENTATION.md",
+    "rationale": "Pre-registered before launch. Paired seeds 181-185, control then block, the same seed. Scored at the final checkpoint 99614720 by eval/research/16.10/score.py under the frozen 16.10b rule. No launch until Henry's go and the 16.10a box order.",
+    "overrides": {
+     "env.delay": "14",
+     "vec.hist_policy_percent": "1.0",
+     "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+     "train.ent_coef": "0.0003",
+     "selfplay.pool_mode": "grow",
+     "base.checkpoint_interval": "10",
+     "selfplay.opp_timeout_steps": "10000000",
+     "base.seed": "185",
+     "train.total_timesteps": "100000000",
+     "selfplay.pfsp_p": "2",
+     "train.init_run": "s41c-ctl-d14-s101@99614720",
+     "env.obs_spec": "8",
+     "env.read_block_off": "0",
+     "selfplay.population_runs": "s34a2-exp-shipsearch-s95@99614720",
+     "selfplay.population_share": "0.203125"
+    }
+   }
+  }
+ ]
+}

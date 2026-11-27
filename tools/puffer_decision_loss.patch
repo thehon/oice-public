@@ -1,0 +1,276 @@
+--- a/src/algo.cu
++++ b/src/algo.cu
+@@ -1380,6 +1380,10 @@
+     const float* ent_coef;  // device ptr — host by-value bakes into CUDA graphs
+     int T_seq, A_total, N;
+     bool is_continuous;
++    // Task 7.3. Device scalars. Unused when the kernel is instantiated off.
++    int* n_decision;
++    float* inv_nd;
++    float* decision_stats; // [decisions, rows, entropy sum, warn]
+ };
+ 
+ struct PPOBufs {
+@@ -1543,6 +1547,68 @@
+     return dec;
+ }
+ 
++__device__ int decision_row(const PPOKernelArgs& a, int nt) {
++    int legal = 0;
++    int off = 0;
++    int at = nt * a.A_total;
++    for (int h = 0; h < a.num_atns; ++h) {
++        int A = a.act_sizes[h];
++        for (int j = 0; j < A; ++j) {
++            if (to_float(a.action_mask[at + off + j]) > 0.0f) legal++;
++        }
++        off += A;
++    }
++    return legal > 1;
++}
++
++// One block-partial per block, then one thread writes inv_ND. The loss
++// kernel reads that scalar; it does not count the mask again.
++__global__ void decision_count_partial(
++        const precision_t* __restrict__ mask, const int* act_sizes,
++        int num_atns, int A_total, int n_rows, int* partials) {
++    int idx = blockIdx.x * blockDim.x + threadIdx.x;
++    int legal = 0;
++    if (idx < n_rows) {
++        int off = 0;
++        int at = idx * A_total;
++        for (int h = 0; h < num_atns; ++h) {
++            int A = act_sizes[h];
++            for (int j = 0; j < A; ++j) {
++                if (to_float(mask[at + off + j]) > 0.0f) legal++;
++            }
++            off += A;
++        }
++    }
++    __shared__ int buf[PPO_THREADS];
++    buf[threadIdx.x] = (idx < n_rows && legal > 1) ? 1 : 0;
++    __syncthreads();
++    for (int stride = blockDim.x / 2; stride > 0; stride >>= 1) {
++        if (threadIdx.x < stride) buf[threadIdx.x] += buf[threadIdx.x + stride];
++        __syncthreads();
++    }
++    if (threadIdx.x == 0) partials[blockIdx.x] = buf[0];
++}
++
++__global__ void decision_count_reduce(
++        const int* partials, int n_blocks, int n_rows,
++        int* n_decision, float* inv_nd, float* stats) {
++    int n = 0;
++    for (int i = 0; i < n_blocks; ++i) n += partials[i];
++    if (n == 0) {
++        *n_decision = 0;
++        *inv_nd = 1.0f / float(n_rows);
++        stats[3] += 1.0f;
++    } else {
++        *n_decision = n;
++        *inv_nd = 1.0f / float(n);
++    }
++    stats[0] += (float)n;
++    stats[1] += (float)n_rows;
++}
++
++// DECISION 0 compiles to today's expressions. The flag is a run constant,
++// so the CUDA graph captures one instantiation.
++template<int DECISION>
+ __global__ void ppo_loss_compute(
+         float* __restrict__ ppo_partials,
+         PPOKernelArgs a, PPOGraphArgs g) {
+@@ -1555,6 +1621,9 @@
+     for (int c = 0; c < LOSS_N; c++) {
+         block_losses[c][tid] = 0.0f;
+     }
++    float decision_entropy = 0.0f;
++    __shared__ float dec_ent[PPO_THREADS];
++    __shared__ float dec_sum;
+ 
+     if (idx < total_elements) {
+         int nt = idx;
+@@ -1566,7 +1635,18 @@
+         float ret = to_float(g.returns[nt]);
+         float val_pred = to_float(a.values_pred[logits_base]);
+         float ent_coef = *a.ent_coef;
+-        float d_entropy_term = inv_NT * (-ent_coef);
++        float policy_scale = inv_NT;
++        int row_decision = 0;
++        if constexpr (DECISION) {
++            int nd = *a.n_decision;
++            if (nd > 0) {
++                row_decision = decision_row(a, nt);
++                policy_scale = row_decision ? *a.inv_nd : 0.0f;
++            } else {
++                policy_scale = *a.inv_nd;
++            }
++        }
++        float d_entropy_term = policy_scale * (-ent_coef);
+         float logratio = a.grad_values_pred[nt] - to_float(g.old_logprobs[nt]);
+         float ratio = __expf(logratio);
+ 
+@@ -1586,7 +1666,7 @@
+         float pg_loss1 = wa * ratio;
+         float pg_loss2 = wa * ratio_clipped;
+         float pg_loss = fmaxf(pg_loss1, pg_loss2);
+-        float d_ratio = wa * inv_NT;
++        float d_ratio = wa * policy_scale;
+         if (pg_loss2 > pg_loss1 && (ratio <= clip_lo || ratio >= clip_hi)) {
+             d_ratio = 0.0f;
+         }
+@@ -1658,6 +1738,11 @@
+ 
+         float thread_loss = (pg_loss + a.vf_coef * v_loss
+             - ent_coef * total_entropy) * inv_NT;
++        if constexpr (DECISION) {
++            int nd = *a.n_decision;
++            if (nd > 0 && row_decision) decision_entropy = total_entropy;
++        }
++        (void)row_decision;
+ 
+         block_losses[LOSS_PG][tid] = pg_loss * inv_NT;
+         block_losses[LOSS_VF][tid] = v_loss * inv_NT;
+@@ -1672,6 +1757,11 @@
+ 
+     block_reduce_sum(&block_losses[0][0], &ppo_partials[blockIdx.x * LOSS_N],
+         tid, PPO_THREADS, LOSS_N);
++    if constexpr (DECISION) {
++        dec_ent[tid] = decision_entropy;
++        block_reduce_sum(dec_ent, &dec_sum, tid, PPO_THREADS, 1);
++        if (tid == 0) atomicAdd(a.decision_stats + 2, dec_sum);
++    }
+ }
+ 
+ // Deterministic reduction of per-block PPO loss partials + count increment
+@@ -1697,7 +1787,9 @@
+         int* act_sizes, float* losses_acc,
+         float clip_coef, float vf_clip_coef, float vf_coef, const float* ent_coef,
+         PPOBufs& bufs, bool is_continuous,
+-        cudaStream_t stream) {
++        cudaStream_t stream,
++        int decision_loss, int* decision_nd, float* decision_inv,
++        float* decision_stats) {
+     int N = dec_out.shape[0], T = dec_out.shape[1], fused_cols = dec_out.shape[2];
+     int A_total = fused_cols - 1;  // last column is value
+     int total = N * T;
+@@ -1727,9 +1819,25 @@
+         .ent_coef = ent_coef,
+         .T_seq = T, .A_total = A_total, .N = N,
+         .is_continuous = is_continuous,
++        .n_decision = decision_nd,
++        .inv_nd = decision_inv,
++        .decision_stats = decision_stats,
+     };
+-    ppo_loss_compute<<<ppo_grid, PPO_THREADS, 0, stream>>>(
+-            bufs.ppo_partials.data, args, graph_args);
++    // Task 7.3. Count decision rows before the loss kernel. Off keeps the
++    // original instantiation, which does not read the mask for the scale.
++    if (decision_loss) {
++        decision_count_partial<<<ppo_grid, PPO_THREADS, 0, stream>>>(
++            graph.mb_action_mask.data, act_sizes, NUM_ATNS, A_total, total,
++            (int*)bufs.ppo_partials.data);
++        decision_count_reduce<<<1, 1, 0, stream>>>(
++            (int*)bufs.ppo_partials.data, ppo_grid, total,
++            decision_nd, decision_inv, decision_stats);
++        ppo_loss_compute<1><<<ppo_grid, PPO_THREADS, 0, stream>>>(
++                bufs.ppo_partials.data, args, graph_args);
++    } else {
++        ppo_loss_compute<0><<<ppo_grid, PPO_THREADS, 0, stream>>>(
++                bufs.ppo_partials.data, args, graph_args);
++    }
+     ppo_loss_reduce<<<1, LOSS_N, 0, stream>>>(
+         losses_acc, bufs.ppo_partials.data, ppo_grid);
+ }
+--- a/src/pufferl.cu
++++ b/src/pufferl.cu
+@@ -313,6 +313,7 @@
+     float ent_coef;
+     float min_ent_coef_ratio;
+     bool anneal_ent_coef;
++    bool decision_loss; // Task 7.3. 0 keeps today's loss scale.
+     float gamma;
+     float gae_lambda;
+     bool vtrace;
+@@ -582,6 +583,10 @@
+     // Task 5.2a. Device sums for the Losses column. Not read by the update.
+     float* train_stats;
+     float* train_stat_partials;
++    // Task 7.3. Minibatch n_decision and inv_ND, plus epoch sums.
++    int* decision_nd;
++    float* decision_inv;
++    float* decision_stats;
+ } PuffeRL;
+ 
+ static int agree_argmax(void);
+@@ -1797,7 +1802,9 @@
+             pufferl->act_sizes, pufferl->losses,
+             hypers->clip_coef, hypers->vf_clip_coef, hypers->vf_coef,
+             pufferl->ppo_bufs.ent_coef,
+-            pufferl->ppo_bufs, pufferl->is_continuous, stream);
++            pufferl->ppo_bufs, pufferl->is_continuous, stream,
++            hypers->decision_loss, pufferl->decision_nd, pufferl->decision_inv,
++            pufferl->decision_stats);
+ 
+         Float grad_logits = pufferl->ppo_bufs.grad_logits;
+         Float grad_logstd = pufferl->is_continuous
+@@ -2053,6 +2060,7 @@
+         .ent_coef = puf_ini_get(ini, "train", "ent_coef"),
+         .min_ent_coef_ratio = puf_ini_get(ini, "train", "min_ent_coef_ratio"),
+         .anneal_ent_coef = puf_ini_get(ini, "train", "anneal_ent_coef") != 0,
++        .decision_loss = puf_ini_get(ini, "train", "decision_loss") != 0,
+         .gamma = puf_ini_get(ini, "train", "gamma"),
+         .gae_lambda = puf_ini_get(ini, "train", "gae_lambda"),
+         .vtrace = puf_ini_get(ini, "train", "vtrace") != 0,
+@@ -2283,6 +2291,10 @@
+     cudaMalloc((void**)&pufferl->train_stats, TSTAT_N * sizeof(float));
+     cudaMalloc((void**)&pufferl->train_stat_partials,
+         TSTAT_BLOCKS * 2 * sizeof(float));
++    // Task 7.3. decision_loss reads these. Off leaves them unused.
++    cudaMalloc((void**)&pufferl->decision_nd, sizeof(int));
++    cudaMalloc((void**)&pufferl->decision_inv, sizeof(float));
++    cudaMalloc((void**)&pufferl->decision_stats, 4 * sizeof(float));
+ 
+     muon_init(&pufferl->muon, &primary->params_alloc, hypers.momentum, acts);
+ 
+@@ -2343,6 +2355,7 @@
+         num_action_heads*sizeof(int), cudaMemcpyHostToDevice);
+     cudaMemset(pufferl->losses, 0, NUM_LOSSES * sizeof(float));
+     cudaMemset(pufferl->train_stats, 0, TSTAT_N * sizeof(float));
++    cudaMemset(pufferl->decision_stats, 0, 4 * sizeof(float));
+     cudaMemcpy(pufferl->muon.lr, &hypers.lr, sizeof(float), cudaMemcpyHostToDevice);
+     cudaMemset(pufferl->muon.mb.data, 0, numel(pufferl->muon.mb.shape) * sizeof(float));
+ 
+@@ -2624,6 +2637,15 @@
+         printf("    %s│%s", PUF_W, PUF_R);
+         dash_eol();
+     }
++    // Task 7.3. Full names, so the curve parser sees them. Absent when
++    // decision_loss is off, and the dashboard rows above stay as they were.
++    DictItem* nd_frac = dict_find(log, "loss/n_decision_frac");
++    DictItem* ent_dec = dict_find(log, "loss/entropy_decision");
++    DictItem* fallback = dict_find(log, "loss/decision_fallback");
++    if (nd_frac && ent_dec && fallback) {
++        printf("n_decision_frac %.6f entropy_decision %.6f decision_fallback %.0f\n",
++            nd_frac->value, ent_dec->value, fallback->value);
++    }
+     dash_blank();
+ 
+     int user_rows = PUF_DASH_MAX_USER_ROWS;
+@@ -3308,6 +3330,16 @@
+     dict_set(log, "loss/ret_mean", ret_mean);
+     dict_set(log, "loss/ret_std", sqrtf(var));
+     cudaMemset(pufferl->train_stats, 0, sizeof(host));
++    if (pufferl->hypers.decision_loss) {
++        float dec[4];
++        cudaMemcpy(dec, pufferl->decision_stats, sizeof(dec), cudaMemcpyDeviceToHost);
++        float rows = dec[1];
++        float decisions = dec[0];
++        dict_set(log, "loss/n_decision_frac", rows > 0.0f ? decisions / rows : 0.0f);
++        dict_set(log, "loss/entropy_decision", decisions > 0.0f ? dec[2] / decisions : 0.0f);
++        dict_set(log, "loss/decision_fallback", dec[3]);
++        cudaMemset(pufferl->decision_stats, 0, sizeof(dec));
++    }
+ }
+ 
+ // F7 Task 17a. Write <run_id>.ini as soon as the config is resolved, and

@@ -1,0 +1,161 @@
+{
+  "note": "ARCHITECTURE_IMPLEMENTATION.md Stage 6 experiment 3. Five league arms on the reference group's seeds, training against four frozen v3 checkpoints at once, panel v2. The control is the reference group re-panelled on v2 (vast.py --panel ... --panel-version v2). Not launched until Henry says go.",
+  "base_commit": "3c2a43b2ec018e978b9db515812591df1c9c0cad",
+  "arms": [
+    {
+      "id": "s7-league-d8-s73",
+      "wall_clock_s": 860,
+      "panel": "v2",
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "base.seed": "73",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720"
+      },
+      "proposal": {
+        "hypothesis": "Training only against four strong frozen v3 checkpoints at once (s75, s76 and the exploiters s91, s92), each with its own slot and both seats, gives a policy stronger across the held-out panel than ordinary self-play, and lifts seed 73's panel v2 M above the same seed's self-play run.",
+        "predicts": {
+          "metric": "panel_M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s3-obsv3-d8-s73"
+        },
+        "parent": "s3-obsv3-d8-s73",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Stage 6 experiment 3",
+        "rationale": "Stage 6 experiment 3, pre-registered in ARCHITECTURE_IMPLEMENTATION.md. Same overrides as the reference run (delay 8, 100M, observation v3, mask off) except vec.hist_policy_percent 1.0 and selfplay.frozen_runs (N = 4, num_policies 5 set by the sweep). Primary: panel v2 M, both seats, the five-seed league group vs the five reference runs (s3-obsv3-d8-s{73,75,76}, s4-v3ref-d8-s{77,78}) re-panelled on v2, Welch on seed means, Holm over the two seats; the league becomes the default only if both cells are significant increases. Secondary: cells against the held-out v3-g999-s76 and exp-s93, rung 8 M, seed-mean spread. 5 v 5 resolves about 250 HP of panel M; a null is not shown, not no effect. s91 and s92 are siblings of held-out exp-s93, so v3-g999-s76 is the cleaner held-out test.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "base.seed": "73",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720"
+        }
+      }
+    },
+    {
+      "id": "s7-league-d8-s75",
+      "wall_clock_s": 860,
+      "panel": "v2",
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "base.seed": "75",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720"
+      },
+      "proposal": {
+        "hypothesis": "Training only against four strong frozen v3 checkpoints at once (s75, s76 and the exploiters s91, s92), each with its own slot and both seats, gives a policy stronger across the held-out panel than ordinary self-play, and lifts seed 75's panel v2 M above the same seed's self-play run.",
+        "predicts": {
+          "metric": "panel_M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s3-obsv3-d8-s75"
+        },
+        "parent": "s3-obsv3-d8-s75",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Stage 6 experiment 3",
+        "rationale": "Stage 6 experiment 3, pre-registered in ARCHITECTURE_IMPLEMENTATION.md. Same overrides as the reference run (delay 8, 100M, observation v3, mask off) except vec.hist_policy_percent 1.0 and selfplay.frozen_runs (N = 4, num_policies 5 set by the sweep). Primary: panel v2 M, both seats, the five-seed league group vs the five reference runs (s3-obsv3-d8-s{73,75,76}, s4-v3ref-d8-s{77,78}) re-panelled on v2, Welch on seed means, Holm over the two seats; the league becomes the default only if both cells are significant increases. Secondary: cells against the held-out v3-g999-s76 and exp-s93, rung 8 M, seed-mean spread. 5 v 5 resolves about 250 HP of panel M; a null is not shown, not no effect. s91 and s92 are siblings of held-out exp-s93, so v3-g999-s76 is the cleaner held-out test.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "base.seed": "75",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720"
+        }
+      }
+    },
+    {
+      "id": "s7-league-d8-s76",
+      "wall_clock_s": 860,
+      "panel": "v2",
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "base.seed": "76",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720"
+      },
+      "proposal": {
+        "hypothesis": "Training only against four strong frozen v3 checkpoints at once (s75, s76 and the exploiters s91, s92), each with its own slot and both seats, gives a policy stronger across the held-out panel than ordinary self-play, and lifts seed 76's panel v2 M above the same seed's self-play run.",
+        "predicts": {
+          "metric": "panel_M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s3-obsv3-d8-s76"
+        },
+        "parent": "s3-obsv3-d8-s76",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Stage 6 experiment 3",
+        "rationale": "Stage 6 experiment 3, pre-registered in ARCHITECTURE_IMPLEMENTATION.md. Same overrides as the reference run (delay 8, 100M, observation v3, mask off) except vec.hist_policy_percent 1.0 and selfplay.frozen_runs (N = 4, num_policies 5 set by the sweep). Primary: panel v2 M, both seats, the five-seed league group vs the five reference runs (s3-obsv3-d8-s{73,75,76}, s4-v3ref-d8-s{77,78}) re-panelled on v2, Welch on seed means, Holm over the two seats; the league becomes the default only if both cells are significant increases. Secondary: cells against the held-out v3-g999-s76 and exp-s93, rung 8 M, seed-mean spread. 5 v 5 resolves about 250 HP of panel M; a null is not shown, not no effect. s91 and s92 are siblings of held-out exp-s93, so v3-g999-s76 is the cleaner held-out test.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "base.seed": "76",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720"
+        }
+      }
+    },
+    {
+      "id": "s7-league-d8-s77",
+      "wall_clock_s": 860,
+      "panel": "v2",
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "base.seed": "77",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720"
+      },
+      "proposal": {
+        "hypothesis": "Training only against four strong frozen v3 checkpoints at once (s75, s76 and the exploiters s91, s92), each with its own slot and both seats, gives a policy stronger across the held-out panel than ordinary self-play, and lifts seed 77's panel v2 M above the same seed's self-play run.",
+        "predicts": {
+          "metric": "panel_M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s4-v3ref-d8-s77"
+        },
+        "parent": "s4-v3ref-d8-s77",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Stage 6 experiment 3",
+        "rationale": "Stage 6 experiment 3, pre-registered in ARCHITECTURE_IMPLEMENTATION.md. Same overrides as the reference run (delay 8, 100M, observation v3, mask off) except vec.hist_policy_percent 1.0 and selfplay.frozen_runs (N = 4, num_policies 5 set by the sweep). Primary: panel v2 M, both seats, the five-seed league group vs the five reference runs (s3-obsv3-d8-s{73,75,76}, s4-v3ref-d8-s{77,78}) re-panelled on v2, Welch on seed means, Holm over the two seats; the league becomes the default only if both cells are significant increases. Secondary: cells against the held-out v3-g999-s76 and exp-s93, rung 8 M, seed-mean spread. 5 v 5 resolves about 250 HP of panel M; a null is not shown, not no effect. s91 and s92 are siblings of held-out exp-s93, so v3-g999-s76 is the cleaner held-out test.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "base.seed": "77",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720"
+        }
+      }
+    },
+    {
+      "id": "s7-league-d8-s78",
+      "wall_clock_s": 860,
+      "panel": "v2",
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "base.seed": "78",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720"
+      },
+      "proposal": {
+        "hypothesis": "Training only against four strong frozen v3 checkpoints at once (s75, s76 and the exploiters s91, s92), each with its own slot and both seats, gives a policy stronger across the held-out panel than ordinary self-play, and lifts seed 78's panel v2 M above the same seed's self-play run.",
+        "predicts": {
+          "metric": "panel_M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s4-v3ref-d8-s78"
+        },
+        "parent": "s4-v3ref-d8-s78",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Stage 6 experiment 3",
+        "rationale": "Stage 6 experiment 3, pre-registered in ARCHITECTURE_IMPLEMENTATION.md. Same overrides as the reference run (delay 8, 100M, observation v3, mask off) except vec.hist_policy_percent 1.0 and selfplay.frozen_runs (N = 4, num_policies 5 set by the sweep). Primary: panel v2 M, both seats, the five-seed league group vs the five reference runs (s3-obsv3-d8-s{73,75,76}, s4-v3ref-d8-s{77,78}) re-panelled on v2, Welch on seed means, Holm over the two seats; the league becomes the default only if both cells are significant increases. Secondary: cells against the held-out v3-g999-s76 and exp-s93, rung 8 M, seed-mean spread. 5 v 5 resolves about 250 HP of panel M; a null is not shown, not no effect. s91 and s92 are siblings of held-out exp-s93, so v3-g999-s76 is the cleaner held-out test.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "base.seed": "78",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720"
+        }
+      }
+    }
+  ]
+}

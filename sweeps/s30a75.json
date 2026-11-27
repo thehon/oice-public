@@ -1,0 +1,56 @@
+{
+  "note": "Stage 9 Task 9.3 s30a, one arm per box, seed 75. Launch needs Henry's go.",
+  "base_commit": "52df84b874dc884cabb054ab8932df116507a452",
+  "arms": [
+    {
+      "id": "s30a-distil-h32e8o-pfsp300m-d8-s75",
+      "wall_clock_s": 10800,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "train.total_timesteps": "300000000",
+        "selfplay.pfsp_p": "2",
+        "base.seed": "75",
+        "train.distil_coef": "0.5",
+        "vec.num_threads": "auto",
+        "env.distil_every": "8",
+        "train.distil_horizon": "32"
+      },
+      "proposal": {
+        "hypothesis": "Search distillation (9.3/9.3h, coef 0.5, oracle K3 N4 H32 every 8th decision) on the s26c recipe from scratch lifts held-out panel v4 M at 300M over s26c-pfsp300m-d8-s75, with rung 8 holding.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s26c-pfsp300m-d8-s75"
+        },
+        "parent": "s26c-pfsp300m-d8-s75",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Task 9.3 (two students)",
+        "rationale": "Task 9.3 fresh student (Henry 2026-10-20). Same overrides as s26c plus train.distil_coef 0.5. Gate A: five against five against s26c. 9.3j: vec.num_threads auto (box cores) and env.distil_every 32 for throughput; rent with --min-cores 96. 9.3k: train.distil_horizon 32 (VM: 42% of searches separate candidates vs 18% at H 16). 9.3l: fast teacher (VM 486 -> 48 ms a search), so every 8th decision (Henry 2026-10-21), about 33 min of search at 300M.",
+        "overrides": {
+          "env.delay": "8",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "train.total_timesteps": "300000000",
+          "selfplay.pfsp_p": "2",
+          "base.seed": "75",
+          "train.distil_coef": "0.5",
+          "vec.num_threads": "auto",
+          "env.distil_every": "8",
+          "train.distil_horizon": "32"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,661 @@
+--- a/src/pufferl.cu
++++ b/src/pufferl.cu
+@@ -69,6 +69,7 @@
+ #include ENV_HEADER
+ #ifdef FICE_DISTIL
+ #include "../../../engine/fice_distil_impl.h"
++#include "../../../engine/fice_anchor_impl.h"
+ #include "../../../engine/fice_search_impl.h"
+ #endif
+ 
+@@ -338,6 +339,11 @@
+     bool learner_rows_only;  // 17.1a. train.learner_rows_only. A seat the learner did not play leaves every loss.
+     bool learner_rows_value; // 17.1a. train.learner_rows_value. 0 keeps those rows in the value loss only.
+     bool row_mask_on;        // 17.1a. reset_on || learner_rows_only: the row-mask buffers and kernel instance exist.
++    // 17.7a. train.anchor_coef > 0 turns the retention anchor on. The coefficient runs from anchor_coef to
++    // anchor_coef_end in a straight line over the run. 0 builds nothing new.
++    float anchor_coef;
++    float anchor_coef_end;
++    bool anchor_on;
+     bool cudagraphs;
+     bool profile;
+     int rank;
+@@ -714,6 +720,19 @@
+     float* distil_kl; // device [sum, count], flagged rows since the last log
+     double distil_kl_sum;
+     long distil_kl_n;
++    // 17.7a. All unused (and nothing allocated) when train.anchor_coef is 0. The anchor is a frozen net of the
++    // learner's architecture with its own recurrent state, run on policy 0's rows during the rollout; its
++    // probabilities are stored per row in rollouts.distil_target and the learner rows are flagged in distil_flag.
++    Policy anchor;
++    float* anchor_coef_dev;  // the decayed coefficient, written once per epoch
++    float* anchor_inv_dev;   // 1 over the flagged rows of the minibatch
++    float* anchor_kl;        // device [sum, count] since the last log
++    float* anchor_ent;       // device [sum of the anchor's entropy, sum of ln(legal actions), rows] since the last log
++    float anchor_coef_now;
++    FILE* anchor_dump;       // FICE_ANCHOR_DUMP: the identity leg's per-row record. Off unless set; needs cudagraphs off.
++    int anchor_dump_agents;
++    long anchor_dump_steps;
++    long anchor_dump_max;
+     // Task 12.1. The four search nets are shares of this. Freed after
+     // env_close, so it outlives every env's share. FicePolicy* under FICE_DISTIL.
+     void* frozen_search_owner;
+@@ -974,6 +993,108 @@
+     dst[idx] = src[(long)row * src_cols + col];
+ }
+ 
++#ifdef FICE_DISTIL
++// 17.7a. One thread per learner row. The anchor net's masked softmax over the row's legal actions, the same legality
++// sample_logits uses (a mask entry of 0 is illegal), written as probabilities (0 on an illegal action). The row is
++// flagged for the loss when at least one action is legal. dec is the anchor net's [logits..., value] row.
++__global__ void anchor_write_rows(Prec dec, precision_t* __restrict__ mask, int mask_stride, int A,
++        float* __restrict__ q_out, float* __restrict__ flag_out, float* __restrict__ ent_acc, int n) {
++    int idx = blockIdx.x * blockDim.x + threadIdx.x;
++    if (idx >= n) return;
++    int fused = dec.shape[1];
++    float logits[64], legal[64], q[64];
++    for (int j = 0; j < A; j++) {
++        logits[j] = to_float(dec.data[(long)idx * fused + j]);
++        legal[j] = to_float(mask[(long)idx * mask_stride + j]) != 0.0f ? 1.0f : 0.0f;
++    }
++    int any = fice_anchor_softmax(logits, legal, A, q);
++    for (int j = 0; j < A; j++) q_out[(long)idx * A + j] = q[j];
++    flag_out[idx] = any ? 1.0f : 0.0f;
++    if (any) {
++        // The self-diagnosis: a net whose output is the same on every row has entropy ln(legal actions) on every row.
++        float h = 0.0f, nl = 0.0f;
++        for (int j = 0; j < A; j++) {
++            if (legal[j] != 0.0f) nl += 1.0f;
++            if (q[j] > 0.0f) h -= q[j] * logf(q[j]);
++        }
++        atomicAdd(&ent_acc[0], h);
++        atomicAdd(&ent_acc[1], logf(nl));
++        atomicAdd(&ent_acc[2], 1.0f);
++    }
++}
++
++// 17.7a. The anchor's forward on policy 0's rows of buffer buf at step t, after the learner's own forward. Same state
++// reset (a terminal zeroes the row's recurrent state), same observation row (or its first columns), same mask.
++static void anchor_forward_step(PuffeRL* pufferl, int buf, int t, cudaStream_t stream, RolloutBuf* rollouts, int start) {
++    VecEnv* vec = pufferl->vec;
++    EnvBuf* env = &pufferl->env;
++    Policy* pol = &pufferl->anchor;
++    int off = vec->policy_layout[0];
++    int n = vec->policy_layout[1] - off;
++    if (n <= 0) return;
++    Weights* w = &pol->weights;
++    Activations* acts = &pol->buf_acts[buf];
++    Prec* st = &pol->buffer_states[buf];
++    int sub = start + off;
++    Prec obs_b = puf_slice(rollouts->observations, t, sub, n);
++    Prec mask_b = puf_slice(rollouts->action_mask, t, sub, n);
++    Float q_b = puf_slice(rollouts->distil_target, t, sub, n);
++    Float flag_b = puf_slice(rollouts->distil_flag, t, sub, n);
++    int state_n = (int)st->shape[0] * n * (int)st->shape[2];
++    zero_term_state<<<grid_size(state_n), BLOCK_SIZE, 0, stream>>>(*st, env->terminals, 0, sub, n);
++    Prec net_obs = obs_b;
++    if (pol->obs_cols > 0 && pol->obs_cols < (int)obs_b.shape[1]) {
++        Prec* slot = &pol->obs_prefix[buf];
++        int cols = pol->obs_cols;
++        gather_obs_prefix<<<grid_size(n * cols), BLOCK_SIZE, 0, stream>>>(
++            slot->data, obs_b.data, n, (int)obs_b.shape[1], cols);
++        net_obs = *slot;
++        net_obs.shape[0] = n;
++    }
++    Prec dec = arch_forward(&pol->arch, *w, *acts, net_obs, *st, stream);
++    int A = (int)rollouts->distil_target.shape[2];
++    anchor_write_rows<<<grid_size(n), BLOCK_SIZE, 0, stream>>>(
++        dec, mask_b.data, (int)rollouts->action_mask.shape[2], A, q_b.data, flag_b.data, pufferl->anchor_ent, n);
++    if (pufferl->anchor_dump && buf == 0 && pufferl->anchor_dump_steps < pufferl->anchor_dump_max) {
++        // The identity leg. One JSON line per kept agent and step: the full learner row, the mask, the terminal that
++        // precedes it, and the anchor's probabilities. Synchronises, so it needs the graphs off (checked at start).
++        int k = pufferl->anchor_dump_agents;
++        int cols = (int)obs_b.shape[1];
++        int mcols = (int)rollouts->action_mask.shape[2];
++        cudaStreamSynchronize(stream);
++        float* obs_f = NULL;
++        float* mask_f = NULL;
++        cudaMalloc((void**)&obs_f, (size_t)k * cols * sizeof(float));
++        cudaMalloc((void**)&mask_f, (size_t)k * mcols * sizeof(float));
++        cast<<<grid_size(k * cols), BLOCK_SIZE, 0, stream>>>(obs_f, obs_b.data, k * cols);
++        cast<<<grid_size(k * mcols), BLOCK_SIZE, 0, stream>>>(mask_f, mask_b.data, k * mcols);
++        cudaStreamSynchronize(stream);
++        float* oh = (float*)malloc((size_t)k * cols * sizeof(float));
++        float* qh = (float*)malloc((size_t)k * A * sizeof(float));
++        float* mh = (float*)malloc((size_t)k * mcols * sizeof(float));
++        float* th = (float*)malloc((size_t)k * sizeof(float));
++        cudaMemcpy(oh, obs_f, (size_t)k * cols * sizeof(float), cudaMemcpyDeviceToHost);
++        cudaMemcpy(qh, q_b.data, (size_t)k * A * sizeof(float), cudaMemcpyDeviceToHost);
++        cudaMemcpy(mh, mask_f, (size_t)k * mcols * sizeof(float), cudaMemcpyDeviceToHost);
++        cudaMemcpy(th, env->terminals.data + sub, (size_t)k * sizeof(float), cudaMemcpyDeviceToHost);
++        for (int a = 0; a < k; a++) {
++            fprintf(pufferl->anchor_dump, "{\"t\":%ld,\"a\":%d,\"term\":%d,\"o\":[", pufferl->anchor_dump_steps, a, th[a] != 0.0f);
++            for (int c = 0; c < cols; c++) fprintf(pufferl->anchor_dump, c ? ",%.9g" : "%.9g", oh[(long)a * cols + c]);
++            fprintf(pufferl->anchor_dump, "],\"m\":[");
++            for (int c = 0; c < mcols; c++) fprintf(pufferl->anchor_dump, c ? ",%d" : "%d", mh[(long)a * mcols + c] != 0.0f);
++            fprintf(pufferl->anchor_dump, "],\"q\":[");
++            for (int c = 0; c < A; c++) fprintf(pufferl->anchor_dump, c ? ",%.9g" : "%.9g", qh[(long)a * A + c]);
++            fprintf(pufferl->anchor_dump, "]}\n");
++        }
++        fflush(pufferl->anchor_dump);
++        free(oh); free(qh); free(mh); free(th);
++        cudaFree(obs_f);
++        cudaFree(mask_f);
++        pufferl->anchor_dump_steps++;
++    }
++}
++#endif
++
+ static void pufferl_forward_step(PuffeRL* pufferl, int buf, int t,
+         cudaStream_t stream) {
+     Hypers* hypers = &pufferl->hypers;
+@@ -1108,6 +1229,12 @@
+             pufferl->rng_states[buf] + off,
+             mask_b.data, mask_stride, take);
+     }
++#ifdef FICE_DISTIL
++    // 17.7a. The anchor runs after the learner's forward on the same rows and does not touch actions or logprobs.
++    if (hypers->anchor_on) {
++        anchor_forward_step(pufferl, buf, t, stream, &rollouts, start);
++    }
++#endif
+ }
+ 
+ void pufferl_forward(PuffeRL* pufferl, int buf, int t, cudaStream_t stream) {
+@@ -2562,10 +2689,11 @@
+             hypers->distil_coef,
+             rollouts->distil_target.data ? graph.mb_distil_target.data : NULL,
+             rollouts->distil_flag.data ? graph.mb_distil_flag.data : NULL,
+-            pufferl->distil_kl,
++            hypers->anchor_on ? pufferl->anchor_kl : pufferl->distil_kl,
+             rollouts->forced.data ? graph.mb_forced.data : NULL,
+             pufferl->forced_inv, pufferl->forced_stats,
+-            (hypers->learner_rows_only && !hypers->learner_rows_value) ? 1 : 0);
++            (hypers->learner_rows_only && !hypers->learner_rows_value) ? 1 : 0,
++            hypers->anchor_on ? 1 : 0, pufferl->anchor_coef_dev, pufferl->anchor_inv_dev);
+ 
+         Float grad_logits = pufferl->ppo_bufs.grad_logits;
+         Float grad_logstd = pufferl->is_continuous
+@@ -2623,6 +2751,16 @@
+     // Host write + H2D stay outside the graph; device ptr is what kernels read.
+     cudaMemcpyAsync(pufferl->ppo_bufs.ent_coef, &current_ent_coef,
+         sizeof(float), cudaMemcpyHostToDevice, train_stream);
++#ifdef FICE_DISTIL
++    // 17.7a. The anchor's coefficient: a straight line from train.anchor_coef at epoch 0 to train.anchor_coef_end at
++    // the last epoch. A pinned host copy per epoch, outside the graph, like the entropy coefficient above.
++    if (hypers->anchor_on) {
++        pufferl->anchor_coef_now = fice_anchor_coef_at(
++            hypers->anchor_coef, hypers->anchor_coef_end, current_epoch, total_epochs);
++        cudaMemcpyAsync(pufferl->anchor_coef_dev, &pufferl->anchor_coef_now,
++            sizeof(float), cudaMemcpyHostToDevice, train_stream);
++    }
++#endif
+ 
+     int slot = hypers->async ? pufferl->async_ready_slot : 0;
+     int total_minibatches = hypers->replay_ratio * batch_size / hypers->minibatch_size;
+@@ -2884,6 +3022,8 @@
+ 
+ // Task 8.4. Defined beside frozen_opponent_check; create_pufferl reads it.
+ static int ini_encoder_kind(Ini* ini, const char* section, const char* key, int fallback);
++// 17.7a. Defined beside init_model_check. Returns the observation columns the anchor net reads.
++static int anchor_check(Ini* ini, const char* path);
+ 
+ PuffeRL* create_pufferl(Ini* ini, TrainContext* ctx) {
+     Hypers hypers = {
+@@ -2925,10 +3065,14 @@
+         .reset_on = puf_ini_get(ini, "env", "reset_share") > 0.0f,
+         .learner_rows_only = puf_ini_get(ini, "train", "learner_rows_only") != 0,
+         .learner_rows_value = puf_ini_get(ini, "train", "learner_rows_value") != 0,
++        .anchor_coef = puf_ini_get(ini, "train", "anchor_coef"),
++        .anchor_coef_end = puf_ini_get(ini, "train", "anchor_coef_end"),
+ #else
+         .reset_on = false,
+         .learner_rows_only = false,
+         .learner_rows_value = true,
++        .anchor_coef = 0.0f,
++        .anchor_coef_end = 0.0f,
+ #endif
+         .cudagraphs = puf_ini_get(ini, "base", "cudagraphs") >= 0,
+         .profile = puf_ini_get(ini, "base", "profile") != 0,
+@@ -2950,6 +3094,27 @@
+     }
+     // 17.1a. The row mask is the forced-row mask of 14.3b, so it has the same limits.
+     hypers.row_mask_on = hypers.reset_on || hypers.learner_rows_only;
++    // 17.7a. Absent or a start coefficient of 0 is off, and builds and launches nothing. The anchor is a per-row
++    // target from a second net, so it takes the limits of distil_coef and of the carried recurrent state.
++    hypers.anchor_on = hypers.anchor_coef > 0.0f;
++    if (hypers.anchor_coef < 0.0f || hypers.anchor_coef_end < 0.0f) {
++        fprintf(stderr, "train.anchor_coef %g and train.anchor_coef_end %g must not be negative\n",
++            hypers.anchor_coef, hypers.anchor_coef_end);
++        exit(1);
++    }
++    if (hypers.anchor_on) {
++        if (PUF_BACKEND == PUF_GPU || hypers.minimax_coef > 0.0f || hypers.reset_every_horizon
++            || hypers.decision_loss || hypers.distil_coef > 0.0f || hypers.reset_on) {
++            fprintf(stderr, "train.anchor_coef > 0 is refused with the GPU env, selfplay.minimax_coef,"
++                " base.reset_every_horizon, train.decision_loss, train.distil_coef or env.reset_share\n");
++            exit(1);
++        }
++        const char* anchor_path = puf_ini_get_str(ini, "train", "anchor_model_path");
++        if (!(anchor_path && anchor_path[0] && strcmp(anchor_path, "None") != 0)) {
++            fprintf(stderr, "train.anchor_coef > 0 needs train.anchor_model_path (the sweep resolves train.anchor_run)\n");
++            exit(1);
++        }
++    }
+     if (hypers.learner_rows_only) {
+         if (PUF_BACKEND == PUF_GPU || hypers.minimax_coef > 0.0f || hypers.reset_every_horizon
+             || hypers.decision_loss || hypers.distil_coef > 0.0f) {
+@@ -3272,6 +3437,116 @@
+         }
+     }
+ 
++    // 17.7a. The anchor: policy 0's architecture, frozen, with its own weights, recurrent state and (when it is a v3 net
++    // under a v8 learner) a gather of the first columns. It runs on policy 0's rows only and is not in policies[], so no
++    // loop over the policies sees it. Nothing is built unless train.anchor_coef is above 0.
++    if (hypers.anchor_on) {
++        Policy* an = &pufferl->anchor;
++        int cols = anchor_check(ini, puf_ini_get_str(ini, "train", "anchor_model_path"));
++        int slice0 = vec->policy_layout[1] - vec->policy_layout[0];
++        assert(slice0 > 0 && "the learner has no agents");
++        an->frozen = true;
++        an->obs_cols = cols;
++        an->arch = build_arch(cols, hidden_size, num_layers, decoder_output_size, is_continuous, hypers.horizon);
++        int anchor_enc = ini_encoder_kind(ini, "policy", "encoder", 0);
++        if (anchor_enc) {
++            arch_set_encoder(&an->arch, anchor_enc);
++        }
++        an->weights = weights_create(&an->arch, &an->params_alloc);
++        an->buf_acts = (Activations*)calloc(1, num_buffers * sizeof(Activations));
++        an->buffer_states = (Prec*)calloc(1, num_buffers * sizeof(Prec));
++        for (int i = 0; i < num_buffers; i++) {
++            an->buf_acts[i] = arch_reg_rollout(&an->arch, an->weights, &an->activ_alloc, slice0);
++            an->buffer_states[i] = {.shape = {num_layers, slice0, hidden_size}};
++            alloc_register(&an->activ_alloc, &an->buffer_states[i]);
++        }
++        if (cols < input_size) {
++            an->obs_prefix = (Prec*)calloc((size_t)num_buffers, sizeof(Prec));
++            assert(an->obs_prefix != NULL && "anchor obs prefix alloc");
++            for (int i = 0; i < num_buffers; i++) {
++                size_t nfloat = (size_t)slice0 * (size_t)cols;
++                assert(cudaMalloc((void**)&an->obs_prefix[i].data, nfloat * sizeof(precision_t)) == cudaSuccess);
++                an->obs_prefix[i].shape[0] = slice0;
++                an->obs_prefix[i].shape[1] = cols;
++            }
++        }
++        alloc_create(&an->params_alloc);
++        alloc_create(&an->activ_alloc);
++        an->param = {.data = (precision_t*)an->params_alloc.mem, .shape = {an->params_alloc.total_elems}};
++        master_weights_setup(&an->master_weights, &an->param, false, pufferl->default_stream);
++        for (int i = 0; i < num_buffers; i++) {
++            cudaMemset(an->buffer_states[i].data, 0, (size_t)numel(an->buffer_states[i].shape) * sizeof(precision_t));
++        }
++        cudaMalloc((void**)&pufferl->anchor_coef_dev, sizeof(float));
++        cudaMalloc((void**)&pufferl->anchor_inv_dev, sizeof(float));
++        cudaMalloc((void**)&pufferl->anchor_kl, 2 * sizeof(float));
++        cudaMalloc((void**)&pufferl->anchor_ent, 3 * sizeof(float));
++        cudaMemset(pufferl->anchor_ent, 0, 3 * sizeof(float));
++        pufferl->anchor_coef_now = hypers.anchor_coef;
++        cudaMemcpy(pufferl->anchor_coef_dev, &pufferl->anchor_coef_now, sizeof(float), cudaMemcpyHostToDevice);
++        cudaMemset(pufferl->anchor_inv_dev, 0, sizeof(float));
++        cudaMemset(pufferl->anchor_kl, 0, 2 * sizeof(float));
++        // The weights go in here, before any forward can run. Then they are read back from the memory the net reads
++        // (its parameter block, through the decoder and the first recurrent layer's tensors) and compared with the file:
++        // a short file, an all-zero net or a load that landed elsewhere stops the run instead of training against a
++        // uniform anchor. The line printed is the sum and the sum of squares from both sides.
++        {
++            const char* apath = puf_ini_get_str(ini, "train", "anchor_model_path");
++            puf_load_weights_into(an->master_weights, an->param, pufferl->default_stream, apath);
++            cudaDeviceSynchronize();
++            long pn = numel(an->param.shape);
++            char* lo = (char*)an->params_alloc.mem;
++            char* hi = lo + an->params_alloc.total_bytes;
++            char* dp = (char*)((DecoderWeights*)an->weights.decoder)->weight.data;
++            char* gp = (char*)((MinGRUWeights*)an->weights.network)->weights[0].data;
++            if ((void*)an->param.data != an->params_alloc.mem || dp < lo || dp >= hi || gp < lo || gp >= hi) {
++                fprintf(stderr, "anchor: a weight tensor is not inside the anchor's parameter block\n");
++                exit(1);
++            }
++            float* fh = (float*)malloc((size_t)pn * sizeof(float));
++            float* nh = (float*)malloc((size_t)pn * sizeof(float));
++            float* nd = NULL;
++            int mem_ok = fh != NULL && nh != NULL && cudaMalloc((void**)&nd, (size_t)pn * sizeof(float)) == cudaSuccess;
++            FILE* afp = mem_ok ? fopen(apath, "rb") : NULL;
++            size_t got = afp ? fread(fh, sizeof(float), (size_t)pn, afp) : 0;
++            if (afp) fclose(afp);
++            double fs = 0.0, fq = 0.0, ns = 0.0, nq = 0.0;
++            if (mem_ok) {
++                cast<<<grid_size((int)pn), BLOCK_SIZE, 0, pufferl->default_stream>>>(nd, an->param.data, (int)pn);
++                cudaDeviceSynchronize();
++                cudaMemcpy(nh, nd, (size_t)pn * sizeof(float), cudaMemcpyDeviceToHost);
++                for (long i = 0; i < pn; i++) {
++                    fs += fh[i]; fq += (double)fh[i] * fh[i];
++                    ns += nh[i]; nq += (double)nh[i] * nh[i];
++                }
++            }
++            printf("anchor params: n %ld file sum %.9g sumsq %.9g net sum %.9g sumsq %.9g\n", pn, fs, fq, ns, nq);
++            fflush(stdout);
++            double tolr = USE_BF16 ? 1e-2 : 1e-6;
++            if (!mem_ok || got != (size_t)pn || fq <= 0.0 || nq <= 0.0 || fabs(nq - fq) > tolr * fq
++                    || fabs(ns - fs) > tolr * sqrt(fq * (double)pn)) {
++                fprintf(stderr, "anchor: the loaded weights do not match %s (short read, all zero, or a different checksum)\n", apath);
++                exit(1);
++            }
++            free(fh); free(nh); cudaFree(nd);
++        }
++        const char* dump = getenv("FICE_ANCHOR_DUMP");
++        if (dump && dump[0]) {
++            if (hypers.cudagraphs) {
++                fprintf(stderr, "FICE_ANCHOR_DUMP needs --base.cudagraphs=-1 (it synchronises inside the rollout step)\n");
++                exit(1);
++            }
++            pufferl->anchor_dump = fopen(dump, "w");
++            assert(pufferl->anchor_dump != NULL && "FICE_ANCHOR_DUMP open");
++            const char* agents = getenv("FICE_ANCHOR_DUMP_AGENTS");
++            const char* steps = getenv("FICE_ANCHOR_DUMP_STEPS");
++            pufferl->anchor_dump_agents = agents ? atoi(agents) : 4;
++            pufferl->anchor_dump_max = steps ? atol(steps) : 192;
++            if (pufferl->anchor_dump_agents < 1) pufferl->anchor_dump_agents = 1;
++            if (pufferl->anchor_dump_agents > slice0) pufferl->anchor_dump_agents = slice0;
++        }
++    }
++
+     // Train-only extras on policies[0] (trainable).
+     Policy* primary = &pufferl->policies[0];
+     if (hypers.async) {
+@@ -3287,7 +3562,7 @@
+     int rollout_horizon = async_slots * horizon;
+     register_rollout_buffers(&pufferl->rollouts,
+         acts, rollout_horizon, total_agents, input_size, num_action_heads, act_n,
+-        hypers.distil_coef > 0.0f, hypers.row_mask_on);
++        hypers.distil_coef > 0.0f || hypers.anchor_on, hypers.row_mask_on);
+     // Carry path: per-slot initial RNN states. reset_every_horizon zeros train_state.
+     if (!hypers.reset_every_horizon) {
+         pufferl->rollouts.initial_states = {
+@@ -3297,7 +3572,7 @@
+     register_train_buffers(pufferl->train_buf, acts, minibatch_segments, horizon);
+     register_rollout_buffers(&pufferl->train_rollouts,
+         acts, total_agents, horizon, input_size, num_action_heads, act_n,
+-        hypers.distil_coef > 0.0f, hypers.row_mask_on);
++        hypers.distil_coef > 0.0f || hypers.anchor_on, hypers.row_mask_on);
+     register_ppo_buffers(pufferl->ppo_bufs, acts, minibatch_segments,
+         hypers.horizon, decoder_output_size, is_continuous);
+     pufferl->train_state = {.shape = {num_layers, total_agents, hidden_size}};
+@@ -3339,6 +3614,14 @@
+     }
+     alloc_create(grads);
+     alloc_create(acts);
++    // 17.7a. The flag is written for policy 0's rows only, so every other row has to start at 0 and stay there.
++    if (hypers.anchor_on) {
++        RolloutBuf* both[2] = {&pufferl->rollouts, &pufferl->train_rollouts};
++        for (int i = 0; i < 2; i++) {
++            cudaMemset(both[i]->distil_flag.data, 0, (size_t)numel(both[i]->distil_flag.shape) * sizeof(float));
++            cudaMemset(both[i]->distil_target.data, 0, (size_t)numel(both[i]->distil_target.shape) * sizeof(float));
++        }
++    }
+ 
+     pufferl->grad = {.data = (precision_t*)grads->mem, .shape = {grads->total_elems}};
+     if (hypers.async) {
+@@ -3706,6 +3989,16 @@
+         printf("distil_searches %.0f distil_nk_short %.6f distil_hp_moved %.6f\n",
+             distil_searches_item->value, distil_nk_item->value, distil_hp_item->value);
+     }
++    // 17.7a. One line per log interval, absent when the anchor is off.
++    DictItem* an_kl = dict_find(log, "loss/anchor_kl");
++    DictItem* an_coef = dict_find(log, "loss/anchor_coef");
++    DictItem* an_rows = dict_find(log, "loss/anchor_rows");
++    DictItem* an_ent = dict_find(log, "loss/anchor_ent");
++    DictItem* an_uni = dict_find(log, "loss/anchor_ent_uniform");
++    if (an_kl && an_coef && an_rows && an_ent && an_uni) {
++        printf("anchor_kl %.6f anchor_coef %.6f anchor_rows %.0f anchor_ent %.6f anchor_ent_uniform %.6f\n",
++            an_kl->value, an_coef->value, an_rows->value, an_ent->value, an_uni->value);
++    }
+     // 17.1a rework 2. The row-mask counters, in full names, once per log interval. [metrics] in the run ini does not carry
+     // loss/ keys, so the console is where the smoke reads them. Absent unless row_mask_on, so a flag-off frame is as it was.
+     DictItem* lr_kept = dict_find(log, "loss/learner_rows_kept");
+@@ -4837,6 +5130,20 @@
+         dict_set(log, "loss/decision_fallback", dec[3]);
+         cudaMemset(pufferl->decision_stats, 0, sizeof(dec));
+     }
++    if (pufferl->hypers.anchor_on) {
++        // 17.7a. This log interval: the mean KL(anchor || learner) over the flagged learner rows, the coefficient the
++        // last epoch used, and the flagged rows counted. Absent when the anchor is off.
++        float host[2], ent[3];
++        cudaMemcpy(host, pufferl->anchor_kl, sizeof(host), cudaMemcpyDeviceToHost);
++        cudaMemcpy(ent, pufferl->anchor_ent, sizeof(ent), cudaMemcpyDeviceToHost);
++        dict_set(log, "loss/anchor_ent", ent[2] > 0.0f ? ent[0] / ent[2] : 0.0f);
++        dict_set(log, "loss/anchor_ent_uniform", ent[2] > 0.0f ? ent[1] / ent[2] : 0.0f);
++        cudaMemset(pufferl->anchor_ent, 0, sizeof(ent));
++        dict_set(log, "loss/anchor_kl", host[1] > 0.0f ? host[0] / host[1] : 0.0f);
++        dict_set(log, "loss/anchor_coef", pufferl->anchor_coef_now);
++        dict_set(log, "loss/anchor_rows", host[1]);
++        cudaMemset(pufferl->anchor_kl, 0, sizeof(host));
++    }
+     if (pufferl->hypers.row_mask_on) {
+         float st[4];
+         cudaMemcpy(st, pufferl->forced_stats, sizeof(st), cudaMemcpyDeviceToHost);
+@@ -5267,6 +5574,67 @@
+     }
+ }
+ 
++// 17.7a. The anchor file must be a checkpoint with a sidecar of the learner's architecture. Its observation is the
++// learner's row, or, when the learner is v8 and the anchor v3, the first columns of it: v8 is the 264-column v3 row with
++// the read block appended (FICE_OBS_V8_BLOCK = FICE_OBS_V3_SIZE, fice.h), so a v3 net reads exactly what it was trained
++// on. Any other pair is refused, and so is a hold-arm learner (the anchor net has no hold logits). Returns the columns.
++static int anchor_check(Ini* ini, const char* path) {
++    struct stat st;
++    if (stat(path, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size <= 0) {
++        fprintf(stderr, "train.anchor_model_path: missing %s\n", path);
++        exit(1);
++    }
++    char side[SELFPLAY_PATH_MAX];
++    size_t len = strlen(path);
++    if (len >= 4 && strcmp(path + len - 4, ".bin") == 0) {
++        snprintf(side, sizeof(side), "%.*s.json", (int)(len - 4), path);
++    } else {
++        snprintf(side, sizeof(side), "%s.json", path);
++    }
++    if (stat(side, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size <= 0) {
++        fprintf(stderr, "train.anchor_model_path: missing sidecar %s\n", side);
++        exit(1);
++    }
++    char* text = read_sidecar(side);
++    if (!text) {
++        fprintf(stderr, "train.anchor_model_path: could not read sidecar %s\n", side);
++        exit(1);
++    }
++    long obs_spec = -1, obs_size = -1, hidden = -1, layers = -1;
++    int ok = sidecar_long(text, "obs_spec", &obs_spec)
++        && sidecar_long(text, "obs_size", &obs_size)
++        && sidecar_long(text, "hidden_size", &hidden)
++        && sidecar_long(text, "num_layers", &layers);
++    int enc = ok ? sidecar_encoder_kind(text, side) : 0;
++    if (ok) act_width_check("train.anchor_model_path", side, text);
++    free(text);
++    if (!ok) {
++        fprintf(stderr,
++            "train.anchor_model_path: %s is missing obs_spec, obs_size, hidden_size, or num_layers\n", side);
++        exit(1);
++    }
++    int learner_spec = (int)puf_ini_get(ini, "env", "obs_spec");
++    int learner_obs = obs_row_for_spec(learner_spec);
++    int learner_hidden = (int)puf_ini_get(ini, "policy", "hidden_size");
++    int learner_layers = (int)puf_ini_get(ini, "policy", "num_layers");
++    int learner_enc = ini_encoder_kind(ini, "policy", "encoder", 0);
++    int same = obs_spec == learner_spec && obs_size == learner_obs;
++    int prefix = learner_spec == 8 && obs_spec == 3 && obs_size == obs_row_for_spec(3);
++    if (!(same || prefix) || hidden != learner_hidden || layers != learner_layers || enc != learner_enc) {
++        fprintf(stderr,
++            "train.anchor_model_path: sidecar obs_spec %ld obs_size %ld hidden_size %ld num_layers %ld encoder %s, "
++            "learner is %d %d %d %d %s (the anchor is the same spec, or a v3 net under a v8 learner)\n",
++            obs_spec, obs_size, hidden, layers, enc ? "mlp" : "linear",
++            learner_spec, learner_obs, learner_hidden, learner_layers, learner_enc ? "mlp" : "linear");
++        exit(1);
++    }
++    if (puf_ini_get(ini, "env", "hold_actions") != 0.0) {
++        fprintf(stderr, "train.anchor_coef > 0 is refused with env.hold_actions (the anchor net has no hold logits)\n");
++        exit(1);
++    }
++    return (int)obs_size;
++}
++
+ static void fice_distil_install(PuffeRL* p) {
+     int obs = p->vec->obs_row;
+     int hidden = p->hypers.hidden_size;
+@@ -5611,6 +5979,15 @@
+ #endif
+     puf_minimax_bind(pufferl);
+ #ifdef FICE_DISTIL
++    // 17.7a. The anchor's weights were loaded and checked at create_pufferl, before any forward could run.
++    if (pufferl->hypers.anchor_on) {
++        const char* anchor_path = puf_ini_get_str(ini, "train", "anchor_model_path");
++        printf("anchor on: %s coef %g to %g over the run\n", anchor_path, pufferl->hypers.anchor_coef,
++            pufferl->hypers.anchor_coef_end);
++        fflush(stdout);
++    }
++#endif
++#ifdef FICE_DISTIL
+     // After the load, so the teacher starts from those weights. The CPU
+     // net's recurrent state starts fresh on each search. Coef 0 does not
+     // build one, and the loss instantiation does not read the target.
+--- a/src/algo.cu
++++ b/src/algo.cu
+@@ -1752,6 +1752,10 @@
+     // 17.1a. 1: a forced row stays in the value loss, which then averages over every row. 0 (and every run
+     // that never sets it) leaves the 14.3b expressions as they were.
+     int value_all;
++    // 17.7a. Device scalars, read only by the DISTIL 2 (anchor) instantiation. The coefficient decays over the run,
++    // so it is a device value (a host by-value argument would be baked into the CUDA graph).
++    const float* anchor_coef;
++    const float* inv_anchor;
+ };
+ 
+ struct PPOBufs {
+@@ -2000,8 +2004,25 @@
+     if (n_free == 0) stats[2] += 1.0f;
+ }
+ 
++// 17.7a. One block counts the rows the anchor loss applies to (flag > 0) in this minibatch. inv_anchor is 1 over that
++// count, or 0 with none: the anchor term is a mean over learner rows, not over every row.
++__global__ void anchor_count_inv(const float* __restrict__ flag, int total, float* __restrict__ inv_anchor) {
++    __shared__ float sh[256];
++    int tid = threadIdx.x;
++    float c = 0.0f;
++    for (int i = tid; i < total; i += blockDim.x) c += flag[i] > 0.0f ? 1.0f : 0.0f;
++    sh[tid] = c;
++    __syncthreads();
++    for (int s = 128; s > 0; s >>= 1) {
++        if (tid < s) sh[tid] += sh[tid + s];
++        __syncthreads();
++    }
++    if (tid == 0) *inv_anchor = sh[0] > 0.0f ? 1.0f / sh[0] : 0.0f;
++}
++
+ // DECISION 0 compiles to today's expressions. DISTIL 0 does not read the
+-// target. Both flags are run constants, so the graph captures one instantiation.
++// target. DISTIL 1 is the Task 9.3 search target; DISTIL 2 is the 17.7a anchor, whose per-row target is the anchor's
++// own probabilities. All flags are run constants, so the graph captures one instantiation.
+ template<int DECISION, int DISTIL, int FORCED = 0>
+ __global__ void ppo_loss_compute(
+         float* __restrict__ ppo_partials,
+@@ -2148,7 +2169,10 @@
+ #endif
+                 int row_flagged = 0;
+                 float distil_m = 0.0f, distil_inv = 0.0f;
+-                if constexpr (DISTIL) {
++                if constexpr (DISTIL == 2) {
++                    row_flagged = a.distil_flag[nt] > 0.0f;  // 17.7a. Set on the learner's rows only.
++                }
++                if constexpr (DISTIL == 1) {
+ #ifdef FICE_DISTIL
+                     row_flagged = a.distil_flag[nt] > 0.0f;
+                     // Task 9.3h. The env wrote b; t = softmax(stopgrad(log pi) + b)
+@@ -2164,7 +2188,18 @@
+                     float logp = a.grad_logits[at_base + logits_offset + j];
+                     float p = __expf(logp);
+                     float extra = 0.0f;
+-                    if constexpr (DISTIL) {
++                    if constexpr (DISTIL == 2) {
++#ifdef FICE_DISTIL
++                        if (row_flagged) {
++                            // 17.7a. q is the anchor's probability of j, stored at rollout time. The gradient of
++                            // coef * mean_rows KL(q || pi) in the logit is coef / rows * (p - q).
++                            float q = a.distil_target[at_base + logits_offset + j];
++                            extra = (*a.anchor_coef) * (*a.inv_anchor) * fice_anchor_grad_term(logp, q);
++                            distil_kl_row += fice_anchor_kl_term(logp, q);
++                        }
++#endif
++                    }
++                    if constexpr (DISTIL == 1) {
+                         if (row_flagged) {
+ #ifdef FICE_DISTIL
+                             float t = fice_distil_t(logp,
+@@ -2188,7 +2223,7 @@
+ 
+         float thread_loss = (pg_loss + a.vf_coef * v_loss
+             - ent_coef * total_entropy) * inv_NT;
+-        if constexpr (DISTIL) {
++        if constexpr (DISTIL == 1) {
+             if (a.distil_flag[nt] > 0.0f) {
+                 thread_loss += a.distil_coef * distil_kl_row * policy_scale;
+                 atomicAdd(a.distil_kl_sum, distil_kl_row);
+@@ -2202,6 +2237,14 @@
+                 thread_loss = (pg_loss - ent_coef * total_entropy) * inv_NT + a.vf_coef * v_loss * inv_val;
+             }
+         }
++        // 17.7a. After the 17.1a value_all line, which recomputes thread_loss. A learner row only; a forced row has flag 0.
++        if constexpr (DISTIL == 2) {
++            if (a.distil_flag[nt] > 0.0f) {
++                thread_loss += (*a.anchor_coef) * (*a.inv_anchor) * distil_kl_row;
++                atomicAdd(a.distil_kl_sum, distil_kl_row);
++                atomicAdd(a.distil_kl_n, 1.0f);
++            }
++        }
+         if constexpr (DECISION) {
+             int nd = *a.n_decision;
+             if (nd > 0 && row_decision) decision_entropy = total_entropy;
+@@ -2272,7 +2315,10 @@
+         float distil_coef, const float* distil_target, const float* distil_flag,
+         float* distil_kl,
+         const float* forced = NULL, float* forced_inv = NULL, float* forced_stats = NULL,
+-        int value_all = 0) {
++        int value_all = 0,
++        // 17.7a. anchor_on is the run constant that picks the DISTIL 2 instantiation; it reads distil_target and
++        // distil_flag as the anchor's per-row probabilities and learner-row flag, and distil_kl as its [sum, count].
++        int anchor_on = 0, const float* anchor_coef = NULL, float* inv_anchor = NULL) {
+     int N = dec_out.shape[0], T = dec_out.shape[1], fused_cols = dec_out.shape[2];
+     int A_total = fused_cols - 1;  // last column is value
+     int total = N * T;
+@@ -2313,14 +2359,32 @@
+         .forced = forced,
+         .inv_free = forced_inv,
+         .value_all = value_all,
++        .anchor_coef = anchor_coef,
++        .inv_anchor = inv_anchor,
+     };
++    if (anchor_on) {
++        anchor_count_inv<<<1, 256, 0, stream>>>(distil_flag, total, inv_anchor);
++    }
+     // 14.3b. Plain PPO only (the trainer refuses the other loss options).
+     if (forced != NULL) {
+         forced_count_partial<<<ppo_grid, PPO_THREADS, 0, stream>>>(
+             forced, total, (int*)bufs.ppo_partials.data);
+         forced_count_reduce<<<1, 1, 0, stream>>>(
+             (int*)bufs.ppo_partials.data, ppo_grid, total, forced_inv, forced_stats);
+-        ppo_loss_compute<0, 0, 1><<<ppo_grid, PPO_THREADS, 0, stream>>>(
++        if (anchor_on) {
++            ppo_loss_compute<0, 2, 1><<<ppo_grid, PPO_THREADS, 0, stream>>>(
++                    bufs.ppo_partials.data, args, graph_args);
++        } else {
++            ppo_loss_compute<0, 0, 1><<<ppo_grid, PPO_THREADS, 0, stream>>>(
++                    bufs.ppo_partials.data, args, graph_args);
++        }
++        ppo_loss_reduce<<<1, LOSS_N, 0, stream>>>(
++            losses_acc, bufs.ppo_partials.data, ppo_grid);
++        return;
++    }
++    // 17.7a. The trainer refuses the anchor with decision_loss and distil_coef, so this is the whole loss.
++    if (anchor_on) {
++        ppo_loss_compute<0, 2><<<ppo_grid, PPO_THREADS, 0, stream>>>(
+                 bufs.ppo_partials.data, args, graph_args);
+         ppo_loss_reduce<<<1, LOSS_N, 0, stream>>>(
+             losses_acc, bufs.ppo_partials.data, ppo_grid);

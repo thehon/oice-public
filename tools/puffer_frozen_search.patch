@@ -1,0 +1,417 @@
+--- a/src/pufferl.cu
++++ b/src/pufferl.cu
+@@ -65,6 +65,7 @@
+ #include ENV_HEADER
+ #ifdef FICE_DISTIL
+ #include "../../../engine/fice_distil_impl.h"
++#include "../../../engine/fice_search_impl.h"
+ #endif
+ 
+ typedef struct {
+@@ -656,6 +657,14 @@
+     float* distil_kl; // device [sum, count], flagged rows since the last log
+     double distil_kl_sum;
+     long distil_kl_n;
++    // Task 12.1. The four search nets are shares of this. Freed after
++    // env_close, so it outlives every env's share. FicePolicy* under FICE_DISTIL.
++    void* frozen_search_owner;
++    int frozen_k, frozen_n, frozen_h, frozen_p, frozen_l;
++    int frozen_envs, frozen_seat0, frozen_seat1;
++    double frozen_search_share;
++    const char* frozen_c1;
++    const char* frozen_c2;
+ } PuffeRL;
+ 
+ static int agree_argmax(void);
+@@ -1666,9 +1674,18 @@
+     }
+ }
+ 
++#ifdef FICE_DISTIL
++static void fice_frozen_sync_seats(PuffeRL* p);
++#endif
++
+ // Fresh episodes + zero RNN carry. Workers sit in BUF_WAITING between rollouts.
+ static void env_restart(PuffeRL* p) {
+     VecEnv* vec = p->vec;
++#ifdef FICE_DISTIL
++    // Seat assignment lives in env_learner. A change since the last bind
++    // builds a new search before the workers step.
++    fice_frozen_sync_seats(p);
++#endif
+     if (PUF_BACKEND == PUF_GPU) {
+         puf_reset(vec->envs);
+     } else {
+@@ -2844,6 +2861,12 @@
+     }
+     nvmlShutdown();
+     env_close(p->vec);
++#ifdef FICE_DISTIL
++    if (p->frozen_search_owner) {
++        fice_policy_free((FicePolicy*)p->frozen_search_owner);
++        p->frozen_search_owner = NULL;
++    }
++#endif
+ }
+ 
+ // Dashboard
+@@ -3847,6 +3870,343 @@
+     return r;
+ }
+ 
++#ifdef FICE_DISTIL
++// Task 12.1. One frozen opponent, searched on the CPU. Empty frozen_search
++// leaves the owner NULL and the env hook off. The GPU forward for that
++// seat still runs; the env overwrites its action.
++static uint32_t fice_frozen_rotr(uint32_t x, uint32_t n) {
++    return (x >> n) | (x << (32U - n));
++}
++
++static void fice_frozen_sha_block(uint32_t h[8], const unsigned char blk[64]) {
++    static const uint32_t k[64] = {
++        0x428a2f98U, 0x71374491U, 0xb5c0fbcfU, 0xe9b5dba5U, 0x3956c25bU, 0x59f111f1U, 0x923f82a4U, 0xab1c5ed5U,
++        0xd807aa98U, 0x12835b01U, 0x243185beU, 0x550c7dc3U, 0x72be5d74U, 0x80deb1feU, 0x9bdc06a7U, 0xc19bf174U,
++        0xe49b69c1U, 0xefbe4786U, 0x0fc19dc6U, 0x240ca1ccU, 0x2de92c6fU, 0x4a7484aaU, 0x5cb0a9dcU, 0x76f988daU,
++        0x983e5152U, 0xa831c66dU, 0xb00327c8U, 0xbf597fc7U, 0xc6e00bf3U, 0xd5a79147U, 0x06ca6351U, 0x14292967U,
++        0x27b70a85U, 0x2e1b2138U, 0x4d2c6dfcU, 0x53380d13U, 0x650a7354U, 0x766a0abbU, 0x81c2c92eU, 0x92722c85U,
++        0xa2bfe8a1U, 0xa81a664bU, 0xc24b8b70U, 0xc76c51a3U, 0xd192e819U, 0xd6990624U, 0xf40e3585U, 0x106aa070U,
++        0x19a4c116U, 0x1e376c08U, 0x2748774cU, 0x34b0bcb5U, 0x391c0cb3U, 0x4ed8aa4aU, 0x5b9cca4fU, 0x682e6ff3U,
++        0x748f82eeU, 0x78a5636fU, 0x84c87814U, 0x8cc70208U, 0x90befffaU, 0xa4506cebU, 0xbef9a3f7U, 0xc67178f2U,
++    };
++    uint32_t w[64];
++    uint32_t a, b, c, d, e, f, g, hh;
++    int i;
++    for (i = 0; i < 16; i++) {
++        w[i] = ((uint32_t)blk[i * 4] << 24) | ((uint32_t)blk[i * 4 + 1] << 16) |
++            ((uint32_t)blk[i * 4 + 2] << 8) | (uint32_t)blk[i * 4 + 3];
++    }
++    for (i = 16; i < 64; i++) {
++        uint32_t s0 = fice_frozen_rotr(w[i - 15], 7) ^ fice_frozen_rotr(w[i - 15], 18) ^ (w[i - 15] >> 3);
++        uint32_t s1 = fice_frozen_rotr(w[i - 2], 17) ^ fice_frozen_rotr(w[i - 2], 19) ^ (w[i - 2] >> 10);
++        w[i] = w[i - 16] + s0 + w[i - 7] + s1;
++    }
++    a = h[0]; b = h[1]; c = h[2]; d = h[3];
++    e = h[4]; f = h[5]; g = h[6]; hh = h[7];
++    for (i = 0; i < 64; i++) {
++        uint32_t s1 = fice_frozen_rotr(e, 6) ^ fice_frozen_rotr(e, 11) ^ fice_frozen_rotr(e, 25);
++        uint32_t ch = (e & f) ^ ((~e) & g);
++        uint32_t s0 = fice_frozen_rotr(a, 2) ^ fice_frozen_rotr(a, 13) ^ fice_frozen_rotr(a, 22);
++        uint32_t maj = (a & b) ^ (a & c) ^ (b & c);
++        uint32_t t1 = hh + s1 + ch + k[i] + w[i];
++        uint32_t t2 = s0 + maj;
++        hh = g; g = f; f = e; e = d + t1; d = c; c = b; b = a; a = t1 + t2;
++    }
++    h[0] += a; h[1] += b; h[2] += c; h[3] += d;
++    h[4] += e; h[5] += f; h[6] += g; h[7] += hh;
++}
++
++/* The proposal's frozen_bin_sha256, lowercase hex. Same block function as
++ * engine/tests/env_smoke.c. */
++static int fice_frozen_sha256_file(const char* path, char out[65]) {
++    uint32_t h[8] = {
++        0x6a09e667U, 0xbb67ae85U, 0x3c6ef372U, 0xa54ff53aU,
++        0x510e527fU, 0x9b05688cU, 0x1f83d9abU, 0x5be0cd19U,
++    };
++    unsigned char block[64];
++    unsigned char dig[32];
++    size_t filled = 0;
++    uint64_t bits = 0;
++    FILE* fp;
++    int i;
++    fp = fopen(path, "rb");
++    if (fp == NULL) return -1;
++    for (;;) {
++        size_t n = fread(block + filled, 1, 64 - filled, fp);
++        filled += n;
++        if (filled == 64) {
++            fice_frozen_sha_block(h, block);
++            bits += 512;
++            filled = 0;
++        }
++        if (n == 0) break;
++    }
++    if (ferror(fp)) {
++        fclose(fp);
++        return -1;
++    }
++    fclose(fp);
++    bits += (uint64_t)filled * 8U;
++    block[filled++] = 0x80U;
++    if (filled > 56) {
++        while (filled < 64) block[filled++] = 0;
++        fice_frozen_sha_block(h, block);
++        filled = 0;
++    }
++    while (filled < 56) block[filled++] = 0;
++    for (i = 0; i < 8; i++) block[56 + i] = (unsigned char)(bits >> (56 - 8 * i));
++    fice_frozen_sha_block(h, block);
++    for (i = 0; i < 8; i++) {
++        dig[i * 4] = (unsigned char)(h[i] >> 24);
++        dig[i * 4 + 1] = (unsigned char)(h[i] >> 16);
++        dig[i * 4 + 2] = (unsigned char)(h[i] >> 8);
++        dig[i * 4 + 3] = (unsigned char)h[i];
++    }
++    for (i = 0; i < 32; i++) sprintf(out + i * 2, "%02x", dig[i]);
++    out[64] = '\0';
++    return 0;
++}
++
++/* env_setup stored the learner seat from frozen_agent_policy and
++ * swap_hist_seats. The frozen fighter is the other seat. A bot slot is
++ * not searched. -1 means this env has no frozen opponent. */
++static int fice_frozen_mapped_seat(PuffeRL* p, int i) {
++    int learner, slot;
++    if (p->vec->env_slot == NULL || p->vec->env_slot[i] <= 0) return -1;
++    slot = p->vec->env_slot[i] - 1;
++    if (slot >= 0 && slot < 8 && p->vec->slot_bot[slot] >= 0) return -1;
++    learner = p->vec->env_learner[i];
++    if (learner != 0 && learner != 1) return -1;
++    return 1 - learner;
++}
++
++/* 14.5a2. An env uses search when its id falls in the first share of the
++ * env range. The assignment is fixed for the run. Share 1 selects every
++ * id, which is the set selected when the ini key is absent. */
++/* FROZEN_SHARE_BEGIN */
++static int fice_frozen_search_in_share(int env_id, int num_envs, double share) {
++    if (num_envs < 1 || env_id < 0 || env_id >= num_envs) return 0;
++    if (!(share > 0.0) || share > 1.0) return 0;
++    if (share == 1.0) return 1;
++    return env_id < (int)(share * (double)num_envs);
++}
++/* FROZEN_SHARE_END */
++
++static void fice_frozen_sync_seats(PuffeRL* p) {
++    int i, n0 = 0, n1 = 0, n = 0;
++    const char* chars = "../FightingICE7.1/data/characters";
++    if (p->frozen_search_owner == NULL || p->vec == NULL || p->vec->envs == NULL) return;
++    for (i = 0; i < p->vec->size; i++) {
++        int seat = fice_frozen_mapped_seat(p, i);
++        Env* env = &p->vec->envs[i];
++        if (seat < 0 || !fice_frozen_search_in_share(i, p->vec->size, p->frozen_search_share)) {
++            /* Outside the share the frozen opponent stays plain. Share 1
++             * selects every env, so this branch is the old seat < 0 clear. */
++            if (env->frozen_search != NULL &&
++                puf_set_frozen_search(env, -1, NULL, NULL, NULL, NULL, 0, 0, 0, 0, 0, 0, 0) != 0) {
++                fprintf(stderr, "selfplay.frozen_search: env %d failed\n", i);
++                exit(1);
++            }
++            continue;
++        }
++        if (env->frozen_search != NULL && env->frozen_seat == seat) {
++            n++;
++            if (seat == 0) n0++;
++            else n1++;
++            continue;
++        }
++        if (puf_set_frozen_search(env, seat, (FicePolicy*)p->frozen_search_owner, chars,
++                p->frozen_c1, p->frozen_c2, p->frozen_k, p->frozen_n, p->frozen_h,
++                p->frozen_p, p->frozen_l, (unsigned int)p->seed, i) != 0) {
++            fprintf(stderr, "selfplay.frozen_search: env %d failed\n", i);
++            exit(1);
++        }
++        n++;
++        if (seat == 0) n0++;
++        else n1++;
++    }
++    p->frozen_envs = n;
++    p->frozen_seat0 = n0;
++    p->frozen_seat1 = n1;
++}
++
++static int fice_frozen_parse(const char* spec, int* k, int* n, int* h, int* p, int* lead) {
++    int used = 0;
++    if (spec == NULL) return -1;
++    if (sscanf(spec, "%d,%d,%d,%d,%d%n", k, n, h, p, lead, &used) != 5) return -1;
++    if (spec[used] != '\0') return -1;
++    return 0;
++}
++
++static void fice_frozen_install(PuffeRL* p, Ini* ini) {
++    const char* spec = puf_ini_get_str(ini, "selfplay", "frozen_search");
++    const char* path;
++    const char* expect;
++    const char* c1;
++    const char* c2;
++    FicePolicy* owner;
++    char err[256];
++    char got[65];
++    int k = 0, n = 0, h = 0, honest = 0, lead = 0;
++    int i;
++    double hist;
++    if (spec == NULL || spec[0] == '\0') return;
++    {
++        const char* share_text = puf_ini_get_str(ini, "selfplay", "frozen_search_share");
++        char* end = NULL;
++        double share = 1.0;
++        if (share_text != NULL && share_text[0] != '\0') {
++            share = strtod(share_text, &end);
++            if (end == share_text || *end != '\0' || !(share > 0.0 && share <= 1.0)) {
++                fprintf(stderr, "selfplay.frozen_search_share %s is not in (0, 1]\n", share_text);
++                exit(1);
++            }
++        }
++        p->frozen_search_share = share;
++    }
++    if (PUF_BACKEND == PUF_GPU) {
++        fprintf(stderr, "selfplay.frozen_search is CPU-only\n");
++        exit(1);
++    }
++    if (puf_ini_get(ini, "selfplay", "enabled") == 0) {
++        fprintf(stderr, "selfplay.frozen_search needs selfplay.enabled\n");
++        exit(1);
++    }
++    hist = puf_ini_get(ini, "vec", "hist_policy_percent");
++    if (hist != 1.0) {
++        fprintf(stderr, "selfplay.frozen_search needs vec.hist_policy_percent 1\n");
++        exit(1);
++    }
++    if (p->vec->frozen_opponents != 1) {
++        fprintf(stderr, "selfplay.frozen_search needs exactly one frozen opponent\n");
++        exit(1);
++    }
++    if (p->vec->frozen_argmax) {
++        fprintf(stderr, "selfplay.frozen_search refuses selfplay.frozen_argmax 1\n");
++        exit(1);
++    }
++    if (fice_frozen_parse(spec, &k, &n, &h, &honest, &lead) != 0) {
++        fprintf(stderr, "selfplay.frozen_search %s is not K,N,H,P,L\n", spec);
++        exit(1);
++    }
++    path = puf_ini_get_str(ini, "selfplay", "frozen_path");
++    if (path == NULL || path[0] == '\0') {
++        fprintf(stderr, "selfplay.frozen_search needs selfplay.frozen_path\n");
++        exit(1);
++    }
++    expect = puf_ini_get_str(ini, "selfplay", "frozen_sha256");
++    if (expect == NULL || strlen(expect) != 64) {
++        fprintf(stderr, "selfplay.frozen_search needs selfplay.frozen_sha256 from the proposal\n");
++        exit(1);
++    }
++    got[0] = '\0';
++    if (fice_frozen_sha256_file(path, got) != 0 || strcmp(got, expect) != 0) {
++        fprintf(stderr, "selfplay.frozen_search: bin sha %s, proposal %s\n", got, expect);
++        exit(1);
++    }
++    c1 = puf_ini_get_str(ini, "env", "char_p1");
++    c2 = puf_ini_get_str(ini, "env", "char_p2");
++    err[0] = '\0';
++    owner = fice_policy_load(path, err, (int)sizeof(err));
++    if (owner == NULL) {
++        fprintf(stderr, "selfplay.frozen_search: %s\n", err);
++        exit(1);
++    }
++    p->frozen_k = k;
++    p->frozen_n = n;
++    p->frozen_h = h;
++    p->frozen_p = honest;
++    p->frozen_l = lead;
++    p->frozen_c1 = c1;
++    p->frozen_c2 = c2;
++    p->frozen_search_owner = owner;
++    fice_frozen_ops.create = fice_search_create_shared;
++    fice_frozen_ops.set_clock = fice_search_set_clock;
++    fice_frozen_ops.set_match = fice_search_set_match;
++    fice_frozen_ops.set_lead = fice_search_set_lead;
++    fice_frozen_ops.set_lead_inline = fice_search_set_lead_inline;
++    fice_frozen_ops.prepare = fice_search_prepare;
++    fice_frozen_ops.set_episode = fice_search_set_episode;
++    fice_frozen_ops.round_reset = fice_search_round_reset;
++    fice_frozen_ops.observe = fice_search_observe;
++    fice_frozen_ops.begin = fice_search_begin;
++    fice_frozen_ops.decide = fice_search_decide;
++    fice_frozen_ops.last_kind = fice_search_last_kind;
++    fice_frozen_ops.last_ms = fice_search_last_ms;
++    fice_frozen_ops.free_search = fice_search_free;
++    fice_frozen_ops.honest_misses = fice_search_honest_misses;
++    fice_frozen_sync_seats(p);
++    if (p->frozen_envs < 1) {
++        fprintf(stderr, "selfplay.frozen_search: no frozen env\n");
++        exit(1);
++    }
++    printf("frozen_search on %d,%d,%d,%d,%d envs %d seats %d/%d owner sha %s\n",
++        k, n, h, honest, lead, p->frozen_envs, p->frozen_seat0, p->frozen_seat1, expect);
++    for (i = 0; i < p->vec->size; i++) {
++        if (p->vec->envs[i].frozen_search == NULL) continue;
++        printf("frozen_search_private_bytes %zu\n",
++            fice_search_private_bytes(p->vec->envs[i].frozen_search));
++        break;
++    }
++    fflush(stdout);
++}
++
++static double fice_frozen_p99(const long long* bucket, long long n) {
++    long long need, seen = 0;
++    int i;
++    if (n <= 0) return 0.0;
++    need = (n * 99 + 99) / 100;
++    if (need < 1) need = 1;
++    for (i = 0; i < FICE_FROZEN_MS_BUCKETS; i++) {
++        seen += bucket[i];
++        if (seen >= need) return (double)(i + 1) * 0.5;
++    }
++    return 100.0;
++}
++
++static void fice_frozen_log(PuffeRL* p) {
++    long long searches = 0, warmup = 0, locked = 0, fail = 0, rollouts = 0;
++    long long eligible = 0, served = 0, misses = 0, ms_n = 0;
++    long long bucket[FICE_FROZEN_MS_BUCKETS];
++    double ms_sum = 0.0, share, mean, p99;
++    int e, i;
++    if (p->frozen_search_owner == NULL || p->vec == NULL || p->vec->envs == NULL) return;
++    memset(bucket, 0, sizeof(bucket));
++    for (e = 0; e < p->vec->size; e++) {
++        FiceFrozenStats* st = p->vec->envs[e].frozen_stats;
++        FiceSearch* s = p->vec->envs[e].frozen_search;
++        long long seen_before;
++        if (st == NULL) continue;
++        searches += st->searches;
++        warmup += st->warmup;
++        locked += st->locked;
++        fail += st->fail;
++        rollouts += st->rollouts;
++        eligible += st->eligible;
++        served += st->served;
++        ms_sum += st->ms_sum;
++        ms_n += st->ms_n;
++        for (i = 0; i < FICE_FROZEN_MS_BUCKETS; i++) bucket[i] += st->ms_bucket[i];
++        seen_before = st->honest_seen;
++        if (s != NULL && fice_frozen_ops.honest_misses != NULL) {
++            int now = fice_frozen_ops.honest_misses(s);
++            if (now >= (int)seen_before) misses += (long long)now - seen_before;
++            st->honest_seen = now;
++        }
++        seen_before = st->honest_seen;
++        memset(st, 0, sizeof(*st));
++        st->honest_seen = seen_before;
++    }
++    share = eligible > 0 ? (double)served / (double)eligible : 1.0;
++    mean = ms_n > 0 ? ms_sum / (double)ms_n : 0.0;
++    p99 = fice_frozen_p99(bucket, ms_n);
++    printf("frozen_search searches=%lld warmup=%lld locked=%lld fail=%lld rollouts=%lld "
++           "served=%.3f honest_misses=%lld mean_ms=%.2f p99_ms=%.2f\n",
++           searches, warmup, locked, fail, rollouts, share, misses, mean, p99);
++    fflush(stdout);
++}
++#endif
++
+ // Task 5.2a. Mean pre-clip grad norm, fraction of minibatches whose norm
+ // exceeded max_grad_norm, and the mean and std of the returns the value
+ // loss trained against. Same window as the loss means: everything since
+@@ -3904,6 +4237,7 @@
+                 rollouts > 0 ? (double)hp_moved / (double)rollouts : 0.0);
+         }
+     }
++    fice_frozen_log(pufferl);
+ #endif
+ }
+ 
+@@ -4499,6 +4833,7 @@
+     if (pufferl->hypers.distil_coef > 0.0f) {
+         fice_distil_install(pufferl);
+     }
++    fice_frozen_install(pufferl, ini);
+ #endif
+     Selfplay selfplay = {0};
+     if (use_selfplay) {

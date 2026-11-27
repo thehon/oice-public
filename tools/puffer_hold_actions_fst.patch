@@ -1,0 +1,27 @@
+--- a/src/pufferl.cu	2026-11-14 21:55:49.214277249 +0000
++++ b/src/pufferl.cu	2026-11-14 21:55:49.214277249 +0000
+@@ -6205,7 +6311,7 @@
+ 
+ // One minibatch of N segments of T rows. forced is per row or empty (NULL path).
+ static int fst_loss(int N, int T, const std::vector<float>& forced, bool use_forced, FstLossOut* out) {
+-    constexpr int A = FICE_NUM_ISSUABLE;
++    constexpr int A = FICE_NUM_MACROS;
+     const int rows = N * T;
+     unsigned seed = 12345u;
+     std::vector<float> logits((size_t)rows * (A + 1)), actions(rows), oldlp(rows), mask((size_t)rows * A, 1.0f),
+@@ -6288,13 +6394,13 @@
+ }
+ 
+ static int fst_row_zero(const FstLossOut& o, int row) {
+-    constexpr int A = FICE_NUM_ISSUABLE;
++    constexpr int A = FICE_NUM_MACROS;
+     for (int j = 0; j < A; j++) if (o.grad_logits[(size_t)row * A + j] != 0.0f) return 0;
+     return o.grad_values[row] == 0.0f;
+ }
+ 
+ static int fst_loss_tests(void) {
+-    constexpr int A = FICE_NUM_ISSUABLE;
++    constexpr int A = FICE_NUM_MACROS;
+     // Five segments: a 256-row run (W64) from offset 63 ends at row 318.
+     const int N = 5, T = 64, rows = N * T;
+     FstLossOut base, none, masked, all;

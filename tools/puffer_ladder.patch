@@ -1,0 +1,54 @@
+diff --git a/src/pufferl.cu b/src/pufferl.cu
+index b6064dfd..581f380a 100644
+--- a/src/pufferl.cu
++++ b/src/pufferl.cu
+@@ -3297,11 +3297,31 @@ TrainResult run_train(Ini* ini, TrainContext* ctx) {
+             snprintf(ek, sizeof(ek), "env.%s", over->key);
+             puf_ini_put(ini, ek, over->str);
+         }
+-        // Fixed parallelism; ignore swept train total_agents. Each env plays
+-        // bot_games / ladder_envs games, so bots face a warmed-up kNN rather
+-        // than being re-measured cold once per env.
++        // F7 Task 13. eval_loop returns once the global game count reaches its
++        // target. With eval_bot_envs (8192) above bot_games (500), that count
++        // is filled by whichever envs finish first, and a finished env
++        // immediately starts another episode. Against FICE_BOT_STRIKE the
++        // short episodes are the losses, so the ladder reported 0.000 where
++        // a complete-episode mean is ~0.18. Cap a larger pool at bot_games and
++        // (below) stop each env after one episode: the target is reached only
++        // when every env has finished its first game.
++        // prfeedback S2: the failure mode traded into is a spin with no
++        // timeout until every env finishes. A stalled env burns an unattended
++        // box at the end of training. Episodes are bounded by rounds *
++        // round_frames, so it terminates today.
+         char nbuf[32];
+         long envs = puf_ini_get(ini, "selfplay", "eval_bot_envs");
++        if (envs < 1) envs = bot_games;
++        if (envs < bot_games) {
++            fprintf(stderr,
++                "selfplay.eval_bot_envs (%ld) < eval_bot_games (%ld): "
++                "the ladder would play %ld games per rung and only the "
++                "games= field would say so. Raise eval_bot_envs or lower "
++                "eval_bot_games.\n",
++                envs, bot_games, envs);
++            exit(1);
++        }
++        if (envs > bot_games) envs = bot_games;
+         snprintf(nbuf, sizeof(nbuf), "%ld", envs);
+         puf_ini_put(ini, "vec.total_agents", nbuf);
+         long threads = puf_ini_get(ini, "selfplay", "eval_bot_threads");
+@@ -3320,10 +3340,13 @@ TrainResult run_train(Ini* ini, TrainContext* ctx) {
+             if (PUF_BACKEND != PUF_GPU) {
+                 for (int e = 0; e < ep->vec->size; e++) {
+                     puf_set_bot_policy(&ep->vec->envs[e], (int)ladder[i]);
++#ifdef PUF_HAS_ONE_EPISODE
++                    puf_set_one_episode(&ep->vec->envs[e], 1);
++#endif
+                 }
+             }
+             env_restart(ep);
+-            EvalResult r = eval_loop(ini, ep, EVAL_SCORE, 0, 0, bot_games, NULL, 0);
++            EvalResult r = eval_loop(ini, ep, EVAL_SCORE, 0, 0, envs, NULL, 0);
+             sum += r.perf;
+             printf("bot_eval policy=%d games=%d perf=%.4f\n",
+                 (int)ladder[i], r.games, r.perf);

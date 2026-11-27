@@ -1,0 +1,195 @@
+{
+ "note": "17.6a: four style-shaped opponents (defender, rusher, zoner, trader), 100M each from the ship. Needs the 17.6a-env style reward keys (not yet in the env). No launch until Henry's go; the reviewer sets base_commit and launch_allowed after 17.6a-env lands.",
+ "base_commit": "313dc8771f37be551ce6d578fcb0c0243e34cda0",
+ "launch_allowed": false,
+ "arms": [
+  {
+   "id": "s53a-style-d14-s1201",
+   "wall_clock_s": 7200,
+   "panel": "v4",
+   "ladder": "fast",
+   "overrides": {
+    "env.delay": "14",
+    "vec.hist_policy_percent": "1.0",
+    "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s41c-ctl-d14-s101@99614720",
+    "train.ent_coef": "0.0003",
+    "selfplay.pool_mode": "grow",
+    "base.checkpoint_interval": "10",
+    "selfplay.opp_timeout_steps": "10000000",
+    "base.seed": "1201",
+    "train.total_timesteps": "100000000",
+    "selfplay.pfsp_p": "2",
+    "train.init_run": "s39d-gen2-d14-s77@299892736",
+    "env.style_taken": "1.0"
+   },
+   "proposal": {
+    "hypothesis": "17.6a defender (seed 1201): a 100M continuation of s39d-gen2 (the siblings' parent) against the ship and the s49 pool, plain, with one shaped reward. defender: HP taken counts double. Predicts a cautious opponent that trades less and punishes whiffs.",
+    "predicts": {
+     "metric": "M",
+     "rung": 8,
+     "direction": "decrease",
+     "vs": "s41c-ctl-d14-s101"
+    },
+    "parent": "s39d-gen2-d14-s77",
+    "proposer": "17.6a prep, ARCHITECTURE_IMPLEMENTATION.md",
+    "rationale": "Pre-registered before launch. An opponent-making run: the checkpoint is judged by eval/research/17.6/qualify.py (distinct and not weak against the plain ship), never by its own panel. Needs the 17.6a-env style keys. No launch until Henry's go.",
+    "overrides": {
+     "env.delay": "14",
+     "vec.hist_policy_percent": "1.0",
+     "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s41c-ctl-d14-s101@99614720",
+     "train.ent_coef": "0.0003",
+     "selfplay.pool_mode": "grow",
+     "base.checkpoint_interval": "10",
+     "selfplay.opp_timeout_steps": "10000000",
+     "base.seed": "1201",
+     "train.total_timesteps": "100000000",
+     "selfplay.pfsp_p": "2",
+     "train.init_run": "s39d-gen2-d14-s77@299892736",
+     "env.style_taken": "1.0"
+    }
+   }
+  },
+  {
+   "id": "s53b-style-d14-s1202",
+   "wall_clock_s": 7200,
+   "panel": "v4",
+   "ladder": "fast",
+   "overrides": {
+    "env.delay": "14",
+    "vec.hist_policy_percent": "1.0",
+    "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s41c-ctl-d14-s101@99614720",
+    "train.ent_coef": "0.0003",
+    "selfplay.pool_mode": "grow",
+    "base.checkpoint_interval": "10",
+    "selfplay.opp_timeout_steps": "10000000",
+    "base.seed": "1202",
+    "train.total_timesteps": "100000000",
+    "selfplay.pfsp_p": "2",
+    "train.init_run": "s39d-gen2-d14-s77@299892736",
+    "env.style_time": "0.5"
+   },
+   "proposal": {
+    "hypothesis": "17.6a rusher (seed 1202): a 100M continuation of s39d-gen2 (the siblings' parent) against the ship and the s49 pool, plain, with one shaped reward. rusher: every frame costs, a full 3600-frame round costs 0.5 (half a full-HP KO). Predicts pressure and early trades.",
+    "predicts": {
+     "metric": "M",
+     "rung": 8,
+     "direction": "decrease",
+     "vs": "s41c-ctl-d14-s101"
+    },
+    "parent": "s39d-gen2-d14-s77",
+    "proposer": "17.6a prep, ARCHITECTURE_IMPLEMENTATION.md",
+    "rationale": "Pre-registered before launch. An opponent-making run: the checkpoint is judged by eval/research/17.6/qualify.py (distinct and not weak against the plain ship), never by its own panel. Needs the 17.6a-env style keys. No launch until Henry's go.",
+    "overrides": {
+     "env.delay": "14",
+     "vec.hist_policy_percent": "1.0",
+     "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s41c-ctl-d14-s101@99614720",
+     "train.ent_coef": "0.0003",
+     "selfplay.pool_mode": "grow",
+     "base.checkpoint_interval": "10",
+     "selfplay.opp_timeout_steps": "10000000",
+     "base.seed": "1202",
+     "train.total_timesteps": "100000000",
+     "selfplay.pfsp_p": "2",
+     "train.init_run": "s39d-gen2-d14-s77@299892736",
+     "env.style_time": "0.5"
+    }
+   }
+  },
+  {
+   "id": "s53c-style-d14-s1203",
+   "wall_clock_s": 7200,
+   "panel": "v4",
+   "ladder": "fast",
+   "overrides": {
+    "env.delay": "14",
+    "vec.hist_policy_percent": "1.0",
+    "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s41c-ctl-d14-s101@99614720",
+    "train.ent_coef": "0.0003",
+    "selfplay.pool_mode": "grow",
+    "base.checkpoint_interval": "10",
+    "selfplay.opp_timeout_steps": "10000000",
+    "base.seed": "1203",
+    "train.total_timesteps": "100000000",
+    "selfplay.pfsp_p": "2",
+    "train.init_run": "s39d-gen2-d14-s77@299892736",
+    "env.style_dist": "0.5",
+    "env.style_dist_pref": "200"
+   },
+   "proposal": {
+    "hypothesis": "17.6a zoner (seed 1203): a 100M continuation of s39d-gen2 (the siblings' parent) against the ship and the s49 pool, plain, with one shaped reward. zoner: standing on the opponent for a whole round costs 0.5, the cost falls to zero at 200 px. Predicts range keeping.",
+    "predicts": {
+     "metric": "M",
+     "rung": 8,
+     "direction": "decrease",
+     "vs": "s41c-ctl-d14-s101"
+    },
+    "parent": "s39d-gen2-d14-s77",
+    "proposer": "17.6a prep, ARCHITECTURE_IMPLEMENTATION.md",
+    "rationale": "Pre-registered before launch. An opponent-making run: the checkpoint is judged by eval/research/17.6/qualify.py (distinct and not weak against the plain ship), never by its own panel. Needs the 17.6a-env style keys. No launch until Henry's go.",
+    "overrides": {
+     "env.delay": "14",
+     "vec.hist_policy_percent": "1.0",
+     "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s41c-ctl-d14-s101@99614720",
+     "train.ent_coef": "0.0003",
+     "selfplay.pool_mode": "grow",
+     "base.checkpoint_interval": "10",
+     "selfplay.opp_timeout_steps": "10000000",
+     "base.seed": "1203",
+     "train.total_timesteps": "100000000",
+     "selfplay.pfsp_p": "2",
+     "train.init_run": "s39d-gen2-d14-s77@299892736",
+     "env.style_dist": "0.5",
+     "env.style_dist_pref": "200"
+    }
+   }
+  },
+  {
+   "id": "s53d-style-d14-s1204",
+   "wall_clock_s": 7200,
+   "panel": "v4",
+   "ladder": "fast",
+   "overrides": {
+    "env.delay": "14",
+    "vec.hist_policy_percent": "1.0",
+    "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s41c-ctl-d14-s101@99614720",
+    "train.ent_coef": "0.0003",
+    "selfplay.pool_mode": "grow",
+    "base.checkpoint_interval": "10",
+    "selfplay.opp_timeout_steps": "10000000",
+    "base.seed": "1204",
+    "train.total_timesteps": "100000000",
+    "selfplay.pfsp_p": "2",
+    "train.init_run": "s39d-gen2-d14-s77@299892736",
+    "env.style_dealt": "1.0",
+    "env.style_taken": "-0.5"
+   },
+   "proposal": {
+    "hypothesis": "17.6a trader (seed 1204): a 100M continuation of s39d-gen2 (the siblings' parent) against the ship and the s49 pool, plain, with one shaped reward. trader: HP dealt counts double, HP taken counts half. Predicts a glass cannon that accepts exchanges.",
+    "predicts": {
+     "metric": "M",
+     "rung": 8,
+     "direction": "decrease",
+     "vs": "s41c-ctl-d14-s101"
+    },
+    "parent": "s39d-gen2-d14-s77",
+    "proposer": "17.6a prep, ARCHITECTURE_IMPLEMENTATION.md",
+    "rationale": "Pre-registered before launch. An opponent-making run: the checkpoint is judged by eval/research/17.6/qualify.py (distinct and not weak against the plain ship), never by its own panel. Needs the 17.6a-env style keys. No launch until Henry's go.",
+    "overrides": {
+     "env.delay": "14",
+     "vec.hist_policy_percent": "1.0",
+     "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s41c-ctl-d14-s101@99614720",
+     "train.ent_coef": "0.0003",
+     "selfplay.pool_mode": "grow",
+     "base.checkpoint_interval": "10",
+     "selfplay.opp_timeout_steps": "10000000",
+     "base.seed": "1204",
+     "train.total_timesteps": "100000000",
+     "selfplay.pfsp_p": "2",
+     "train.init_run": "s39d-gen2-d14-s77@299892736",
+     "env.style_dealt": "1.0",
+     "env.style_taken": "-0.5"
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 470" width="960" height="470" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" role="img" aria-labelledby="t d">
+  <title id="t">How the shipped agent was trained</title>
+  <desc id="d">Each training game draws an opponent: 25% its current self, 37.5% a growing pool of its own snapshots sampled toward ones it loses to, 37.5% a fixed league of 15. The league holds the previous champion, four exploiters trained to beat it, six clones of competition bots and four scripted bots. The generation-one champion, trained 1.5 billion steps from scratch, is the shipped agent; three later generations scored lower.</desc>
+  <style>
+    .bg{fill:#ffffff}.ink{fill:#1f2328}.mute{fill:#59636e}.line{stroke:#d1d9e0}.arrow{stroke:#59636e;fill:none}
+    .self{fill:#2f6fde}.pool{fill:#1a9e8f}.league{fill:#c2710c}.ship{fill:#1f883d}.dim{fill:#eaeef2}.dimtxt{fill:#59636e}
+    .card{fill:#f6f8fa;stroke:#d1d9e0}.on{fill:#ffffff}
+    @media (prefers-color-scheme: dark){
+      .bg{fill:#0d1117}.ink{fill:#e6edf3}.mute{fill:#9198a1}.line{stroke:#3d444d}.arrow{stroke:#9198a1}
+      .self{fill:#4a8cf7}.pool{fill:#2bb5a3}.league{fill:#e08a2a}.ship{fill:#3fb950}.dim{fill:#21262d}.dimtxt{fill:#9198a1}
+      .card{fill:#161b22;stroke:#3d444d}
+    }
+    text{font-size:14px}.h{font-size:16px;font-weight:600}.s{font-size:12.5px}.b{font-weight:600}
+  </style>
+  <rect class="bg" width="960" height="470" rx="10"/>
+
+  <!-- 1. opponent mix -->
+  <text class="ink h" x="32" y="40">1 · Who each training game is against</text>
+  <rect class="self" x="32" y="58" width="224" height="40" rx="4"/>
+  <rect class="pool" x="258" y="58" width="335" height="40"/>
+  <rect class="league" x="595" y="58" width="333" height="40" rx="4"/>
+  <text class="on b" x="44" y="83" fill="#fff">25% · itself, live</text>
+  <text class="on b" x="270" y="83" fill="#fff">37.5% · its own past snapshots</text>
+  <text class="on b" x="607" y="83" fill="#fff">37.5% · fixed league of 15</text>
+  <text class="mute s" x="258" y="118">Growing pool, sampled toward the snapshots it loses to</text>
+
+  <!-- league breakdown -->
+  <path class="arrow" stroke-width="1.5" d="M761 100 L761 140"/>
+  <rect class="card" x="595" y="140" width="333" height="132" rx="8"/>
+  <text class="ink b" x="611" y="164">The league</text>
+  <circle class="league" cx="617" cy="187" r="5"/><text class="ink s" x="630" y="191">Previous champion (first plain network of line 18)</text>
+  <circle class="league" cx="617" cy="209" r="5"/><text class="ink s" x="630" y="213">4 exploiters trained only to beat it</text>
+  <text class="mute s" x="630" y="229">standard · defensive · aggressive · zoning</text>
+  <circle class="league" cx="617" cy="249" r="5"/><text class="ink s" x="630" y="253">6 competition-bot clones · 4 scripted bots</text>
+
+  <!-- 2. what it is -->
+  <text class="ink h" x="32" y="164">2 · What it learns</text>
+  <text class="ink s" x="32" y="190">PPO with the Muon optimiser, 3,840 games at once</text>
+  <text class="ink s" x="32" y="210">1.5 billion steps from scratch, at the game's 14-frame delay</text>
+  <text class="ink s" x="32" y="230">752 inputs → residual MLP 4×512 → 46 moves</text>
+  <text class="ink s" x="32" y="250">Its critic sees the true state; a side head guesses the opponent's now</text>
+
+  <!-- 3. generations -->
+  <line class="line" x1="32" y1="300" x2="928" y2="300" stroke-width="1"/>
+  <text class="ink h" x="32" y="334">3 · League generations</text>
+  <rect class="ship" x="32" y="356" width="196" height="64" rx="8"/>
+  <text x="46" y="382" fill="#fff" class="b">Generation 1 champion</text>
+  <text x="46" y="403" fill="#fff" class="s">Shipped · plain, no search</text>
+  <g>
+    <path class="arrow" stroke-width="1.5" d="M232 388 L262 388"/><path class="arrow" stroke-width="1.5" d="M256 382 L262 388 L256 394"/>
+    <rect class="dim" x="266" y="356" width="150" height="64" rx="8"/>
+    <text class="dimtxt b" x="280" y="382">Generation 2</text><text class="dimtxt s" x="280" y="403">scored lower</text>
+    <path class="arrow" stroke-width="1.5" d="M420 388 L450 388"/><path class="arrow" stroke-width="1.5" d="M444 382 L450 388 L444 394"/>
+    <rect class="dim" x="454" y="356" width="150" height="64" rx="8"/>
+    <text class="dimtxt b" x="468" y="382">Generation 3</text><text class="dimtxt s" x="468" y="403">scored lower</text>
+    <path class="arrow" stroke-width="1.5" d="M608 388 L638 388"/><path class="arrow" stroke-width="1.5" d="M632 382 L638 388 L632 394"/>
+    <rect class="dim" x="642" y="356" width="150" height="64" rx="8"/>
+    <text class="dimtxt b" x="656" y="382">Generation 4</text><text class="dimtxt s" x="656" y="403">scored lower</text>
+  </g>
+  <text class="mute s" x="32" y="446">Each new generation adds fresh exploiters of the last champion to the league. The first champion stayed best,</text>
+  <text class="mute s" x="32" y="462">then won 800/800 real-time games against eight competition bots and beat BlackMamba. It never saw BlackMamba in training.</text>
+</svg>

@@ -1,0 +1,489 @@
+--- a/src/algo.cu
++++ b/src/algo.cu
+@@ -978,6 +978,275 @@
+ // unsolved research problem.
+ #include "ocean.cu"
+ 
++// Task 8.4. mlp encoder: Linear in→H, GELU (erf), Linear H→H, LayerNorm.
++// Affine LayerNorm, eps 1e-5, variance divided by H. Weight order, each
++// tensor then 16-byte aligned like the linear encoder: fc1 (H, in),
++// fc2 (H, H), ln gamma (H), ln beta (H). The linear encoder is unchanged.
++// kind 0 stays the vtable build_arch installed. fice calls this per policy
++// so a frozen linear slot does not pick up the learner's mlp layout.
++constexpr float MLP_LN_EPS = 1e-5f;
++constexpr float MLP_GELU_RSQRT2 = 0.7071067811865476f;
++
++struct MlpEncoderWeights {
++    Prec fc1, fc2, ln_w, ln_b;
++    int in_dim, out_dim;
++};
++
++struct MlpEncoderActivations {
++    Prec fc1_pre, gelu, fc2_pre, out;
++    Prec saved_input, ln_mean, ln_rstd;
++    Prec grad_fc2, grad_gelu, grad_fc1;
++    Prec fc1_wgrad, fc2_wgrad, ln_wgrad, ln_bgrad;
++};
++
++__device__ __forceinline__ float mlp_gelu_f(float x) {
++    return 0.5f * x * (1.0f + erff(x * MLP_GELU_RSQRT2));
++}
++
++__device__ __forceinline__ float mlp_gelu_grad_f(float x) {
++    float cdf = 0.5f * (1.0f + erff(x * MLP_GELU_RSQRT2));
++    float pdf = 0.3989422804014327f * expf(-0.5f * x * x);
++    return cdf + x * pdf;
++}
++
++__global__ void mlp_fill_kernel(precision_t* dst, float value, int n) {
++    int i = blockIdx.x * blockDim.x + threadIdx.x;
++    if (i < n) {
++        dst[i] = from_float(value);
++    }
++}
++
++__global__ void mlp_gelu_kernel(precision_t* y, const precision_t* x, int n) {
++    int i = blockIdx.x * blockDim.x + threadIdx.x;
++    if (i < n) {
++        y[i] = from_float(mlp_gelu_f(to_float(x[i])));
++    }
++}
++
++__global__ void mlp_gelu_bwd_kernel(precision_t* dx, const precision_t* dy,
++        const precision_t* x, int n) {
++    int i = blockIdx.x * blockDim.x + threadIdx.x;
++    if (i < n) {
++        dx[i] = from_float(to_float(dy[i]) * mlp_gelu_grad_f(to_float(x[i])));
++    }
++}
++
++// One block per row. Mean and rstd stay in float inside the block; the
++// stored copies are for the backward.
++__global__ void mlp_ln_forward_kernel(precision_t* y, const precision_t* x,
++        const precision_t* gamma, const precision_t* beta,
++        precision_t* mean_out, precision_t* rstd_out, int H) {
++    constexpr int NT = 256;
++    int b = blockIdx.x;
++    int tid = threadIdx.x;
++    const precision_t* row = x + (long)b * H;
++    float sum = 0.0f;
++    for (int h = tid; h < H; h += NT) {
++        sum += to_float(row[h]);
++    }
++    __shared__ float red[NT];
++    __shared__ float mean_s, rstd_s;
++    red[tid] = sum;
++    block_reduce_sum(red, &mean_s, tid, NT, 1);
++    __syncthreads();
++    float mean = mean_s / (float)H;
++    float var = 0.0f;
++    for (int h = tid; h < H; h += NT) {
++        float d = to_float(row[h]) - mean;
++        var += d * d;
++    }
++    red[tid] = var;
++    block_reduce_sum(red, &rstd_s, tid, NT, 1);
++    __syncthreads();
++    float rstd = rsqrtf(rstd_s / (float)H + MLP_LN_EPS);
++    if (tid == 0) {
++        mean_out[b] = from_float(mean);
++        rstd_out[b] = from_float(rstd);
++    }
++    precision_t* yrow = y + (long)b * H;
++    for (int h = tid; h < H; h += NT) {
++        float xhat = (to_float(row[h]) - mean) * rstd;
++        yrow[h] = from_float(xhat * to_float(gamma[h]) + to_float(beta[h]));
++    }
++}
++
++__global__ void mlp_ln_dx_kernel(precision_t* dx, const precision_t* grad,
++        const precision_t* x, const precision_t* gamma,
++        const precision_t* mean, const precision_t* rstd, int H) {
++    constexpr int NT = 256;
++    int b = blockIdx.x;
++    int tid = threadIdx.x;
++    float m = to_float(mean[b]);
++    float rs = to_float(rstd[b]);
++    float sum1 = 0.0f, sum2 = 0.0f;
++    for (int h = tid; h < H; h += NT) {
++        float xhat = (to_float(x[(long)b * H + h]) - m) * rs;
++        float wdy = to_float(grad[(long)b * H + h]) * to_float(gamma[h]);
++        sum1 += wdy;
++        sum2 += wdy * xhat;
++    }
++    __shared__ float red[2 * NT];
++    __shared__ float sums[2];
++    red[tid] = sum1;
++    red[NT + tid] = sum2;
++    block_reduce_sum(red, sums, tid, NT, 2);
++    __syncthreads();
++    float inv_h = 1.0f / (float)H;
++    float s1 = sums[0], s2 = sums[1];
++    for (int h = tid; h < H; h += NT) {
++        float xhat = (to_float(x[(long)b * H + h]) - m) * rs;
++        float wdy = to_float(grad[(long)b * H + h]) * to_float(gamma[h]);
++        float gdx = (wdy - (xhat * s2 + s1) * inv_h) * rs;
++        dx[(long)b * H + h] = from_float(gdx);
++    }
++}
++
++__global__ void mlp_ln_param_grad_kernel(precision_t* dgamma, precision_t* dbeta,
++        const precision_t* grad, const precision_t* x,
++        const precision_t* mean, const precision_t* rstd, int B, int H) {
++    constexpr int NT = 256;
++    int h = blockIdx.x;
++    if (h >= H) {
++        return;
++    }
++    int tid = threadIdx.x;
++    float sg = 0.0f, sb = 0.0f;
++    for (int b = tid; b < B; b += NT) {
++        float xhat = (to_float(x[(long)b * H + h]) - to_float(mean[b])) * to_float(rstd[b]);
++        float g = to_float(grad[(long)b * H + h]);
++        sg += g * xhat;
++        sb += g;
++    }
++    __shared__ float red[2 * NT];
++    __shared__ float outv[2];
++    red[tid] = sg;
++    red[NT + tid] = sb;
++    block_reduce_sum(red, outv, tid, NT, 2);
++    if (tid == 0) {
++        dgamma[h] = from_float(outv[0]);
++        dbeta[h] = from_float(outv[1]);
++    }
++}
++
++Prec mlp_encoder_forward(void* w, void* activations, Prec input, cudaStream_t stream) {
++    MlpEncoderWeights* ew = (MlpEncoderWeights*)w;
++    MlpEncoderActivations* a = (MlpEncoderActivations*)activations;
++    if (a->saved_input.data) {
++        puf_copy(&a->saved_input, &input, stream);
++    }
++    puf_mm(&input, &ew->fc1, &a->fc1_pre, stream);
++    int n = (int)numel(a->fc1_pre.shape);
++    mlp_gelu_kernel<<<grid_size(n), BLOCK_SIZE, 0, stream>>>(
++        a->gelu.data, a->fc1_pre.data, n);
++    puf_mm(&a->gelu, &ew->fc2, &a->fc2_pre, stream);
++    int B = (int)a->fc2_pre.shape[0];
++    int H = (int)a->fc2_pre.shape[1];
++    mlp_ln_forward_kernel<<<B, 256, 0, stream>>>(
++        a->out.data, a->fc2_pre.data, ew->ln_w.data, ew->ln_b.data,
++        a->ln_mean.data, a->ln_rstd.data, H);
++    return a->out;
++}
++
++void mlp_encoder_backward(void* w, void* activations, Prec grad, cudaStream_t stream) {
++    MlpEncoderWeights* ew = (MlpEncoderWeights*)w;
++    MlpEncoderActivations* a = (MlpEncoderActivations*)activations;
++    int B = (int)grad.shape[0];
++    int H = ew->out_dim;
++    int n = B * H;
++    mlp_ln_param_grad_kernel<<<H, 256, 0, stream>>>(
++        a->ln_wgrad.data, a->ln_bgrad.data, grad.data, a->fc2_pre.data,
++        a->ln_mean.data, a->ln_rstd.data, B, H);
++    mlp_ln_dx_kernel<<<B, 256, 0, stream>>>(
++        a->grad_fc2.data, grad.data, a->fc2_pre.data, ew->ln_w.data,
++        a->ln_mean.data, a->ln_rstd.data, H);
++    puf_mm_tn_async_after(&a->grad_fc2, &a->gelu, &a->fc2_wgrad, stream);
++    puf_mm_nn(&a->grad_fc2, &ew->fc2, &a->grad_gelu, stream);
++    mlp_gelu_bwd_kernel<<<grid_size(n), BLOCK_SIZE, 0, stream>>>(
++        a->grad_fc1.data, a->grad_gelu.data, a->fc1_pre.data, n);
++    puf_mm_tn_async_after(&a->grad_fc1, &a->saved_input, &a->fc1_wgrad, stream);
++}
++
++void mlp_encoder_init_weights(void* w, ulong* seed, cudaStream_t stream) {
++    MlpEncoderWeights* ew = (MlpEncoderWeights*)w;
++    Prec fc1 = {.data = ew->fc1.data, .shape = {ew->out_dim, ew->in_dim}};
++    Prec fc2 = {.data = ew->fc2.data, .shape = {ew->out_dim, ew->out_dim}};
++    puf_kaiming_init(&fc1, sqrtf(2.0f), (*seed)++, stream);
++    puf_kaiming_init(&fc2, sqrtf(2.0f), (*seed)++, stream);
++    mlp_fill_kernel<<<grid_size(ew->out_dim), BLOCK_SIZE, 0, stream>>>(
++        ew->ln_w.data, 1.0f, ew->out_dim);
++    mlp_fill_kernel<<<grid_size(ew->out_dim), BLOCK_SIZE, 0, stream>>>(
++        ew->ln_b.data, 0.0f, ew->out_dim);
++}
++
++void mlp_encoder_reg_params(void* w, Allocator* alloc) {
++    MlpEncoderWeights* ew = (MlpEncoderWeights*)w;
++    ew->fc1 = {.shape = {ew->out_dim, ew->in_dim}};
++    ew->fc2 = {.shape = {ew->out_dim, ew->out_dim}};
++    ew->ln_w = {.shape = {ew->out_dim}};
++    ew->ln_b = {.shape = {ew->out_dim}};
++    alloc_register(alloc, &ew->fc1);
++    alloc_register(alloc, &ew->fc2);
++    alloc_register(alloc, &ew->ln_w);
++    alloc_register(alloc, &ew->ln_b);
++}
++
++static void mlp_encoder_reg_forward(MlpEncoderActivations* a, Allocator* acts,
++        int B, int H) {
++    a->fc1_pre = {.shape = {B, H}};
++    a->gelu = {.shape = {B, H}};
++    a->fc2_pre = {.shape = {B, H}};
++    a->out = {.shape = {B, H}};
++    a->ln_mean = {.shape = {B}};
++    a->ln_rstd = {.shape = {B}};
++    alloc_register(acts, &a->fc1_pre);
++    alloc_register(acts, &a->gelu);
++    alloc_register(acts, &a->fc2_pre);
++    alloc_register(acts, &a->out);
++    alloc_register(acts, &a->ln_mean);
++    alloc_register(acts, &a->ln_rstd);
++}
++
++void mlp_encoder_reg_train(void* w, void* activations,
++        Allocator* acts, Allocator* grads, int B_TT) {
++    MlpEncoderWeights* ew = (MlpEncoderWeights*)w;
++    MlpEncoderActivations* a = (MlpEncoderActivations*)activations;
++    *a = {};
++    int H = ew->out_dim, In = ew->in_dim;
++    mlp_encoder_reg_forward(a, acts, B_TT, H);
++    a->saved_input = {.shape = {B_TT, In}};
++    a->grad_fc2 = {.shape = {B_TT, H}};
++    a->grad_gelu = {.shape = {B_TT, H}};
++    a->grad_fc1 = {.shape = {B_TT, H}};
++    alloc_register(acts, &a->saved_input);
++    alloc_register(acts, &a->grad_fc2);
++    alloc_register(acts, &a->grad_gelu);
++    alloc_register(acts, &a->grad_fc1);
++    // Same order as mlp_encoder_reg_params. The flat grad buffer is this list.
++    a->fc1_wgrad = {.shape = {H, In}};
++    a->fc2_wgrad = {.shape = {H, H}};
++    a->ln_wgrad = {.shape = {H}};
++    a->ln_bgrad = {.shape = {H}};
++    alloc_register(grads, &a->fc1_wgrad);
++    alloc_register(grads, &a->fc2_wgrad);
++    alloc_register(grads, &a->ln_wgrad);
++    alloc_register(grads, &a->ln_bgrad);
++}
++
++void mlp_encoder_reg_rollout(void* w, void* activations, Allocator* alloc, int B) {
++    MlpEncoderWeights* ew = (MlpEncoderWeights*)w;
++    MlpEncoderActivations* a = (MlpEncoderActivations*)activations;
++    *a = {};
++    mlp_encoder_reg_forward(a, alloc, B, ew->out_dim);
++}
++
++void* mlp_encoder_create_weights(void* self) {
++    Encoder* e = (Encoder*)self;
++    MlpEncoderWeights* ew = (MlpEncoderWeights*)calloc(1, sizeof(MlpEncoderWeights));
++    ew->in_dim = e->in_dim;
++    ew->out_dim = e->out_dim;
++    return ew;
++}
++
+ // Build an Arch (ops + dims) for this env. Encoder/decoder algorithms are
+ // fixed at compile time; hidden_size/num_layers/horizon parameterize shape.
+ // Arch has no heap state so this returns by value; callers store it wherever.
+@@ -1027,6 +1296,29 @@
+     };
+ }
+ 
++// Task 8.4. 0 keeps the linear encoder build_arch just installed.
++// 1 replaces it with the mlp vtable. Call before weights_create.
++void arch_set_encoder(Arch* arch, int kind) {
++    if (kind == 0) {
++        return;
++    }
++    assert(kind == 1 && "arch_set_encoder: kind is linear (0) or mlp (1)");
++    int in_dim = arch->encoder.in_dim;
++    int out_dim = arch->encoder.out_dim;
++    arch->encoder = Encoder{
++        .forward = mlp_encoder_forward,
++        .backward = mlp_encoder_backward,
++        .init_weights = mlp_encoder_init_weights,
++        .reg_params = mlp_encoder_reg_params,
++        .reg_train = mlp_encoder_reg_train,
++        .reg_rollout = mlp_encoder_reg_rollout,
++        .create_weights = mlp_encoder_create_weights,
++        .in_dim = in_dim,
++        .out_dim = out_dim,
++        .activation_size = sizeof(MlpEncoderActivations),
++    };
++}
++
+ __global__ void muon_sum_sq_partials(float* __restrict__ partials,
+         const precision_t* __restrict__ src, int n) {
+     __shared__ float sdata[256];
+--- a/src/pufferl.cu
++++ b/src/pufferl.cu
+@@ -2078,6 +2078,9 @@
+     }
+ }
+ 
++// Task 8.4. Defined beside frozen_opponent_check; create_pufferl reads it.
++static int ini_encoder_kind(Ini* ini, const char* section, const char* key, int fallback);
++
+ PuffeRL* create_pufferl(Ini* ini, TrainContext* ctx) {
+     Hypers hypers = {
+         .horizon = puf_ini_get(ini, "train", "horizon"),
+@@ -2281,6 +2284,15 @@
+ 
+         pol->arch = build_arch(input_size, h, L,
+             decoder_output_size, is_continuous, hypers.horizon);
++        // Task 8.4. Per policy, after build_arch and before the weights
++        // exist. 0 leaves the linear encoder. Frozen slots take the pool
++        // encoder; the learner takes [policy].
++        int learner_enc = ini_encoder_kind(ini, "policy", "encoder", 0);
++        int hist_enc = ini_encoder_kind(ini, "vec", "hist_policy_encoder", learner_enc);
++        int enc = pol->frozen ? hist_enc : learner_enc;
++        if (enc) {
++            arch_set_encoder(&pol->arch, enc);
++        }
+         pol->weights = weights_create(&pol->arch, &pol->params_alloc);
+         Allocator* aalloc = pol->frozen ? &pol->activ_alloc : acts;
+         pol->buf_acts = (Activations*)calloc(
+@@ -3537,11 +3549,73 @@
+     return buf;
+ }
+ 
++// Task 8.4. Missing key, or an empty one, is linear. Anything else
++// that is not mlp is a config error.
++static int ini_encoder_kind(Ini* ini, const char* section, const char* key, int fallback) {
++    DictItem* item = dict_find(puf_ini_section(ini, section, 0), key);
++    if (!item || !item->str || item->str[0] == '\0') {
++        return fallback;
++    }
++    if (strcmp(item->str, "linear") == 0) {
++        return 0;
++    }
++    if (strcmp(item->str, "mlp") == 0) {
++        return 1;
++    }
++    fprintf(stderr, "[%s] %s %s is not linear or mlp\n", section, key, item->str);
++    exit(1);
++}
++
++// Missing "encoder" is linear. A present value must be linear or mlp.
++static int sidecar_encoder_kind(const char* text, const char* side) {
++    const char* key = "\"encoder\"";
++    const char* p = strstr(text, key);
++    if (!p) {
++        return 0;
++    }
++    p += strlen(key);
++    while (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r') {
++        p++;
++    }
++    if (*p != ':') {
++        fprintf(stderr, "selfplay.frozen_path: %s encoder is not a string\n", side);
++        exit(1);
++    }
++    p++;
++    while (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r') {
++        p++;
++    }
++    if (*p != '"') {
++        fprintf(stderr, "selfplay.frozen_path: %s encoder is not a string\n", side);
++        exit(1);
++    }
++    p++;
++    char buf[16];
++    int n = 0;
++    while (*p != '\0' && *p != '"' && n < (int)sizeof(buf) - 1) {
++        buf[n++] = *p++;
++    }
++    buf[n] = '\0';
++    if (*p != '"') {
++        fprintf(stderr, "selfplay.frozen_path: %s encoder is not a string\n", side);
++        exit(1);
++    }
++    if (strcmp(buf, "linear") == 0) {
++        return 0;
++    }
++    if (strcmp(buf, "mlp") == 0) {
++        return 1;
++    }
++    fprintf(stderr, "selfplay.frozen_path: %s encoder %s is not linear or mlp\n", side, buf);
++    exit(1);
++}
++
+ // Task 8.3. Frozen mode: members must agree with each other, and obs
+ // still has to match the learner. grow: one architecture for both,
+ // refused here rather than by a weight-count mismatch at load.
++// Task 8.4. Encoder is part of that architecture. Missing means linear.
+ static void frozen_opponent_check(Ini* ini, const char* path,
+-        long* ref_hidden, long* ref_layers, int grow) {
++        long* ref_hidden, long* ref_layers, int* ref_enc, int grow) {
+     struct stat st;
+     if (stat(path, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size <= 0) {
+         fprintf(stderr, "selfplay.frozen_path: missing %s\n", path);
+@@ -3568,6 +3642,7 @@
+         && sidecar_long(text, "obs_size", &obs_size)
+         && sidecar_long(text, "hidden_size", &hidden)
+         && sidecar_long(text, "num_layers", &layers);
++    int enc = ok ? sidecar_encoder_kind(text, side) : 0;
+     free(text);
+     if (!ok) {
+         fprintf(stderr,
+@@ -3579,6 +3654,7 @@
+     int learner_obs = OBS_SIZE;
+     int learner_hidden = (int)puf_ini_get(ini, "policy", "hidden_size");
+     int learner_layers = (int)puf_ini_get(ini, "policy", "num_layers");
++    int learner_enc = ini_encoder_kind(ini, "policy", "encoder", 0);
+     if (obs_spec != learner_spec || obs_size != learner_obs) {
+         fprintf(stderr,
+             "selfplay.frozen_path: sidecar obs_spec %ld obs_size %ld, learner is %d %d\n",
+@@ -3586,7 +3662,7 @@
+         exit(1);
+     }
+     if (grow) {
+-        if (hidden != learner_hidden || layers != learner_layers) {
++        if (hidden != learner_hidden || layers != learner_layers || enc != learner_enc) {
+             fprintf(stderr,
+                 "selfplay.pool_mode grow needs one architecture for the learner and the pool (Task 8.7)\n");
+             exit(1);
+@@ -3596,13 +3672,15 @@
+     if (*ref_hidden < 0) {
+         *ref_hidden = hidden;
+         *ref_layers = layers;
++        *ref_enc = enc;
+         return;
+     }
+-    if (hidden != *ref_hidden || layers != *ref_layers) {
++    if (hidden != *ref_hidden || layers != *ref_layers || enc != *ref_enc) {
+         fprintf(stderr,
+-            "selfplay.frozen_path: %s hidden_size %ld num_layers %ld,"
+-            " first frozen member is %ld %ld\n",
+-            side, hidden, layers, *ref_hidden, *ref_layers);
++            "selfplay.frozen_path: %s hidden_size %ld num_layers %ld encoder %s,"
++            " first frozen member is %ld %ld %s\n",
++            side, hidden, layers, enc ? "mlp" : "linear",
++            *ref_hidden, *ref_layers, *ref_enc ? "mlp" : "linear");
+         exit(1);
+     }
+ }
+@@ -3656,6 +3734,7 @@
+     int frozen_is_bot[SELFPLAY_MAX_HIST];
+     const char* frozen_weight = NULL;
+     long ref_hidden = -1, ref_layers = -1;
++    int ref_enc = -1;
+     const char* pool_mode_early = puf_ini_get_str(ini, "selfplay", "pool_mode");
+     int grow_early = pool_mode_early && strcmp(pool_mode_early, "grow") == 0;
+     memset(frozen_is_bot, 0, sizeof(frozen_is_bot));
+@@ -3679,7 +3758,8 @@
+             if (!frozen_weight) {
+                 frozen_weight = frozen_paths[i];
+             }
+-            frozen_opponent_check(ini, frozen_paths[i], &ref_hidden, &ref_layers, grow_early);
++            frozen_opponent_check(ini, frozen_paths[i], &ref_hidden, &ref_layers,
++                &ref_enc, grow_early);
+         }
+         if (policies == 0) {
+             fprintf(stderr, "selfplay.frozen_path: all-bot list\n");
+@@ -3721,6 +3801,14 @@
+         snprintf(lb, sizeof(lb), "%d", hist_l);
+         puf_ini_put(ini, "vec.hist_policy_hidden_size", hb);
+         puf_ini_put(ini, "vec.hist_policy_num_layers", lb);
++        // Task 8.4. Only when the pool's encoder differs. A linear run
++        // does not gain the key, so its resolved ini stays as it was.
++        if (frozen && !grow_early && ref_enc >= 0) {
++            int learner_enc = ini_encoder_kind(ini, "policy", "encoder", 0);
++            if (ref_enc != learner_enc) {
++                puf_ini_put(ini, "vec.hist_policy_encoder", ref_enc ? "mlp" : "linear");
++            }
++        }
+         double ladder[SELFPLAY_MAX_LADDER];
+         assert((puf_ini_get(ini, "selfplay", "eval_bot_games") <= 0
+             || puf_ini_get_list(ini, "selfplay", "eval_bots", ladder,

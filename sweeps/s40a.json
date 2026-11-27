@@ -1,0 +1,48 @@
+{
+  "note": "ARCHITECTURE_IMPLEMENTATION.md 12.9. Exploiter of the 12.7 pick + shipped search, warm start from s39d-gen2-d14-s77@299892736, s34a.json's recipe otherwise. One box per arm. Henry's go 2026-10-31.",
+  "base_commit": "657ba3472c8c615eff0e82ad705b353effbc4820",
+  "arms": [
+    {
+      "id": "s40a-exp-picksearch-frompick-s99",
+      "wall_clock_s": 21600,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "14",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_run": "s39d-gen2-d14-s77@299892736",
+        "selfplay.frozen_search": "3,4,16,4,1",
+        "train.ent_coef": "0.0003",
+        "base.checkpoint_interval": "10",
+        "train.total_timesteps": "100000000",
+        "base.seed": "99",
+        "train.init_run": "s39d-gen2-d14-s77@299892736",
+        "vec.num_threads": "auto"
+      },
+      "proposal": {
+        "hypothesis": "12.9: a policy warm-started from s39d-gen2-d14-s77@299892736 and trained for 100M steps only against the frozen 12.7 pick (s39d-gen2-d14-s77@299892736) playing with the shipped search (3,4,16, honest 4, lead 1; every env, seats alternating, delay 14) finds a counter to pick+search: it beats it head to head on the bridge.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "decrease",
+          "vs": "s39d-gen2-d14-s77"
+        },
+        "parent": "s39d-gen2-d14-s77",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md 12.9 (exploiters of pick+search), Henry's go 2026-10-31",
+        "rationale": "Pre-registered in ARCHITECTURE_IMPLEMENTATION 12.9 before any run, 12.3's rule with the pick as the target. Screen: eval_bridge lockstep vs pick+search (T4), 200 games per order, seed 1; an arm qualifies if its 95% Wilson round-majority match-win lower bound exceeds 0.50 in both orders (draws non-wins); at most one arm by pooled M (tie: arm id). Found: that frozen pick on 200 new games per order at seed 2, both lower bounds above 0.50; only then EXP2. Partial: no arm passes but one has seed-1 M >= -150 in both orders -> reported to Henry. Early abort (12.2): frozen_search on line, served 1.000 with 0 failures, and SPS projecting 100M to <= 4 h within 15 minutes.",
+        "overrides": {
+          "env.delay": "14",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_run": "s39d-gen2-d14-s77@299892736",
+          "selfplay.frozen_search": "3,4,16,4,1",
+          "train.ent_coef": "0.0003",
+          "base.checkpoint_interval": "10",
+          "train.total_timesteps": "100000000",
+          "base.seed": "99",
+          "train.init_run": "s39d-gen2-d14-s77@299892736",
+          "vec.num_threads": "auto"
+        }
+      }
+    }
+  ]
+}

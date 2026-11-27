@@ -1,0 +1,265 @@
+--- a/src/pufferl.cu
++++ b/src/pufferl.cu
+@@ -456,6 +456,15 @@
+     // Task 6.6a. -1 is a policy slot. A bot id means those hist envs play
+     // the scripted bot on the seat the learner is not sitting.
+     int slot_bot[8];
++    // Task 7.4b. env -> 1 + frozen slot (0 off the frozen slots) and the
++    // learner's seat, kept from setup. slot_log_take adds each slot's
++    // finished episodes since its last read into slot_score / slot_n.
++    int* env_slot;
++    int* env_learner;
++    float* seen_n;
++    float* seen_s;
++    float slot_score[8][2];
++    float slot_n[8][2];
+ };
+ 
+ struct EnvBuf {
+@@ -995,6 +1004,28 @@
+     block_reduce_sum(sh, out, tid, blockDim.x, LOG_NF);
+ }
+ 
++// Task 7.4b. The learner's score and episode count per frozen slot and
++// seat since the last take. Reads the env logs without clearing them.
++static void slot_log_take(VecEnv* vec) {
++    if (!vec->env_slot || !vec->seen_n) return;
++    for (int i = 0; i < vec->size; i++) {
++        if (vec->env_slot[i] <= 0) continue;
++        Log* el = &vec->envs[i].log;
++        int slot = vec->env_slot[i] - 1;
++        int seat = vec->env_learner[i];
++        float n = el->n;
++        float score = seat == 0 ? el->policy_0_score : el->policy_1_score;
++        float dn = n - vec->seen_n[i];
++        float ds = score - vec->seen_s[i];
++        if (dn > 0.0f) {
++            vec->slot_n[slot][seat] += dn;
++            vec->slot_score[slot][seat] += ds;
++        }
++        vec->seen_n[i] = n;
++        vec->seen_s[i] = score;
++    }
++}
++
+ static void env_log_sum(VecEnv* vec, Log* out, int clear) {
+     if (PUF_BACKEND == PUF_GPU) {
+         log_reduce<<<1, 256, LOG_NF * 256 * sizeof(float)>>>(
+@@ -1003,8 +1034,14 @@
+         return;
+     }
+     float* acc = (float*)out;
++    // Task 7.4b. Take what the slots have not seen before the clear.
++    if (clear) slot_log_take(vec);
+     for (int i = 0; i < vec->size; i++) {
+         log_accum(acc, &vec->envs[i].log, clear);
++        if (clear && vec->seen_n) {
++            vec->seen_n[i] = 0.0f;
++            vec->seen_s[i] = 0.0f;
++        }
+     }
+ }
+ 
+@@ -1279,8 +1316,10 @@
+         free(counts);
+     }
+     free(swap_env);
+-    free(opp_env);
+-    free(learn_env);
++    vec->env_slot = opp_env;
++    vec->env_learner = learn_env;
++    vec->seen_n = (float*)calloc((size_t)vec->size, sizeof(float));
++    vec->seen_s = (float*)calloc((size_t)vec->size, sizeof(float));
+ }
+ 
+ static void cpu_upload(PuffeRL* p, int start, int n, cudaStream_t stream) {
+@@ -2841,6 +2880,8 @@
+ typedef struct {
+     int policy_idx;
+     long opp_started_step;
++    // Task 7.4b. The pool entry this slot holds; its outcomes are credited there.
++    char path[SELFPLAY_PATH_MAX];
+ } SelfplayHist;
+ 
+ typedef struct {
+@@ -2851,6 +2892,12 @@
+     char (*pool)[SELFPLAY_PATH_MAX];
+     int pool_size;
+     int pinned; // Task 7.4a. Entries below this index are not evicted.
++    // Task 7.4b. Per pool entry and learner seat: decayed score sum and
++    // decayed episode count. The win rate is m / c, 0.5 while c is 0.
++    float (*pool_m)[2];
++    float (*pool_c)[2];
++    float pfsp_p;
++    float pfsp_floor;
+     int slot_is_bot[SELFPLAY_MAX_HIST];
+     SelfplayHist hist[SELFPLAY_MAX_HIST];
+ } Selfplay;
+@@ -2865,11 +2912,46 @@
+         if (evict >= sp->pool_size) return;
+         memmove(sp->pool + evict, sp->pool + evict + 1,
+             (sp->pool_size - evict - 1) * sizeof(*sp->pool));
++        if (sp->pool_m) {
++            memmove(sp->pool_m + evict, sp->pool_m + evict + 1,
++                (sp->pool_size - evict - 1) * sizeof(*sp->pool_m));
++            memmove(sp->pool_c + evict, sp->pool_c + evict + 1,
++                (sp->pool_size - evict - 1) * sizeof(*sp->pool_c));
++        }
+         sp->pool_size--;
+     }
++    if (sp->pool_m) {
++        sp->pool_m[sp->pool_size][0] = sp->pool_m[sp->pool_size][1] = 0.0f;
++        sp->pool_c[sp->pool_size][0] = sp->pool_c[sp->pool_size][1] = 0.0f;
++    }
+     snprintf(sp->pool[sp->pool_size++], sizeof(sp->pool[0]), "%s", path);
+ }
+ 
++// Task 7.4b. pool index of path, or -1 once it has been evicted.
++static int selfplay_find(Selfplay* sp, const char* path) {
++    for (int i = 0; i < sp->pool_size; i++) {
++        if (strcmp(sp->pool[i], path) == 0) return i;
++    }
++    return -1;
++}
++
++// Task 7.4b. The learner's win rate against entry i: the mean over the two
++// seats of m / c, a seat never played counting as 0.5.
++static double selfplay_winrate(Selfplay* sp, int i) {
++    double w = 0.0;
++    for (int seat = 0; seat < 2; seat++) {
++        float c = sp->pool_c[i][seat];
++        w += c > 0.0f ? (double)sp->pool_m[i][seat] / (double)c : 0.5;
++    }
++    return 0.5 * w;
++}
++
++static double selfplay_pfsp_weight(Selfplay* sp, int i) {
++    double loss = 1.0 - selfplay_winrate(sp, i);
++    if (loss < 0.0) loss = 0.0;
++    return pow(loss, (double)sp->pfsp_p) + (double)sp->pfsp_floor;
++}
++
+ const char* selfplay_sample(Selfplay* sp) {
+     if (sp->pool_size <= 0) {
+         fprintf(stderr, "selfplay: the pool is empty\n");
+@@ -2883,6 +2965,26 @@
+     exit(1);
+ }
+ 
++// Task 7.4b. PFSP: draw a policy entry with weight (1 - w)^p + floor.
++// p = 0 never gets here (selfplay_sample keeps 7.4a's draw).
++static const char* selfplay_sample_pfsp(Selfplay* sp) {
++    double total = 0.0;
++    for (int i = 0; i < sp->pool_size; i++) {
++        if (strncmp(sp->pool[i], "bot:", 4) == 0) continue;
++        total += selfplay_pfsp_weight(sp, i);
++    }
++    if (!(total > 0.0)) return selfplay_sample(sp);
++    double u = (double)rand_r(&sp->rng) / ((double)RAND_MAX + 1.0) * total;
++    int last = -1;
++    for (int i = 0; i < sp->pool_size; i++) {
++        if (strncmp(sp->pool[i], "bot:", 4) == 0) continue;
++        u -= selfplay_pfsp_weight(sp, i);
++        last = i;
++        if (u < 0.0) return sp->pool[i];
++    }
++    return sp->pool[last];
++}
++
+ typedef struct {
+     char section[64];
+     char key[64];
+@@ -3640,6 +3742,25 @@
+         selfplay.pool = (char (*)[SELFPLAY_PATH_MAX])calloc(
+             selfplay.max_size, sizeof(*selfplay.pool));
+         selfplay.opp_timeout_steps = puf_ini_get(ini, "selfplay", "opp_timeout_steps");
++        // Task 7.4b. pfsp_p 0 keeps 7.4a's uniform draw and its rng sequence.
++        selfplay.pfsp_p = puf_ini_get(ini, "selfplay", "pfsp_p");
++        selfplay.pfsp_floor = puf_ini_get(ini, "selfplay", "pfsp_floor");
++        if (!(selfplay.pfsp_p >= 0.0f) || !(selfplay.pfsp_floor >= 0.0f)) {
++            fprintf(stderr, "selfplay.pfsp_p and selfplay.pfsp_floor must be >= 0\n");
++            exit(1);
++        }
++        if (selfplay.pfsp_p > 0.0f && !grow) {
++            fprintf(stderr, "selfplay.pfsp_p needs selfplay.pool_mode grow\n");
++            exit(1);
++        }
++        if (selfplay.pfsp_p > 0.0f && PUF_BACKEND == PUF_GPU) {
++            fprintf(stderr, "selfplay.pfsp_p reads the env logs on the CPU backend only\n");
++            exit(1);
++        }
++        if (grow) {
++            selfplay.pool_m = (float (*)[2])calloc(selfplay.max_size, sizeof(*selfplay.pool_m));
++            selfplay.pool_c = (float (*)[2])calloc(selfplay.max_size, sizeof(*selfplay.pool_c));
++        }
+         selfplay.rng = puf_ini_get(ini, "selfplay", "seed") + pufferl->hypers.rank;
+         long current_step = pufferl->global_step * pufferl->hypers.world_size;
+ 
+@@ -3704,6 +3825,7 @@
+                 ? (frozen_is_bot[s] ? frozen_weight : frozen_paths[s])
+                 : selfplay_sample(&selfplay);
+             const char* shown = (frozen_count > 1) ? frozen_paths[s] : opp_path;
++            snprintf(hist->path, sizeof(hist->path), "%s", shown);
+             pufferl_load_policy(pufferl, hist->policy_idx, opp_path);
+             printf("selfplay slot %d step %ld %s\n",
+                 s, pufferl->global_step, shown);
+@@ -3782,18 +3904,58 @@
+         // Opponent swap mid-episode: treat as truncate + reset (not boundary wait).
+         // Task 6.2a. A frozen opponent stays loaded for the whole run.
+         // Task 7.4a. grow resamples too, and never reloads a bot slot.
++        // Task 7.4b. Once per epoch: decay every entry by 0.99, then credit
++        // each policy slot's finished episodes to the entry it holds. Two
++        // slots on one entry both add to it. Before the resample, so the
++        // old opponent gets its own episodes.
++        if (use_selfplay && grow && selfplay.pool_m) {
++            VecEnv* vec = pufferl->vec;
++            slot_log_take(vec);
++            for (int i = 0; i < selfplay.pool_size; i++) {
++                for (int seat = 0; seat < 2; seat++) {
++                    selfplay.pool_m[i][seat] *= 0.99f;
++                    selfplay.pool_c[i][seat] *= 0.99f;
++                }
++            }
++            for (int s = 0; s < selfplay.num_hist && s < 8; s++) {
++                int at = selfplay.slot_is_bot[s] ? -1
++                    : selfplay_find(&selfplay, selfplay.hist[s].path);
++                for (int seat = 0; seat < 2; seat++) {
++                    if (at >= 0) {
++                        selfplay.pool_m[at][seat] += vec->slot_score[s][seat];
++                        selfplay.pool_c[at][seat] += vec->slot_n[s][seat];
++                    }
++                    vec->slot_score[s][seat] = 0.0f;
++                    vec->slot_n[s][seat] = 0.0f;
++                }
++            }
++        }
+         if (use_selfplay && (!frozen || grow) && selfplay.opp_timeout_steps > 0) {
+             long step = pufferl->global_step * pufferl->hypers.world_size;
++            int resampled = 0;
+             for (int s = 0; s < selfplay.num_hist; s++) {
+                 if (selfplay.slot_is_bot[s]) continue;
+                 SelfplayHist* hist = &selfplay.hist[s];
+                 if (step - hist->opp_started_step >= selfplay.opp_timeout_steps) {
+-                    const char* opp_path = selfplay_sample(&selfplay);
++                    const char* opp_path = selfplay.pfsp_p > 0.0f
++                        ? selfplay_sample_pfsp(&selfplay)
++                        : selfplay_sample(&selfplay);
+                     pufferl_load_policy(pufferl, hist->policy_idx, opp_path);
+                     printf("selfplay slot %d step %ld %s\n",
+                         s, pufferl->global_step, opp_path);
++                    snprintf(hist->path, sizeof(hist->path), "%s", opp_path);
+                     hist->opp_started_step = step;
++                    resampled = 1;
++                }
++            }
++            // Task 7.4b. One value per pool entry, in pool order.
++            if (resampled && selfplay.pool_m) {
++                printf("selfplay pfsp step %ld size %d ", pufferl->global_step, selfplay.pool_size);
++                for (int i = 0; i < selfplay.pool_size; i++) {
++                    printf("%s%.4f", i ? "," : "", selfplay_winrate(&selfplay, i));
+                 }
++                printf("\n");
++                fflush(stdout);
+             }
+         }
+ 

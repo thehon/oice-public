@@ -1,0 +1,139 @@
+--- a/src/pufferl.cu	2026-09-26 01:50:27.186805958 +0000
++++ b/src/pufferl.cu	2026-09-26 01:50:47.834879755 +0000
+@@ -566,6 +566,8 @@
+     char env_name[64];  // For policy arch rebuild at create.
+ } PuffeRL;
+ 
++static int agree_argmax(void);
++
+ // Infer path: sample + forward, then vec workers.
+ static void profile_begin(const char* tag, bool enable) {
+     if (enable) {
+@@ -599,7 +601,8 @@
+         precision_t* value_out,    // (B,)
+         curandStatePhilox4_32_10_t* rng_states,
+         precision_t* action_mask,  // (B, A_total); always allocated
+-        int mask_stride) {
++        int mask_stride,
++        int take_argmax) {
+     int B = dec_out.shape[0];
+     int fused_cols = dec_out.shape[1];
+     int num_atns = NUM_ATNS;
+@@ -675,6 +678,24 @@
+                     }
+                 }
+             }
++            // F7 Task 30. The agreement file wants the argmax, not the sample:
++            // the 99% bar is the forward pass, and two RNGs would not meet it.
++            if (take_argmax) {
++                int best = sampled;
++                float best_logit = -1.0e30f;
++                int found = 0;
++                for (int a = 0; a < A; a++) {
++                    if (to_float(action_mask[mask_base + logits_offset + a]) == 0.0f) {
++                        continue;
++                    }
++                    if (!found || cache[a] > best_logit) {
++                        best_logit = cache[a];
++                        best = a;
++                        found = 1;
++                    }
++                }
++                sampled = best;
++            }
+             // Float32 preserves large categorical IDs that BF16 cannot represent.
+             int aidx = idx * num_atns + h;
+             float action = (float)sampled;
+@@ -873,7 +894,7 @@
+             act_b.data, env->actions.data + (long)sub * act_cols,
+             lp_b.data, val_b.data,
+             pufferl->rng_states[buf] + off,
+-            mask_b.data, mask_stride);
++            mask_b.data, mask_stride, agree_argmax());
+     }
+ }
+ 
+@@ -1118,6 +1139,63 @@
+     int buf;
+ } VecThreadArg;
+ 
++// F7 Task 30. Set only for the agreement eval. Unset, this is a no-op
++// after one getenv, including inside the train loop.
++static int agree_argmax(void) {
++    static int value = -1;
++    if (value < 0) {
++        const char* path = getenv("FICE_AGREE");
++        value = (path && path[0]) ? 1 : 0;
++    }
++    return value;
++}
++
++static void agree_dump(Env* env, float action, int after_step) {
++    static FILE* out = NULL;
++    static int ready = 0;
++    static int need_reset = 1;
++    if (!ready) {
++        ready = 1;
++        const char* path = getenv("FICE_AGREE");
++        if (path && path[0]) {
++            out = fopen(path, "w");
++            if (!out) {
++                fprintf(stderr, "FICE_AGREE: cannot open %s\n", path);
++                exit(1);
++            }
++        }
++    }
++    if (!out) {
++        return;
++    }
++    Agent* ag = &env->agents[0];
++    if (after_step) {
++        need_reset = ag->terminals && ag->terminals[0] != 0.0f;
++        return;
++    }
++    int sizes[] = ACT_SIZES;
++    int mask_n = 0;
++    for (int i = 0; i < NUM_ATNS; i++) {
++        mask_n += sizes[i];
++    }
++    fprintf(out, "{\"reset\":%d,\"action\":%d,\"obs\":[", need_reset, (int)action);
++    for (int i = 0; i < OBS_SIZE; i++) {
++        if (i) {
++            fputc(',', out);
++        }
++        fprintf(out, "%.8g", (double)ag->observations[i]);
++    }
++    fprintf(out, "],\"mask\":[");
++    for (int i = 0; i < mask_n; i++) {
++        if (i) {
++            fputc(',', out);
++        }
++        fputc(ag->action_mask[i] ? '1' : '0', out);
++    }
++    fprintf(out, "]}\n");
++    fflush(out);
++}
++
+ static void* vec_thread_main(void* arg) {
+     VecThreadArg* a = (VecThreadArg*)arg;
+     PuffeRL* pufferl = a->pufferl;
+@@ -1168,6 +1246,9 @@
+                 cudaMemcpyDeviceToHost, stream);
+             cudaEventRecord(ev[COPY_END], stream);
+             cudaStreamSynchronize(stream);
++            if (buf == 0) {
++                agree_dump(&envs[env_start], vec->actions[agent_start * NUM_ATNS], 0);
++            }
+             cudaEventElapsedTime(&ms, ev[MODEL_START], ev[MODEL_END]);
+             my_accum[PROF_MODEL] += ms;
+             cudaEventElapsedTime(&ms, ev[MODEL_END], ev[COPY_END]);
+@@ -1184,6 +1265,9 @@
+             for (int i = env_start; i < env_start + env_count; i++) {
+                 puf_step(&envs[i]);
+             }
++            if (buf == 0) {
++                agree_dump(&envs[env_start], 0.0f, 1);
++            }
+             clock_gettime(CLOCK_MONOTONIC, &t1);
+             my_accum[PROF_ENV] += (t1.tv_sec - t0.tv_sec) * 1000.0f
+                 + (t1.tv_nsec - t0.tv_nsec) / 1e6f;

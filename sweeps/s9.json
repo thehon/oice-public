@@ -1,0 +1,161 @@
+{
+  "note": "ARCHITECTURE_IMPLEMENTATION.md Stage 6 experiment 5. Five second-generation league arms on the reference seeds: every env plays one of eight frozen opponents (the four s7 opponents plus s7-league-d8-s{73,75,76,77}), panel v3 (league-s78 held out). Controls: the reference group and s7-league-d8-s{73,75,76,77}, panelled on v3 first (vast.py --panel ... --panel-version v3). Not launched until Henry says go.",
+  "base_commit": "03b0bbf01064017f336fbc427ffde7d7bed1d848",
+  "arms": [
+    {
+      "id": "s9-gen2-d8-s73",
+      "wall_clock_s": 860,
+      "panel": "v3",
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "base.seed": "73",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,s7-league-d8-s76@99614720,s7-league-d8-s77@99614720"
+      },
+      "proposal": {
+        "hypothesis": "A second-generation league (the four s7 opponents plus four s7 league seeds frozen, eight slots, both seats) gives a policy stronger across the held-out v3 panel than the first-generation league, and lifts seed 73's panel v3 M above the same seed's s7 league run.",
+        "predicts": {
+          "metric": "panel_M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s7-league-d8-s73"
+        },
+        "parent": "s7-league-d8-s73",
+        "proposer": "Claude Fable 5.1, ARCHITECTURE_IMPLEMENTATION.md Stage 6 experiment 5",
+        "rationale": "Stage 6 experiment 5, pre-registered in ARCHITECTURE_IMPLEMENTATION.md. Same overrides as the s7 league arm except selfplay.frozen_runs names eight opponents (the four s7 opponents plus s7-league-d8-s{73,75,76,77}; N = 8, num_policies 9 set by the sweep, 64 envs per seat per opponent). Panel v3 holds out exp-s93, v3-g999-s76 and league-s78 (s7-league-d8-s78, the highest-numbered league seed, held out by rule). Primary, both required: (1) held-out v3 M (compare.py --panel v3 --members exp-s93,v3-g999-s76,league-s78), gen 2 (5 seeds) vs the s7 league group s7-league-d8-s{73,75,76,77} on v3, both seats significant increases, Welch on seed means, Holm over two seats; (2) bot guard as a point bound: rung 8 M seed mean, gen 2 minus the reference group s3-obsv3-d8-s{73,75,76}, s4-v3ref-d8-s{77,78}, no seat below -100 HP (Welch recorded alongside; it cannot see a 275 HP loss at five seeds). Secondary: each held-out member alone (league-s78 is the cleanest cell), rung 8 and bot9 M vs both groups, panel v3 M, seed spread. 5 v 4 at ~35 HP SD resolves about 75 HP; a null is not shown.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "base.seed": "73",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,s7-league-d8-s76@99614720,s7-league-d8-s77@99614720"
+        }
+      }
+    },
+    {
+      "id": "s9-gen2-d8-s75",
+      "wall_clock_s": 860,
+      "panel": "v3",
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "base.seed": "75",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,s7-league-d8-s76@99614720,s7-league-d8-s77@99614720"
+      },
+      "proposal": {
+        "hypothesis": "A second-generation league (the four s7 opponents plus four s7 league seeds frozen, eight slots, both seats) gives a policy stronger across the held-out v3 panel than the first-generation league, and lifts seed 75's panel v3 M above the same seed's s7 league run.",
+        "predicts": {
+          "metric": "panel_M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s7-league-d8-s75"
+        },
+        "parent": "s7-league-d8-s75",
+        "proposer": "Claude Fable 5.1, ARCHITECTURE_IMPLEMENTATION.md Stage 6 experiment 5",
+        "rationale": "Stage 6 experiment 5, pre-registered in ARCHITECTURE_IMPLEMENTATION.md. Same overrides as the s7 league arm except selfplay.frozen_runs names eight opponents (the four s7 opponents plus s7-league-d8-s{73,75,76,77}; N = 8, num_policies 9 set by the sweep, 64 envs per seat per opponent). Panel v3 holds out exp-s93, v3-g999-s76 and league-s78 (s7-league-d8-s78, the highest-numbered league seed, held out by rule). Primary, both required: (1) held-out v3 M (compare.py --panel v3 --members exp-s93,v3-g999-s76,league-s78), gen 2 (5 seeds) vs the s7 league group s7-league-d8-s{73,75,76,77} on v3, both seats significant increases, Welch on seed means, Holm over two seats; (2) bot guard as a point bound: rung 8 M seed mean, gen 2 minus the reference group s3-obsv3-d8-s{73,75,76}, s4-v3ref-d8-s{77,78}, no seat below -100 HP (Welch recorded alongside; it cannot see a 275 HP loss at five seeds). Secondary: each held-out member alone (league-s78 is the cleanest cell), rung 8 and bot9 M vs both groups, panel v3 M, seed spread. 5 v 4 at ~35 HP SD resolves about 75 HP; a null is not shown.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "base.seed": "75",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,s7-league-d8-s76@99614720,s7-league-d8-s77@99614720"
+        }
+      }
+    },
+    {
+      "id": "s9-gen2-d8-s76",
+      "wall_clock_s": 860,
+      "panel": "v3",
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "base.seed": "76",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,s7-league-d8-s76@99614720,s7-league-d8-s77@99614720"
+      },
+      "proposal": {
+        "hypothesis": "A second-generation league (the four s7 opponents plus four s7 league seeds frozen, eight slots, both seats) gives a policy stronger across the held-out v3 panel than the first-generation league, and lifts seed 76's panel v3 M above the same seed's s7 league run.",
+        "predicts": {
+          "metric": "panel_M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s7-league-d8-s76"
+        },
+        "parent": "s7-league-d8-s76",
+        "proposer": "Claude Fable 5.1, ARCHITECTURE_IMPLEMENTATION.md Stage 6 experiment 5",
+        "rationale": "Stage 6 experiment 5, pre-registered in ARCHITECTURE_IMPLEMENTATION.md. Same overrides as the s7 league arm except selfplay.frozen_runs names eight opponents (the four s7 opponents plus s7-league-d8-s{73,75,76,77}; N = 8, num_policies 9 set by the sweep, 64 envs per seat per opponent). Panel v3 holds out exp-s93, v3-g999-s76 and league-s78 (s7-league-d8-s78, the highest-numbered league seed, held out by rule). Primary, both required: (1) held-out v3 M (compare.py --panel v3 --members exp-s93,v3-g999-s76,league-s78), gen 2 (5 seeds) vs the s7 league group s7-league-d8-s{73,75,76,77} on v3, both seats significant increases, Welch on seed means, Holm over two seats; (2) bot guard as a point bound: rung 8 M seed mean, gen 2 minus the reference group s3-obsv3-d8-s{73,75,76}, s4-v3ref-d8-s{77,78}, no seat below -100 HP (Welch recorded alongside; it cannot see a 275 HP loss at five seeds). Secondary: each held-out member alone (league-s78 is the cleanest cell), rung 8 and bot9 M vs both groups, panel v3 M, seed spread. 5 v 4 at ~35 HP SD resolves about 75 HP; a null is not shown.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "base.seed": "76",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,s7-league-d8-s76@99614720,s7-league-d8-s77@99614720"
+        }
+      }
+    },
+    {
+      "id": "s9-gen2-d8-s77",
+      "wall_clock_s": 860,
+      "panel": "v3",
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "base.seed": "77",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,s7-league-d8-s76@99614720,s7-league-d8-s77@99614720"
+      },
+      "proposal": {
+        "hypothesis": "A second-generation league (the four s7 opponents plus four s7 league seeds frozen, eight slots, both seats) gives a policy stronger across the held-out v3 panel than the first-generation league, and lifts seed 77's panel v3 M above the same seed's s7 league run.",
+        "predicts": {
+          "metric": "panel_M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s7-league-d8-s77"
+        },
+        "parent": "s7-league-d8-s77",
+        "proposer": "Claude Fable 5.1, ARCHITECTURE_IMPLEMENTATION.md Stage 6 experiment 5",
+        "rationale": "Stage 6 experiment 5, pre-registered in ARCHITECTURE_IMPLEMENTATION.md. Same overrides as the s7 league arm except selfplay.frozen_runs names eight opponents (the four s7 opponents plus s7-league-d8-s{73,75,76,77}; N = 8, num_policies 9 set by the sweep, 64 envs per seat per opponent). Panel v3 holds out exp-s93, v3-g999-s76 and league-s78 (s7-league-d8-s78, the highest-numbered league seed, held out by rule). Primary, both required: (1) held-out v3 M (compare.py --panel v3 --members exp-s93,v3-g999-s76,league-s78), gen 2 (5 seeds) vs the s7 league group s7-league-d8-s{73,75,76,77} on v3, both seats significant increases, Welch on seed means, Holm over two seats; (2) bot guard as a point bound: rung 8 M seed mean, gen 2 minus the reference group s3-obsv3-d8-s{73,75,76}, s4-v3ref-d8-s{77,78}, no seat below -100 HP (Welch recorded alongside; it cannot see a 275 HP loss at five seeds). Secondary: each held-out member alone (league-s78 is the cleanest cell), rung 8 and bot9 M vs both groups, panel v3 M, seed spread. 5 v 4 at ~35 HP SD resolves about 75 HP; a null is not shown.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "base.seed": "77",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,s7-league-d8-s76@99614720,s7-league-d8-s77@99614720"
+        }
+      }
+    },
+    {
+      "id": "s9-gen2-d8-s78",
+      "wall_clock_s": 860,
+      "panel": "v3",
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "base.seed": "78",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,s7-league-d8-s76@99614720,s7-league-d8-s77@99614720"
+      },
+      "proposal": {
+        "hypothesis": "A second-generation league (the four s7 opponents plus four s7 league seeds frozen, eight slots, both seats) gives a policy stronger across the held-out v3 panel than the first-generation league, and lifts seed 78's panel v3 M above the same seed's self-play reference run (its s7 league run is the held-out v3 member league-s78, so the self-play run is the comparator).",
+        "predicts": {
+          "metric": "panel_M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s4-v3ref-d8-s78"
+        },
+        "parent": "s4-v3ref-d8-s78",
+        "proposer": "Claude Fable 5.1, ARCHITECTURE_IMPLEMENTATION.md Stage 6 experiment 5",
+        "rationale": "Stage 6 experiment 5, pre-registered in ARCHITECTURE_IMPLEMENTATION.md. Same overrides as the s7 league arm except selfplay.frozen_runs names eight opponents (the four s7 opponents plus s7-league-d8-s{73,75,76,77}; N = 8, num_policies 9 set by the sweep, 64 envs per seat per opponent). Panel v3 holds out exp-s93, v3-g999-s76 and league-s78 (s7-league-d8-s78, the highest-numbered league seed, held out by rule). Primary, both required: (1) held-out v3 M (compare.py --panel v3 --members exp-s93,v3-g999-s76,league-s78), gen 2 (5 seeds) vs the s7 league group s7-league-d8-s{73,75,76,77} on v3, both seats significant increases, Welch on seed means, Holm over two seats; (2) bot guard as a point bound: rung 8 M seed mean, gen 2 minus the reference group s3-obsv3-d8-s{73,75,76}, s4-v3ref-d8-s{77,78}, no seat below -100 HP (Welch recorded alongside; it cannot see a 275 HP loss at five seeds). Secondary: each held-out member alone (league-s78 is the cleanest cell), rung 8 and bot9 M vs both groups, panel v3 M, seed spread. 5 v 4 at ~35 HP SD resolves about 75 HP; a null is not shown.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "base.seed": "78",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,s7-league-d8-s76@99614720,s7-league-d8-s77@99614720"
+        }
+      }
+    }
+  ]
+}

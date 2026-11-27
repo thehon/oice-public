@@ -1,0 +1,271 @@
+{
+  "note": "16.3 repeatability: two sets of three hold-enabled plain-tier attackers against s41c (v7, warm). No launch until Henry's go.",
+  "base_commit": "436f2cc66ed50a8f7feee7c7c9a40c4d70ce8413",
+  "launch_allowed": false,
+  "arms": [
+    {
+      "id": "s47a-atk-set1-s161",
+      "wall_clock_s": 3600,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "14",
+        "vec.hist_policy_percent": "1.0",
+        "train.ent_coef": "0.0003",
+        "base.checkpoint_interval": "10",
+        "train.total_timesteps": "100000000",
+        "base.seed": "161",
+        "train.init_run": "s41c-ctl-d14-s101@99614720",
+        "vec.num_threads": "auto",
+        "selfplay.frozen_run": "s41c-ctl-d14-s101@99614720",
+        "env.hold_actions": "1",
+        "env.obs_spec": "7"
+      },
+      "proposal": {
+        "hypothesis": "16.3 repeatability, set1, seed 161: a hold-enabled v7 attacker warm-started from s41c-ctl-d14-s101@99614720 and trained 100M steps only against s41c-ctl-d14-s101 playing plain (masked, 46 wide) beats it in the simulator.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s41c-ctl-d14-s101"
+        },
+        "parent": "s41c-ctl-d14-s101",
+        "proposer": "16.3 repeatability prep, ARCHITECTURE_IMPLEMENTATION.md",
+        "rationale": "Pre-registered before launch. Two independent sets of three attackers; the SD of attacker margin sets the attacker count per candidate. Scored at the final checkpoint 99614720 by eval/research/16.3/score.py. Runs on the first GPU box before any s46 arm. No launch until Henry's go.",
+        "overrides": {
+          "env.delay": "14",
+          "vec.hist_policy_percent": "1.0",
+          "train.ent_coef": "0.0003",
+          "base.checkpoint_interval": "10",
+          "train.total_timesteps": "100000000",
+          "base.seed": "161",
+          "train.init_run": "s41c-ctl-d14-s101@99614720",
+          "vec.num_threads": "auto",
+          "selfplay.frozen_run": "s41c-ctl-d14-s101@99614720",
+          "env.hold_actions": "1",
+          "env.obs_spec": "7"
+        }
+      }
+    },
+    {
+      "id": "s47b-atk-set1-s162",
+      "wall_clock_s": 3600,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "14",
+        "vec.hist_policy_percent": "1.0",
+        "train.ent_coef": "0.0003",
+        "base.checkpoint_interval": "10",
+        "train.total_timesteps": "100000000",
+        "base.seed": "162",
+        "train.init_run": "s41c-ctl-d14-s101@99614720",
+        "vec.num_threads": "auto",
+        "selfplay.frozen_run": "s41c-ctl-d14-s101@99614720",
+        "env.hold_actions": "1",
+        "env.obs_spec": "7"
+      },
+      "proposal": {
+        "hypothesis": "16.3 repeatability, set1, seed 162: a hold-enabled v7 attacker warm-started from s41c-ctl-d14-s101@99614720 and trained 100M steps only against s41c-ctl-d14-s101 playing plain (masked, 46 wide) beats it in the simulator.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s41c-ctl-d14-s101"
+        },
+        "parent": "s41c-ctl-d14-s101",
+        "proposer": "16.3 repeatability prep, ARCHITECTURE_IMPLEMENTATION.md",
+        "rationale": "Pre-registered before launch. Two independent sets of three attackers; the SD of attacker margin sets the attacker count per candidate. Scored at the final checkpoint 99614720 by eval/research/16.3/score.py. Runs on the first GPU box before any s46 arm. No launch until Henry's go.",
+        "overrides": {
+          "env.delay": "14",
+          "vec.hist_policy_percent": "1.0",
+          "train.ent_coef": "0.0003",
+          "base.checkpoint_interval": "10",
+          "train.total_timesteps": "100000000",
+          "base.seed": "162",
+          "train.init_run": "s41c-ctl-d14-s101@99614720",
+          "vec.num_threads": "auto",
+          "selfplay.frozen_run": "s41c-ctl-d14-s101@99614720",
+          "env.hold_actions": "1",
+          "env.obs_spec": "7"
+        }
+      }
+    },
+    {
+      "id": "s47c-atk-set1-s163",
+      "wall_clock_s": 3600,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "14",
+        "vec.hist_policy_percent": "1.0",
+        "train.ent_coef": "0.0003",
+        "base.checkpoint_interval": "10",
+        "train.total_timesteps": "100000000",
+        "base.seed": "163",
+        "train.init_run": "s41c-ctl-d14-s101@99614720",
+        "vec.num_threads": "auto",
+        "selfplay.frozen_run": "s41c-ctl-d14-s101@99614720",
+        "env.hold_actions": "1",
+        "env.obs_spec": "7"
+      },
+      "proposal": {
+        "hypothesis": "16.3 repeatability, set1, seed 163: a hold-enabled v7 attacker warm-started from s41c-ctl-d14-s101@99614720 and trained 100M steps only against s41c-ctl-d14-s101 playing plain (masked, 46 wide) beats it in the simulator.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s41c-ctl-d14-s101"
+        },
+        "parent": "s41c-ctl-d14-s101",
+        "proposer": "16.3 repeatability prep, ARCHITECTURE_IMPLEMENTATION.md",
+        "rationale": "Pre-registered before launch. Two independent sets of three attackers; the SD of attacker margin sets the attacker count per candidate. Scored at the final checkpoint 99614720 by eval/research/16.3/score.py. Runs on the first GPU box before any s46 arm. No launch until Henry's go.",
+        "overrides": {
+          "env.delay": "14",
+          "vec.hist_policy_percent": "1.0",
+          "train.ent_coef": "0.0003",
+          "base.checkpoint_interval": "10",
+          "train.total_timesteps": "100000000",
+          "base.seed": "163",
+          "train.init_run": "s41c-ctl-d14-s101@99614720",
+          "vec.num_threads": "auto",
+          "selfplay.frozen_run": "s41c-ctl-d14-s101@99614720",
+          "env.hold_actions": "1",
+          "env.obs_spec": "7"
+        }
+      }
+    },
+    {
+      "id": "s47d-atk-set2-s164",
+      "wall_clock_s": 3600,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "14",
+        "vec.hist_policy_percent": "1.0",
+        "train.ent_coef": "0.0003",
+        "base.checkpoint_interval": "10",
+        "train.total_timesteps": "100000000",
+        "base.seed": "164",
+        "train.init_run": "s41c-ctl-d14-s101@99614720",
+        "vec.num_threads": "auto",
+        "selfplay.frozen_run": "s41c-ctl-d14-s101@99614720",
+        "env.hold_actions": "1",
+        "env.obs_spec": "7"
+      },
+      "proposal": {
+        "hypothesis": "16.3 repeatability, set2, seed 164: a hold-enabled v7 attacker warm-started from s41c-ctl-d14-s101@99614720 and trained 100M steps only against s41c-ctl-d14-s101 playing plain (masked, 46 wide) beats it in the simulator.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s41c-ctl-d14-s101"
+        },
+        "parent": "s41c-ctl-d14-s101",
+        "proposer": "16.3 repeatability prep, ARCHITECTURE_IMPLEMENTATION.md",
+        "rationale": "Pre-registered before launch. Two independent sets of three attackers; the SD of attacker margin sets the attacker count per candidate. Scored at the final checkpoint 99614720 by eval/research/16.3/score.py. Runs on the first GPU box before any s46 arm. No launch until Henry's go.",
+        "overrides": {
+          "env.delay": "14",
+          "vec.hist_policy_percent": "1.0",
+          "train.ent_coef": "0.0003",
+          "base.checkpoint_interval": "10",
+          "train.total_timesteps": "100000000",
+          "base.seed": "164",
+          "train.init_run": "s41c-ctl-d14-s101@99614720",
+          "vec.num_threads": "auto",
+          "selfplay.frozen_run": "s41c-ctl-d14-s101@99614720",
+          "env.hold_actions": "1",
+          "env.obs_spec": "7"
+        }
+      }
+    },
+    {
+      "id": "s47e-atk-set2-s165",
+      "wall_clock_s": 3600,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "14",
+        "vec.hist_policy_percent": "1.0",
+        "train.ent_coef": "0.0003",
+        "base.checkpoint_interval": "10",
+        "train.total_timesteps": "100000000",
+        "base.seed": "165",
+        "train.init_run": "s41c-ctl-d14-s101@99614720",
+        "vec.num_threads": "auto",
+        "selfplay.frozen_run": "s41c-ctl-d14-s101@99614720",
+        "env.hold_actions": "1",
+        "env.obs_spec": "7"
+      },
+      "proposal": {
+        "hypothesis": "16.3 repeatability, set2, seed 165: a hold-enabled v7 attacker warm-started from s41c-ctl-d14-s101@99614720 and trained 100M steps only against s41c-ctl-d14-s101 playing plain (masked, 46 wide) beats it in the simulator.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s41c-ctl-d14-s101"
+        },
+        "parent": "s41c-ctl-d14-s101",
+        "proposer": "16.3 repeatability prep, ARCHITECTURE_IMPLEMENTATION.md",
+        "rationale": "Pre-registered before launch. Two independent sets of three attackers; the SD of attacker margin sets the attacker count per candidate. Scored at the final checkpoint 99614720 by eval/research/16.3/score.py. Runs on the first GPU box before any s46 arm. No launch until Henry's go.",
+        "overrides": {
+          "env.delay": "14",
+          "vec.hist_policy_percent": "1.0",
+          "train.ent_coef": "0.0003",
+          "base.checkpoint_interval": "10",
+          "train.total_timesteps": "100000000",
+          "base.seed": "165",
+          "train.init_run": "s41c-ctl-d14-s101@99614720",
+          "vec.num_threads": "auto",
+          "selfplay.frozen_run": "s41c-ctl-d14-s101@99614720",
+          "env.hold_actions": "1",
+          "env.obs_spec": "7"
+        }
+      }
+    },
+    {
+      "id": "s47f-atk-set2-s166",
+      "wall_clock_s": 3600,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "14",
+        "vec.hist_policy_percent": "1.0",
+        "train.ent_coef": "0.0003",
+        "base.checkpoint_interval": "10",
+        "train.total_timesteps": "100000000",
+        "base.seed": "166",
+        "train.init_run": "s41c-ctl-d14-s101@99614720",
+        "vec.num_threads": "auto",
+        "selfplay.frozen_run": "s41c-ctl-d14-s101@99614720",
+        "env.hold_actions": "1",
+        "env.obs_spec": "7"
+      },
+      "proposal": {
+        "hypothesis": "16.3 repeatability, set2, seed 166: a hold-enabled v7 attacker warm-started from s41c-ctl-d14-s101@99614720 and trained 100M steps only against s41c-ctl-d14-s101 playing plain (masked, 46 wide) beats it in the simulator.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s41c-ctl-d14-s101"
+        },
+        "parent": "s41c-ctl-d14-s101",
+        "proposer": "16.3 repeatability prep, ARCHITECTURE_IMPLEMENTATION.md",
+        "rationale": "Pre-registered before launch. Two independent sets of three attackers; the SD of attacker margin sets the attacker count per candidate. Scored at the final checkpoint 99614720 by eval/research/16.3/score.py. Runs on the first GPU box before any s46 arm. No launch until Henry's go.",
+        "overrides": {
+          "env.delay": "14",
+          "vec.hist_policy_percent": "1.0",
+          "train.ent_coef": "0.0003",
+          "base.checkpoint_interval": "10",
+          "train.total_timesteps": "100000000",
+          "base.seed": "166",
+          "train.init_run": "s41c-ctl-d14-s101@99614720",
+          "vec.num_threads": "auto",
+          "selfplay.frozen_run": "s41c-ctl-d14-s101@99614720",
+          "env.hold_actions": "1",
+          "env.obs_spec": "7"
+        }
+      }
+    }
+  ]
+}

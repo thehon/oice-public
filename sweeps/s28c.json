@@ -1,0 +1,53 @@
+{
+  "note": "Stage 9 Task 9.1 confirm (s28), one arm per box: obs v5 on the s19-pfsp300m recipe at 300M, seed 76, against s26c, with the corrected EMA (9.2g) and the in-flow tournament (9.2f). Launch needs Henry's go.",
+  "base_commit": "4452f58689a30097be967b598f51778df0003b09",
+  "arms": [
+    {
+      "id": "s28-obsv5-pfsp300m-d8-s76",
+      "wall_clock_s": 5400,
+      "panel": "v4",
+      "ladder": "fast",
+      "tournament": true,
+      "overrides": {
+        "env.delay": "8",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "base.seed": "76",
+        "train.total_timesteps": "300000000",
+        "selfplay.pfsp_p": "2",
+        "env.obs_spec": "5",
+        "train.ema_decay": "0.99"
+      },
+      "proposal": {
+        "hypothesis": "Observation v5 (the projected present), which passed the s27 screen at 100M (held-out +180 over ent3e4), also lifts held-out panel v4 M on the s19-pfsp300m recipe at 300M over the same-clock control s26c-pfsp300m-d8-s76, with rung 8 holding.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s26c-pfsp300m-d8-s76"
+        },
+        "parent": "s26c-pfsp300m-d8-s76",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Task 9.1 (s28 confirm)",
+        "rationale": "Task 9.1 confirm. Same overrides as s26c (grow pool, PFSP p 2, ent 3e-4, 300M, Java round clock) plus env.obs_spec 5 and 9.2's EMA and tournament. Gate as 8.4, paired by seed against s26c. 9.2's own gate (EMA and tournament pick against the last checkpoint) is judged here too, so 9.2f and 9.2g must be in the pin.",
+        "overrides": {
+          "env.delay": "8",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "base.seed": "76",
+          "train.total_timesteps": "300000000",
+          "selfplay.pfsp_p": "2",
+          "env.obs_spec": "5",
+          "train.ema_decay": "0.99"
+        }
+      }
+    }
+  ]
+}

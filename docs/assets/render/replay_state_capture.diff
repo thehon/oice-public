@@ -1,0 +1,142 @@
+--- a/src/gamescene/Replay.java
++++ b/src/gamescene/Replay.java
+@@ -89,6 +89,44 @@
+ 	 * 対戦処理に用いるP1, P2の入力情報．
+ 	 */
+ 	private KeyData keyData;
++	// oice video patch: recorded state per player, forced after each simulated frame
++	private boolean[] recFront = new boolean[2];
++	private int[] recRem = new int[2], recAct = new int[2], recHp = new int[2], recEnergy = new int[2], recX = new int[2], recY = new int[2];
++	private int driftFrames = 0;
++	public static volatile boolean oiceCapturing = false;
++	private static java.nio.channels.FileChannel oiceOut = null;
++	private static java.nio.ByteBuffer oiceBuf = null;
++	public static long oiceFrames = 0;
++
++	private static void oiceOpen() {
++		String path = System.getProperty("oice.frames");
++		if (path == null || oiceOut != null) return;
++		try {
++			oiceOut = new java.io.FileOutputStream(path).getChannel();
++			oiceBuf = org.lwjgl.BufferUtils.createByteBuffer(GameSetting.STAGE_WIDTH * GameSetting.STAGE_HEIGHT * 3);
++			oiceCapturing = true;
++		} catch (IOException e) { e.printStackTrace(); }
++	}
++
++	public static void oiceDumpFrame() {
++		if (oiceOut == null) return;
++		oiceBuf.clear();
++		org.lwjgl.opengl.GL11.glReadBuffer(org.lwjgl.opengl.GL11.GL_BACK);
++		org.lwjgl.opengl.GL11.glPixelStorei(org.lwjgl.opengl.GL11.GL_PACK_ALIGNMENT, 1);
++		org.lwjgl.opengl.GL11.glReadPixels(0, 0, GameSetting.STAGE_WIDTH, GameSetting.STAGE_HEIGHT,
++				org.lwjgl.opengl.GL11.GL_RGB, org.lwjgl.opengl.GL11.GL_UNSIGNED_BYTE, oiceBuf);
++		oiceBuf.rewind();
++		try { while (oiceBuf.hasRemaining()) oiceOut.write(oiceBuf); oiceFrames++; } catch (IOException e) { e.printStackTrace(); oiceClose(); }
++	}
++
++	private static void oiceClose() {
++		oiceCapturing = false;
++		if (oiceOut == null) return;
++		Logger.getAnonymousLogger().log(Level.INFO, "OICE capture frames " + oiceFrames);
++		try { oiceOut.close(); } catch (IOException e) { e.printStackTrace(); }
++		oiceOut = null;
++		Runtime.getRuntime().halt(0);
++	}
+ 
+ 	/**
+ 	 * 再生速度を指定するインデックス．
+@@ -160,6 +198,12 @@
+ 
+ 	@Override
+ 	public void update() {
++		if (oiceOut == null && System.getProperty("oice.frames") != null && oiceFrames == 0) {
++			if (System.getProperty("oice.hudfont") != null) {
++				GraphicManager.getInstance().setLetterFont(new image.LetterImage(new java.awt.Font("SansSerif", java.awt.Font.BOLD, 16), true));
++			}
++			oiceOpen();
++		}
+ 		GraphicManager.getInstance().resetScreen();
+ 		
+ 		if (this.currentRound <= GameSetting.ROUND_MAX) {
+@@ -201,6 +245,7 @@
+ 			}
+ 
+ 		} else {
++			oiceClose();
+ 			this.processingGameEnd();
+ 			transitionProcess();
+ 		}
+@@ -264,6 +309,22 @@
+ 		}
+ 
+ 		this.fighting.processingFight(this.nowFrame, this.keyData);
++		fighting.Character[] cs = this.fighting.getCharacters();
++		for (int i = 0; i < 2 && !this.isFinished; i++) {
++			fighting.Character c = cs[i];
++			boolean same = c.getHp() == recHp[i] && c.getX() == recX[i] && c.getY() == recY[i]
++					&& c.getAction().ordinal() == recAct[i] && (c.getRemainingFrame() & 0xFF) == recRem[i];
++			if (!same) {
++				if (this.driftFrames < 5) {
++					Logger.getAnonymousLogger().log(Level.INFO, String.format("OICE drift round %d frame %d p%d sim hp %d x %d y %d act %d rem %d rec hp %d x %d y %d act %d rem %d",
++						this.currentRound, this.nowFrame, i + 1, c.getHp(), c.getX(), c.getY(), c.getAction().ordinal(), c.getRemainingFrame(),
++						recHp[i], recX[i], recY[i], recAct[i], recRem[i]));
++				}
++				this.driftFrames++;
++			}
++			c.setHp(recHp[i]); c.setEnergy(recEnergy[i]); c.setX(recX[i]); c.setY(recY[i]); c.setFront(recFront[i]);
++			c.setAction(enumerate.Action.values()[recAct[i]]); c.setRemainingFrame(recRem[i]);
++		}
+ 		this.frameData = this.fighting.createFrameData(this.nowFrame, this.currentRound);
+ 		ThreadController.getInstance().setFrameData(this.frameData, this.screenData, this.audioData);
+ 		
+@@ -344,13 +405,13 @@
+ 			byte keyByte = 0;
+ 
+ 			try {
+-				this.dis.readBoolean(); // front
+-				this.dis.readByte(); // remaingFrame
+-				this.dis.readByte(); // actionOrdinal
+-				this.dis.readInt(); // hp
+-				this.dis.readInt(); // energy
+-				this.dis.readInt(); // x
+-				this.dis.readInt(); // y
++				this.recFront[i] = this.dis.readBoolean(); // front
++				this.recRem[i] = this.dis.readByte() & 0xFF; // remaingFrame
++				this.recAct[i] = this.dis.readByte() & 0xFF; // actionOrdinal
++				this.recHp[i] = this.dis.readInt(); // hp
++				this.recEnergy[i] = this.dis.readInt(); // energy
++				this.recX[i] = this.dis.readInt(); // x
++				this.recY[i] = this.dis.readInt(); // y
+ 				keyByte = this.dis.readByte();
+ 			} catch (EOFException e) {
+ 				Logger.getAnonymousLogger().log(Level.INFO, "The replay file was finished in the middle");
+@@ -361,6 +422,7 @@
+ 					// TODO 自動生成された catch ブロック
+ 					e1.printStackTrace();
+ 				}
++				oiceClose();
+ 				this.processingRoundEnd();
+ 				this.processingGameEnd();
+ 				transitionProcess();
+--- a/src/manager/DisplayManager.java
++++ b/src/manager/DisplayManager.java
+@@ -196,6 +196,9 @@
+ 			
+ 			// バックバッファに描画する
+ 			GraphicManager.getInstance().render();
++			if (gamescene.Replay.oiceCapturing) {
++				gamescene.Replay.oiceDumpFrame();
++			}
+ 			
+ 			if (LaunchSetting.isExpectedProcessingMode(LaunchSetting.STANDARD_MODE)) {
+ 				// バックバッファとフレームバッファを入れ替える
+--- a/src/util/ResourceDrawer.java
++++ b/src/util/ResourceDrawer.java
+@@ -265,6 +265,7 @@
+ 	 *            波動拳のループエフェクトを格納した両端キュー
+ 	 */
+ 	private void drawHitArea(Character[] playerCharacters, Deque<LoopEffect> projectiles, boolean shouldRender) {
++		if (System.getProperty("oice.nohitbox") != null) return;
+ 		for (int i = 0; i < 2; ++i) {
+ 
+ 			// キャラクターの当たり判定ボックスの描画

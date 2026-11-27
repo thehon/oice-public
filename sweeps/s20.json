@@ -1,0 +1,176 @@
+{
+  "note": "Stage 7 follow-up: s10 + ent3e4 at 300M on the frozen pool, five seeds (control for s18-300m and s19-300m). Within Henry's 2026-10-10 go for the Stage 7 experiments.",
+  "base_commit": "a953fa129dbdda0ee6d0990f9b6dae7caab0cbc5",
+  "arms": [
+    {
+      "id": "s20-e3300m-d8-s73",
+      "wall_clock_s": 2700,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "train.ent_coef": "0.0003",
+        "base.seed": "73",
+        "train.total_timesteps": "300000000"
+      },
+      "proposal": {
+        "hypothesis": "Less entropy makes budget useful on the frozen pool: s10 + train.ent_coef 0.0003 at 300M lifts held-out panel v4 M over s14-bot300m-d8-s73 and holds rung 8.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s14-bot300m-d8-s73"
+        },
+        "parent": "s10-botleague-d8-s73",
+        "proposer": "Claude Opus 5.5, Stage 7 follow-up (FINDINGS, experiment 3)",
+        "rationale": "Stage 7 follow-up: the frozen-pool control the 300M grow and PFSP arms lacked. The adopted recipe (s10 + train.ent_coef 0.0003) at 300M on s10's frozen pool, five seeds; read against ent3e4 at 100M (is budget a lever?), s14 (ent3e4 at equal budget) and s18/s19 300M (does the pool help at equal budget?).",
+        "overrides": {
+          "env.delay": "8",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "train.ent_coef": "0.0003",
+          "base.seed": "73",
+          "train.total_timesteps": "300000000"
+        }
+      }
+    },
+    {
+      "id": "s20-e3300m-d8-s75",
+      "wall_clock_s": 2700,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "train.ent_coef": "0.0003",
+        "base.seed": "75",
+        "train.total_timesteps": "300000000"
+      },
+      "proposal": {
+        "hypothesis": "Less entropy makes budget useful on the frozen pool: s10 + train.ent_coef 0.0003 at 300M lifts held-out panel v4 M over s14-bot300m-d8-s75 and holds rung 8.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s14-bot300m-d8-s75"
+        },
+        "parent": "s10-botleague-d8-s75",
+        "proposer": "Claude Opus 5.5, Stage 7 follow-up (FINDINGS, experiment 3)",
+        "rationale": "Stage 7 follow-up: the frozen-pool control the 300M grow and PFSP arms lacked. The adopted recipe (s10 + train.ent_coef 0.0003) at 300M on s10's frozen pool, five seeds; read against ent3e4 at 100M (is budget a lever?), s14 (ent3e4 at equal budget) and s18/s19 300M (does the pool help at equal budget?).",
+        "overrides": {
+          "env.delay": "8",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "train.ent_coef": "0.0003",
+          "base.seed": "75",
+          "train.total_timesteps": "300000000"
+        }
+      }
+    },
+    {
+      "id": "s20-e3300m-d8-s76",
+      "wall_clock_s": 2700,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "train.ent_coef": "0.0003",
+        "base.seed": "76",
+        "train.total_timesteps": "300000000"
+      },
+      "proposal": {
+        "hypothesis": "Less entropy makes budget useful on the frozen pool: s10 + train.ent_coef 0.0003 at 300M lifts held-out panel v4 M over s14-bot300m-d8-s76 and holds rung 8.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s14-bot300m-d8-s76"
+        },
+        "parent": "s10-botleague-d8-s76",
+        "proposer": "Claude Opus 5.5, Stage 7 follow-up (FINDINGS, experiment 3)",
+        "rationale": "Stage 7 follow-up: the frozen-pool control the 300M grow and PFSP arms lacked. The adopted recipe (s10 + train.ent_coef 0.0003) at 300M on s10's frozen pool, five seeds; read against ent3e4 at 100M (is budget a lever?), s14 (ent3e4 at equal budget) and s18/s19 300M (does the pool help at equal budget?).",
+        "overrides": {
+          "env.delay": "8",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "train.ent_coef": "0.0003",
+          "base.seed": "76",
+          "train.total_timesteps": "300000000"
+        }
+      }
+    },
+    {
+      "id": "s20-e3300m-d8-s77",
+      "wall_clock_s": 2700,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "train.ent_coef": "0.0003",
+        "base.seed": "77",
+        "train.total_timesteps": "300000000"
+      },
+      "proposal": {
+        "hypothesis": "Less entropy makes budget useful on the frozen pool: s10 + train.ent_coef 0.0003 at 300M lifts held-out panel v4 M over s14-bot300m-d8-s77 and holds rung 8.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s14-bot300m-d8-s77"
+        },
+        "parent": "s10-botleague-d8-s77",
+        "proposer": "Claude Opus 5.5, Stage 7 follow-up (FINDINGS, experiment 3)",
+        "rationale": "Stage 7 follow-up: the frozen-pool control the 300M grow and PFSP arms lacked. The adopted recipe (s10 + train.ent_coef 0.0003) at 300M on s10's frozen pool, five seeds; read against ent3e4 at 100M (is budget a lever?), s14 (ent3e4 at equal budget) and s18/s19 300M (does the pool help at equal budget?).",
+        "overrides": {
+          "env.delay": "8",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "train.ent_coef": "0.0003",
+          "base.seed": "77",
+          "train.total_timesteps": "300000000"
+        }
+      }
+    },
+    {
+      "id": "s20-e3300m-d8-s78",
+      "wall_clock_s": 2700,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "train.ent_coef": "0.0003",
+        "base.seed": "78",
+        "train.total_timesteps": "300000000"
+      },
+      "proposal": {
+        "hypothesis": "Less entropy makes budget useful on the frozen pool: s10 + train.ent_coef 0.0003 at 300M lifts held-out panel v4 M over s14-bot300m-d8-s78 and holds rung 8.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s14-bot300m-d8-s78"
+        },
+        "parent": "s10-botleague-d8-s78",
+        "proposer": "Claude Opus 5.5, Stage 7 follow-up (FINDINGS, experiment 3)",
+        "rationale": "Stage 7 follow-up: the frozen-pool control the 300M grow and PFSP arms lacked. The adopted recipe (s10 + train.ent_coef 0.0003) at 300M on s10's frozen pool, five seeds; read against ent3e4 at 100M (is budget a lever?), s14 (ent3e4 at equal budget) and s18/s19 300M (does the pool help at equal budget?).",
+        "overrides": {
+          "env.delay": "8",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "train.ent_coef": "0.0003",
+          "base.seed": "78",
+          "train.total_timesteps": "300000000"
+        }
+      }
+    }
+  ]
+}

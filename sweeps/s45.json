@@ -1,0 +1,467 @@
+{
+  "note": "14.5b defender. Five paired seeds, control then defender. Population share 0.25 on s32 and s40a2. No launch until Henry's go.",
+  "base_commit": "7565562b5a8691342880113485054a2a0365f321",
+  "launch_allowed": false,
+  "arms": [
+    {
+      "id": "s45a-ctl-d14-s131",
+      "wall_clock_s": 10800,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "14",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "base.seed": "131",
+        "train.total_timesteps": "100000000",
+        "selfplay.pfsp_p": "2",
+        "train.init_run": "s41c-ctl-d14-s101@99614720"
+      },
+      "proposal": {
+        "hypothesis": "14.5b defender control, seed 131: s41c's delay-14 recipe continued from s41c-ctl-d14-s101@99614720 for 99,614,720 steps, with resets off.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s41c-ctl-d14-s101"
+        },
+        "parent": "s41c-ctl-d14-s101",
+        "proposer": "14.5b-def prep, ARCHITECTURE_IMPLEMENTATION.md",
+        "rationale": "Pre-registered before launch. Seeds 131-135 are paired control then defender. Seeds 122-126 stay reserved for 14.3c. This study is exploratory. The scored checkpoint is the final 99614720. No launch until Henry's go.",
+        "overrides": {
+          "env.delay": "14",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "base.seed": "131",
+          "train.total_timesteps": "100000000",
+          "selfplay.pfsp_p": "2",
+          "train.init_run": "s41c-ctl-d14-s101@99614720"
+        }
+      }
+    },
+    {
+      "id": "s45b-ctl-d14-s132",
+      "wall_clock_s": 10800,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "14",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "base.seed": "132",
+        "train.total_timesteps": "100000000",
+        "selfplay.pfsp_p": "2",
+        "train.init_run": "s41c-ctl-d14-s101@99614720"
+      },
+      "proposal": {
+        "hypothesis": "14.5b defender control, seed 132: s41c's delay-14 recipe continued from s41c-ctl-d14-s101@99614720 for 99,614,720 steps, with resets off.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s41c-ctl-d14-s101"
+        },
+        "parent": "s41c-ctl-d14-s101",
+        "proposer": "14.5b-def prep, ARCHITECTURE_IMPLEMENTATION.md",
+        "rationale": "Pre-registered before launch. Seeds 131-135 are paired control then defender. Seeds 122-126 stay reserved for 14.3c. This study is exploratory. The scored checkpoint is the final 99614720. No launch until Henry's go.",
+        "overrides": {
+          "env.delay": "14",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "base.seed": "132",
+          "train.total_timesteps": "100000000",
+          "selfplay.pfsp_p": "2",
+          "train.init_run": "s41c-ctl-d14-s101@99614720"
+        }
+      }
+    },
+    {
+      "id": "s45c-ctl-d14-s133",
+      "wall_clock_s": 10800,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "14",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "base.seed": "133",
+        "train.total_timesteps": "100000000",
+        "selfplay.pfsp_p": "2",
+        "train.init_run": "s41c-ctl-d14-s101@99614720"
+      },
+      "proposal": {
+        "hypothesis": "14.5b defender control, seed 133: s41c's delay-14 recipe continued from s41c-ctl-d14-s101@99614720 for 99,614,720 steps, with resets off.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s41c-ctl-d14-s101"
+        },
+        "parent": "s41c-ctl-d14-s101",
+        "proposer": "14.5b-def prep, ARCHITECTURE_IMPLEMENTATION.md",
+        "rationale": "Pre-registered before launch. Seeds 131-135 are paired control then defender. Seeds 122-126 stay reserved for 14.3c. This study is exploratory. The scored checkpoint is the final 99614720. No launch until Henry's go.",
+        "overrides": {
+          "env.delay": "14",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "base.seed": "133",
+          "train.total_timesteps": "100000000",
+          "selfplay.pfsp_p": "2",
+          "train.init_run": "s41c-ctl-d14-s101@99614720"
+        }
+      }
+    },
+    {
+      "id": "s45d-ctl-d14-s134",
+      "wall_clock_s": 10800,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "14",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "base.seed": "134",
+        "train.total_timesteps": "100000000",
+        "selfplay.pfsp_p": "2",
+        "train.init_run": "s41c-ctl-d14-s101@99614720"
+      },
+      "proposal": {
+        "hypothesis": "14.5b defender control, seed 134: s41c's delay-14 recipe continued from s41c-ctl-d14-s101@99614720 for 99,614,720 steps, with resets off.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s41c-ctl-d14-s101"
+        },
+        "parent": "s41c-ctl-d14-s101",
+        "proposer": "14.5b-def prep, ARCHITECTURE_IMPLEMENTATION.md",
+        "rationale": "Pre-registered before launch. Seeds 131-135 are paired control then defender. Seeds 122-126 stay reserved for 14.3c. This study is exploratory. The scored checkpoint is the final 99614720. No launch until Henry's go.",
+        "overrides": {
+          "env.delay": "14",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "base.seed": "134",
+          "train.total_timesteps": "100000000",
+          "selfplay.pfsp_p": "2",
+          "train.init_run": "s41c-ctl-d14-s101@99614720"
+        }
+      }
+    },
+    {
+      "id": "s45e-ctl-d14-s135",
+      "wall_clock_s": 10800,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "14",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "base.seed": "135",
+        "train.total_timesteps": "100000000",
+        "selfplay.pfsp_p": "2",
+        "train.init_run": "s41c-ctl-d14-s101@99614720"
+      },
+      "proposal": {
+        "hypothesis": "14.5b defender control, seed 135: s41c's delay-14 recipe continued from s41c-ctl-d14-s101@99614720 for 99,614,720 steps, with resets off.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s41c-ctl-d14-s101"
+        },
+        "parent": "s41c-ctl-d14-s101",
+        "proposer": "14.5b-def prep, ARCHITECTURE_IMPLEMENTATION.md",
+        "rationale": "Pre-registered before launch. Seeds 131-135 are paired control then defender. Seeds 122-126 stay reserved for 14.3c. This study is exploratory. The scored checkpoint is the final 99614720. No launch until Henry's go.",
+        "overrides": {
+          "env.delay": "14",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "base.seed": "135",
+          "train.total_timesteps": "100000000",
+          "selfplay.pfsp_p": "2",
+          "train.init_run": "s41c-ctl-d14-s101@99614720"
+        }
+      }
+    },
+    {
+      "id": "s45f-def-d14-s131",
+      "wall_clock_s": 10800,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "14",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "base.seed": "131",
+        "train.total_timesteps": "100000000",
+        "selfplay.pfsp_p": "2",
+        "train.init_run": "s41c-ctl-d14-s101@99614720",
+        "selfplay.population_runs": "s32-exp-ship-s94@99614720,s40a2-exp-picksearch-frompick-s99@99614720",
+        "selfplay.population_share": "0.25"
+      },
+      "proposal": {
+        "hypothesis": "14.5b defender, seed 131: the same continuation with population share 0.25 on s32 and s40a2. The primary contrast is this arm minus its paired control on searched M.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s45a-ctl-d14-s131"
+        },
+        "parent": "s41c-ctl-d14-s101",
+        "proposer": "14.5b-def prep, ARCHITECTURE_IMPLEMENTATION.md",
+        "rationale": "Pre-registered before launch. Seeds 131-135 are paired control then defender. Seeds 122-126 stay reserved for 14.3c. This study is exploratory. The scored checkpoint is the final 99614720. No launch until Henry's go.",
+        "overrides": {
+          "env.delay": "14",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "base.seed": "131",
+          "train.total_timesteps": "100000000",
+          "selfplay.pfsp_p": "2",
+          "train.init_run": "s41c-ctl-d14-s101@99614720",
+          "selfplay.population_runs": "s32-exp-ship-s94@99614720,s40a2-exp-picksearch-frompick-s99@99614720",
+          "selfplay.population_share": "0.25"
+        }
+      }
+    },
+    {
+      "id": "s45g-def-d14-s132",
+      "wall_clock_s": 10800,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "14",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "base.seed": "132",
+        "train.total_timesteps": "100000000",
+        "selfplay.pfsp_p": "2",
+        "train.init_run": "s41c-ctl-d14-s101@99614720",
+        "selfplay.population_runs": "s32-exp-ship-s94@99614720,s40a2-exp-picksearch-frompick-s99@99614720",
+        "selfplay.population_share": "0.25"
+      },
+      "proposal": {
+        "hypothesis": "14.5b defender, seed 132: the same continuation with population share 0.25 on s32 and s40a2. The primary contrast is this arm minus its paired control on searched M.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s45b-ctl-d14-s132"
+        },
+        "parent": "s41c-ctl-d14-s101",
+        "proposer": "14.5b-def prep, ARCHITECTURE_IMPLEMENTATION.md",
+        "rationale": "Pre-registered before launch. Seeds 131-135 are paired control then defender. Seeds 122-126 stay reserved for 14.3c. This study is exploratory. The scored checkpoint is the final 99614720. No launch until Henry's go.",
+        "overrides": {
+          "env.delay": "14",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "base.seed": "132",
+          "train.total_timesteps": "100000000",
+          "selfplay.pfsp_p": "2",
+          "train.init_run": "s41c-ctl-d14-s101@99614720",
+          "selfplay.population_runs": "s32-exp-ship-s94@99614720,s40a2-exp-picksearch-frompick-s99@99614720",
+          "selfplay.population_share": "0.25"
+        }
+      }
+    },
+    {
+      "id": "s45h-def-d14-s133",
+      "wall_clock_s": 10800,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "14",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "base.seed": "133",
+        "train.total_timesteps": "100000000",
+        "selfplay.pfsp_p": "2",
+        "train.init_run": "s41c-ctl-d14-s101@99614720",
+        "selfplay.population_runs": "s32-exp-ship-s94@99614720,s40a2-exp-picksearch-frompick-s99@99614720",
+        "selfplay.population_share": "0.25"
+      },
+      "proposal": {
+        "hypothesis": "14.5b defender, seed 133: the same continuation with population share 0.25 on s32 and s40a2. The primary contrast is this arm minus its paired control on searched M.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s45c-ctl-d14-s133"
+        },
+        "parent": "s41c-ctl-d14-s101",
+        "proposer": "14.5b-def prep, ARCHITECTURE_IMPLEMENTATION.md",
+        "rationale": "Pre-registered before launch. Seeds 131-135 are paired control then defender. Seeds 122-126 stay reserved for 14.3c. This study is exploratory. The scored checkpoint is the final 99614720. No launch until Henry's go.",
+        "overrides": {
+          "env.delay": "14",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "base.seed": "133",
+          "train.total_timesteps": "100000000",
+          "selfplay.pfsp_p": "2",
+          "train.init_run": "s41c-ctl-d14-s101@99614720",
+          "selfplay.population_runs": "s32-exp-ship-s94@99614720,s40a2-exp-picksearch-frompick-s99@99614720",
+          "selfplay.population_share": "0.25"
+        }
+      }
+    },
+    {
+      "id": "s45i-def-d14-s134",
+      "wall_clock_s": 10800,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "14",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "base.seed": "134",
+        "train.total_timesteps": "100000000",
+        "selfplay.pfsp_p": "2",
+        "train.init_run": "s41c-ctl-d14-s101@99614720",
+        "selfplay.population_runs": "s32-exp-ship-s94@99614720,s40a2-exp-picksearch-frompick-s99@99614720",
+        "selfplay.population_share": "0.25"
+      },
+      "proposal": {
+        "hypothesis": "14.5b defender, seed 134: the same continuation with population share 0.25 on s32 and s40a2. The primary contrast is this arm minus its paired control on searched M.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s45d-ctl-d14-s134"
+        },
+        "parent": "s41c-ctl-d14-s101",
+        "proposer": "14.5b-def prep, ARCHITECTURE_IMPLEMENTATION.md",
+        "rationale": "Pre-registered before launch. Seeds 131-135 are paired control then defender. Seeds 122-126 stay reserved for 14.3c. This study is exploratory. The scored checkpoint is the final 99614720. No launch until Henry's go.",
+        "overrides": {
+          "env.delay": "14",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "base.seed": "134",
+          "train.total_timesteps": "100000000",
+          "selfplay.pfsp_p": "2",
+          "train.init_run": "s41c-ctl-d14-s101@99614720",
+          "selfplay.population_runs": "s32-exp-ship-s94@99614720,s40a2-exp-picksearch-frompick-s99@99614720",
+          "selfplay.population_share": "0.25"
+        }
+      }
+    },
+    {
+      "id": "s45j-def-d14-s135",
+      "wall_clock_s": 10800,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "14",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "base.seed": "135",
+        "train.total_timesteps": "100000000",
+        "selfplay.pfsp_p": "2",
+        "train.init_run": "s41c-ctl-d14-s101@99614720",
+        "selfplay.population_runs": "s32-exp-ship-s94@99614720,s40a2-exp-picksearch-frompick-s99@99614720",
+        "selfplay.population_share": "0.25"
+      },
+      "proposal": {
+        "hypothesis": "14.5b defender, seed 135: the same continuation with population share 0.25 on s32 and s40a2. The primary contrast is this arm minus its paired control on searched M.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s45e-ctl-d14-s135"
+        },
+        "parent": "s41c-ctl-d14-s101",
+        "proposer": "14.5b-def prep, ARCHITECTURE_IMPLEMENTATION.md",
+        "rationale": "Pre-registered before launch. Seeds 131-135 are paired control then defender. Seeds 122-126 stay reserved for 14.3c. This study is exploratory. The scored checkpoint is the final 99614720. No launch until Henry's go.",
+        "overrides": {
+          "env.delay": "14",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "base.seed": "135",
+          "train.total_timesteps": "100000000",
+          "selfplay.pfsp_p": "2",
+          "train.init_run": "s41c-ctl-d14-s101@99614720",
+          "selfplay.population_runs": "s32-exp-ship-s94@99614720,s40a2-exp-picksearch-frompick-s99@99614720",
+          "selfplay.population_share": "0.25"
+        }
+      }
+    }
+  ]
+}

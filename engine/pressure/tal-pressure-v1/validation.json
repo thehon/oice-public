@@ -1,0 +1,230 @@
+{
+  "combinations": [
+    {
+      "id": 31,
+      "params": {
+        "follow": "STAND_F_D_DFB",
+        "opener": "CROUCH_A",
+        "p_guard": 0.5,
+        "p_wait": 0.0,
+        "range": 220
+      },
+      "style": "poke"
+    },
+    {
+      "id": 57,
+      "params": {
+        "follow": "STAND_D_DB_BB",
+        "opener": "CROUCH_B",
+        "p_guard": 0.5,
+        "p_wait": 0.25,
+        "range": 220
+      },
+      "style": "poke"
+    },
+    {
+      "id": 28,
+      "params": {
+        "follow": "STAND_F_D_DFB",
+        "opener": "CROUCH_A",
+        "p_guard": 0.0,
+        "p_wait": 0.25,
+        "range": 170
+      },
+      "style": "poke"
+    },
+    {
+      "id": 11,
+      "params": {
+        "follow": "STAND_F_D_DFB",
+        "opener": "STAND_B",
+        "p_guard": 0.5,
+        "p_wait": 0.0,
+        "range": 170
+      },
+      "style": "poke"
+    },
+    {
+      "id": 21,
+      "params": {
+        "follow": "STAND_D_DB_BB",
+        "opener": "STAND_B",
+        "p_guard": 0.5,
+        "p_wait": 0.25,
+        "range": 170
+      },
+      "style": "poke"
+    },
+    {
+      "id": 23,
+      "params": {
+        "follow": "STAND_D_DB_BB",
+        "opener": "STAND_B",
+        "p_guard": 0.5,
+        "p_wait": 0.0,
+        "range": 220
+      },
+      "style": "poke"
+    },
+    {
+      "id": 34,
+      "params": {
+        "follow": "STAND_D_DB_BB",
+        "opener": "CROUCH_A",
+        "p_guard": 0.0,
+        "p_wait": 0.0,
+        "range": 170
+      },
+      "style": "poke"
+    },
+    {
+      "id": 43,
+      "params": {
+        "follow": "STAND_F_D_DFB",
+        "opener": "CROUCH_B",
+        "p_guard": 0.5,
+        "p_wait": 0.0,
+        "range": 170
+      },
+      "style": "poke"
+    },
+    {
+      "id": 50,
+      "params": {
+        "follow": "STAND_D_DB_BB",
+        "opener": "CROUCH_B",
+        "p_guard": 0.0,
+        "p_wait": 0.0,
+        "range": 170
+      },
+      "style": "poke"
+    },
+    {
+      "id": 48,
+      "params": {
+        "follow": "STAND_F_D_DFB",
+        "opener": "CROUCH_B",
+        "p_guard": 0.0,
+        "p_wait": 0.25,
+        "range": 220
+      },
+      "style": "poke"
+    },
+    {
+      "id": 20,
+      "params": {
+        "follow": "STAND_D_DB_BB",
+        "opener": "STAND_B",
+        "p_guard": 0.0,
+        "p_wait": 0.25,
+        "range": 170
+      },
+      "style": "poke"
+    },
+    {
+      "id": 27,
+      "params": {
+        "follow": "STAND_F_D_DFB",
+        "opener": "CROUCH_A",
+        "p_guard": 0.5,
+        "p_wait": 0.0,
+        "range": 170
+      },
+      "style": "poke"
+    },
+    {
+      "id": 63,
+      "params": {
+        "air": "AIR_DB",
+        "air_delay": 1,
+        "jump_range": [
+          260,
+          340
+        ],
+        "p_back": 0.3
+      },
+      "style": "jump"
+    },
+    {
+      "id": 65,
+      "params": {
+        "air": "AIR_DB",
+        "air_delay": 2,
+        "jump_range": [
+          260,
+          340
+        ],
+        "p_back": 0.3
+      },
+      "style": "jump"
+    },
+    {
+      "id": 67,
+      "params": {
+        "air": "AIR_B",
+        "air_delay": 1,
+        "jump_range": [
+          320,
+          400
+        ],
+        "p_back": 0.3
+      },
+      "style": "jump"
+    },
+    {
+      "id": 66,
+      "params": {
+        "air": "AIR_B",
+        "air_delay": 1,
+        "jump_range": [
+          320,
+          400
+        ],
+        "p_back": 0.0
+      },
+      "style": "jump"
+    },
+    {
+      "id": 76,
+      "params": {
+        "hold_range": 280,
+        "margin": 14,
+        "punish": "STAND_FB"
+      },
+      "style": "whiff"
+    },
+    {
+      "id": 80,
+      "params": {
+        "hold_range": 330,
+        "margin": 14,
+        "punish": "STAND_FB"
+      },
+      "style": "whiff"
+    },
+    {
+      "id": 88,
+      "params": {
+        "guard_decisions": 4,
+        "throw_prob": 0.3,
+        "throw_window": 200
+      },
+      "style": "throw"
+    },
+    {
+      "id": 83,
+      "params": {
+        "guard_decisions": 2,
+        "throw_prob": 0.6,
+        "throw_window": 150
+      },
+      "style": "throw"
+    }
+  ],
+  "prefix": "tal-pressure-v1-expensive:",
+  "sha256": "a3a6e8cae91149af810ceab2bccbca2e2c158e31b18a1922a76a9f271b16fb8a",
+  "split": "validation",
+  "status": "superseded",
+  "superseded_by": "tal-pressure-v2",
+  "version": "tal-pressure-v1"
+}

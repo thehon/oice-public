@@ -1,0 +1,44 @@
+{
+  "base_commit": "09e252220965c11e34f840887eb134d904c9095e",
+  "arms": [
+    {
+      "id": "f7-17a-hp1",
+      "overrides": {
+        "env.hp_shaping": "1.0",
+        "train.total_timesteps": "65536"
+      },
+      "proposal": {
+        "hypothesis": "Dense HP reward, at a reduced step count, increases M(8) against the committed 1B run.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "f7-run"
+        },
+        "parent": "F7-002",
+        "proposer": "sweep-driver",
+        "rationale": "Part D arm A, replayed by Task 17a at 65536 steps so the driver can collect it. The extra timestep override keeps the hash off the judged 100M arm."
+      }
+    },
+    {
+      "id": "f7-17a-lam99",
+      "overrides": {
+        "env.hp_shaping": "1.0",
+        "train.gae_lambda": "0.99",
+        "train.total_timesteps": "65536"
+      },
+      "proposal": {
+        "hypothesis": "Dense HP reward and gae_lambda 0.99, at a reduced step count, increase M(8) against the committed 1B run.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "f7-run"
+        },
+        "parent": "F7-002",
+        "proposer": "sweep-driver",
+        "rationale": "Part D arm B, replayed by Task 17a at 65536 steps. Same prediction as f7-abl-hp1-lam99, different budget, so it is not a silent duplicate."
+      }
+    }
+  ]
+}

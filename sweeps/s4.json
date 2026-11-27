@@ -1,0 +1,198 @@
+{
+  "note": "ARCHITECTURE_IMPLEMENTATION.md Stage 4, Task 4.2. Seven 100M arms at delay 8 on observation v3. decision_mask 1 on seeds 73, 75, 76, 77, 78. Mask-off controls: s3-obsv3-d8-s{73,75,76}, already judged, plus s4-v3ref-d8-s{77,78} here. Each control runs before its mask-on twin. No match step. Not launched until Henry says go.",
+  "base_commit": "cb9eb5b8c59c452df4933f02b680eb93d2fa3965",
+  "arms": [
+    {
+      "id": "s4-dmask-d8-s73",
+      "wall_clock_s": 860,
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "base.seed": "73",
+        "env.decision_mask": "1"
+      },
+      "proposal": {
+        "hypothesis": "Forcing neutral on the three frames in four that the game ignores (decision_mask 1) removes actor noise from those frames and lifts seed 73's rung-8 margin above the same seed's mask-off observation-v3 run.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s3-obsv3-d8-s73"
+        },
+        "parent": "s3-obsv3-d8-s73",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Task 4.2",
+        "rationale": "Stage 4, Task 4.2. The same overrides as s3-obsv3-d8-s73 (delay 8, 100M, observation v3, the corrected contract, the committed pool), plus env.decision_mask 1. The mask-off default is byte-identical (WM_UNCHANGED, wrapper-diff), so s3-obsv3-d8-s73 is the matched control. Primary: rung 8 M, both seats, with the seed as the unit, over five seeds. Secondary (recorded, not gating): decision_policy_entropy, decision_top_prob, episode length, training throughput from the console. Rule from the plan: neutral or better with no meaningful throughput loss makes it the default; worse keeps it off. Seeds 75 and 76 are near the STRIKE ceiling on rung 8 (W 0.97), so most of the room is on seed 73 and the new seeds.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "base.seed": "73",
+          "env.decision_mask": "1"
+        }
+      }
+    },
+    {
+      "id": "s4-dmask-d8-s75",
+      "wall_clock_s": 860,
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "base.seed": "75",
+        "env.decision_mask": "1"
+      },
+      "proposal": {
+        "hypothesis": "Forcing neutral on the three frames in four that the game ignores (decision_mask 1) removes actor noise from those frames and lifts seed 75's rung-8 margin above the same seed's mask-off observation-v3 run.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s3-obsv3-d8-s75"
+        },
+        "parent": "s3-obsv3-d8-s75",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Task 4.2",
+        "rationale": "Stage 4, Task 4.2. The same overrides as s3-obsv3-d8-s75 (delay 8, 100M, observation v3, the corrected contract, the committed pool), plus env.decision_mask 1. The mask-off default is byte-identical (WM_UNCHANGED, wrapper-diff), so s3-obsv3-d8-s75 is the matched control. Primary: rung 8 M, both seats, with the seed as the unit, over five seeds. Secondary (recorded, not gating): decision_policy_entropy, decision_top_prob, episode length, training throughput from the console. Rule from the plan: neutral or better with no meaningful throughput loss makes it the default; worse keeps it off. Seeds 75 and 76 are near the STRIKE ceiling on rung 8 (W 0.97), so most of the room is on seed 73 and the new seeds.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "base.seed": "75",
+          "env.decision_mask": "1"
+        }
+      }
+    },
+    {
+      "id": "s4-dmask-d8-s76",
+      "wall_clock_s": 860,
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "base.seed": "76",
+        "env.decision_mask": "1"
+      },
+      "proposal": {
+        "hypothesis": "Forcing neutral on the three frames in four that the game ignores (decision_mask 1) removes actor noise from those frames and lifts seed 76's rung-8 margin above the same seed's mask-off observation-v3 run.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s3-obsv3-d8-s76"
+        },
+        "parent": "s3-obsv3-d8-s76",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Task 4.2",
+        "rationale": "Stage 4, Task 4.2. The same overrides as s3-obsv3-d8-s76 (delay 8, 100M, observation v3, the corrected contract, the committed pool), plus env.decision_mask 1. The mask-off default is byte-identical (WM_UNCHANGED, wrapper-diff), so s3-obsv3-d8-s76 is the matched control. Primary: rung 8 M, both seats, with the seed as the unit, over five seeds. Secondary (recorded, not gating): decision_policy_entropy, decision_top_prob, episode length, training throughput from the console. Rule from the plan: neutral or better with no meaningful throughput loss makes it the default; worse keeps it off. Seeds 75 and 76 are near the STRIKE ceiling on rung 8 (W 0.97), so most of the room is on seed 73 and the new seeds.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "base.seed": "76",
+          "env.decision_mask": "1"
+        }
+      }
+    },
+    {
+      "id": "s4-v3ref-d8-s77",
+      "wall_clock_s": 860,
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "base.seed": "77"
+      },
+      "proposal": {
+        "hypothesis": "Control. Seed 77 of the observation-v3 reference settings with the mask off, the matched twin for s4-dmask-d8-s77.",
+        "predicts": {
+          "metric": "W",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "uniform-random"
+        },
+        "parent": "s3-obsv3-d8-s73",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Task 4.2",
+        "rationale": "Stage 4, Task 4.2 control. The same overrides as s3-obsv3-d8-s73 with base.seed 77. It extends the mask-off group from three seeds to five, because Task 3.4's three-seed group test had almost no power. The prediction is only the sanity check against uniform random; this arm exists to be compared against.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "base.seed": "77"
+        }
+      }
+    },
+    {
+      "id": "s4-dmask-d8-s77",
+      "wall_clock_s": 860,
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "base.seed": "77",
+        "env.decision_mask": "1"
+      },
+      "proposal": {
+        "hypothesis": "Forcing neutral on the three frames in four that the game ignores (decision_mask 1) removes actor noise from those frames and lifts seed 77's rung-8 margin above the same seed's mask-off observation-v3 run.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s4-v3ref-d8-s77"
+        },
+        "parent": "s4-v3ref-d8-s77",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Task 4.2",
+        "rationale": "Stage 4, Task 4.2. The same overrides as s4-v3ref-d8-s77 (delay 8, 100M, observation v3, the corrected contract, the committed pool), plus env.decision_mask 1. The mask-off default is byte-identical (WM_UNCHANGED, wrapper-diff), so s4-v3ref-d8-s77 is the matched control. Primary: rung 8 M, both seats, with the seed as the unit, over five seeds. Secondary (recorded, not gating): decision_policy_entropy, decision_top_prob, episode length, training throughput from the console. Rule from the plan: neutral or better with no meaningful throughput loss makes it the default; worse keeps it off. Seeds 75 and 76 are near the STRIKE ceiling on rung 8 (W 0.97), so most of the room is on seed 73 and the new seeds.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "base.seed": "77",
+          "env.decision_mask": "1"
+        }
+      }
+    },
+    {
+      "id": "s4-v3ref-d8-s78",
+      "wall_clock_s": 860,
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "base.seed": "78"
+      },
+      "proposal": {
+        "hypothesis": "Control. Seed 78 of the observation-v3 reference settings with the mask off, the matched twin for s4-dmask-d8-s78.",
+        "predicts": {
+          "metric": "W",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "uniform-random"
+        },
+        "parent": "s3-obsv3-d8-s73",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Task 4.2",
+        "rationale": "Stage 4, Task 4.2 control. The same overrides as s3-obsv3-d8-s73 with base.seed 78. It extends the mask-off group from three seeds to five, because Task 3.4's three-seed group test had almost no power. The prediction is only the sanity check against uniform random; this arm exists to be compared against.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "base.seed": "78"
+        }
+      }
+    },
+    {
+      "id": "s4-dmask-d8-s78",
+      "wall_clock_s": 860,
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "base.seed": "78",
+        "env.decision_mask": "1"
+      },
+      "proposal": {
+        "hypothesis": "Forcing neutral on the three frames in four that the game ignores (decision_mask 1) removes actor noise from those frames and lifts seed 78's rung-8 margin above the same seed's mask-off observation-v3 run.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s4-v3ref-d8-s78"
+        },
+        "parent": "s4-v3ref-d8-s78",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Task 4.2",
+        "rationale": "Stage 4, Task 4.2. The same overrides as s4-v3ref-d8-s78 (delay 8, 100M, observation v3, the corrected contract, the committed pool), plus env.decision_mask 1. The mask-off default is byte-identical (WM_UNCHANGED, wrapper-diff), so s4-v3ref-d8-s78 is the matched control. Primary: rung 8 M, both seats, with the seed as the unit, over five seeds. Secondary (recorded, not gating): decision_policy_entropy, decision_top_prob, episode length, training throughput from the console. Rule from the plan: neutral or better with no meaningful throughput loss makes it the default; worse keeps it off. Seeds 75 and 76 are near the STRIKE ceiling on rung 8 (W 0.97), so most of the room is on seed 73 and the new seeds.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "base.seed": "78",
+          "env.decision_mask": "1"
+        }
+      }
+    }
+  ]
+}

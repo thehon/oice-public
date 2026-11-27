@@ -1,0 +1,186 @@
+{
+  "note": "Stage 8 Task 8.4 screen (h512): hidden 512 with the linear encoder on the cheap recipe, seeds 73, 75, 76, 77, 78, fast ladder, panel v4, gated against the ent3e4 group. Launch approved by Henry 2026-10-12.",
+  "base_commit": "21b84de0a580e090560b9f12de60ec69b19177c5",
+  "arms": [
+    {
+      "id": "s22-h512-d8-s73",
+      "wall_clock_s": 5400,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "base.seed": "73",
+        "train.ent_coef": "0.0003",
+        "policy.hidden_size": "512"
+      },
+      "proposal": {
+        "hypothesis": "Learner capacity is a bottleneck: the cheap recipe (s10 + ent3e4, frozen pool, 100M) with hidden 512 with the linear encoder lifts held-out panel v4 M and keeps rung 8 M over s16-ent3e4-d8-s73.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s16-ent3e4-d8-s73"
+        },
+        "parent": "s16-ent3e4-d8-s73",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Task 8.4",
+        "rationale": "Task 8.4 screen: five seeds per architecture against the ent3e4 group on the two Stage 7 primaries; prediction mlp512 passes and beats mlp and h512. Frozen anchors stay linear 256 (Task 8.3).",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "base.seed": "73",
+          "train.ent_coef": "0.0003",
+          "policy.hidden_size": "512"
+        }
+      }
+    },
+    {
+      "id": "s22-h512-d8-s75",
+      "wall_clock_s": 5400,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "base.seed": "75",
+        "train.ent_coef": "0.0003",
+        "policy.hidden_size": "512"
+      },
+      "proposal": {
+        "hypothesis": "Learner capacity is a bottleneck: the cheap recipe (s10 + ent3e4, frozen pool, 100M) with hidden 512 with the linear encoder lifts held-out panel v4 M and keeps rung 8 M over s15-ent3e4-d8-s75.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s15-ent3e4-d8-s75"
+        },
+        "parent": "s15-ent3e4-d8-s75",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Task 8.4",
+        "rationale": "Task 8.4 screen: five seeds per architecture against the ent3e4 group on the two Stage 7 primaries; prediction mlp512 passes and beats mlp and h512. Frozen anchors stay linear 256 (Task 8.3).",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "base.seed": "75",
+          "train.ent_coef": "0.0003",
+          "policy.hidden_size": "512"
+        }
+      }
+    },
+    {
+      "id": "s22-h512-d8-s76",
+      "wall_clock_s": 5400,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "base.seed": "76",
+        "train.ent_coef": "0.0003",
+        "policy.hidden_size": "512"
+      },
+      "proposal": {
+        "hypothesis": "Learner capacity is a bottleneck: the cheap recipe (s10 + ent3e4, frozen pool, 100M) with hidden 512 with the linear encoder lifts held-out panel v4 M and keeps rung 8 M over s15-ent3e4-d8-s76.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s15-ent3e4-d8-s76"
+        },
+        "parent": "s15-ent3e4-d8-s76",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Task 8.4",
+        "rationale": "Task 8.4 screen: five seeds per architecture against the ent3e4 group on the two Stage 7 primaries; prediction mlp512 passes and beats mlp and h512. Frozen anchors stay linear 256 (Task 8.3).",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "base.seed": "76",
+          "train.ent_coef": "0.0003",
+          "policy.hidden_size": "512"
+        }
+      }
+    },
+    {
+      "id": "s22-h512-d8-s77",
+      "wall_clock_s": 5400,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "base.seed": "77",
+        "train.ent_coef": "0.0003",
+        "policy.hidden_size": "512"
+      },
+      "proposal": {
+        "hypothesis": "Learner capacity is a bottleneck: the cheap recipe (s10 + ent3e4, frozen pool, 100M) with hidden 512 with the linear encoder lifts held-out panel v4 M and keeps rung 8 M over s15-ent3e4-d8-s77.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s15-ent3e4-d8-s77"
+        },
+        "parent": "s15-ent3e4-d8-s77",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Task 8.4",
+        "rationale": "Task 8.4 screen: five seeds per architecture against the ent3e4 group on the two Stage 7 primaries; prediction mlp512 passes and beats mlp and h512. Frozen anchors stay linear 256 (Task 8.3).",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "base.seed": "77",
+          "train.ent_coef": "0.0003",
+          "policy.hidden_size": "512"
+        }
+      }
+    },
+    {
+      "id": "s22-h512-d8-s78",
+      "wall_clock_s": 5400,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "base.seed": "78",
+        "train.ent_coef": "0.0003",
+        "policy.hidden_size": "512"
+      },
+      "proposal": {
+        "hypothesis": "Learner capacity is a bottleneck: the cheap recipe (s10 + ent3e4, frozen pool, 100M) with hidden 512 with the linear encoder lifts held-out panel v4 M and keeps rung 8 M over s16-ent3e4-d8-s78.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s16-ent3e4-d8-s78"
+        },
+        "parent": "s16-ent3e4-d8-s78",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Task 8.4",
+        "rationale": "Task 8.4 screen: five seeds per architecture against the ent3e4 group on the two Stage 7 primaries; prediction mlp512 passes and beats mlp and h512. Frozen anchors stay linear 256 (Task 8.3).",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "base.seed": "78",
+          "train.ent_coef": "0.0003",
+          "policy.hidden_size": "512"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,86 @@
+{
+  "note": "ARCHITECTURE_IMPLEMENTATION.md 12.4d. Delay replication, seed 97: s37's arm at delay 14 and at delay 8, nothing else changed. One box, both arms. Henry's go 2026-10-30.",
+  "base_commit": "67499fced9fd6c3253157bb0d9ef73632ce99265",
+  "arms": [
+    {
+      "id": "s38b-d14-s97",
+      "wall_clock_s": 21600,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "14",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_run": "s23-gen2-d8-s77@299892736",
+        "train.ent_coef": "0.0003",
+        "base.checkpoint_interval": "10",
+        "train.total_timesteps": "100000000",
+        "base.seed": "97",
+        "train.init_run": "s23-gen2-d8-s77@299892736",
+        "vec.num_threads": "auto"
+      },
+      "proposal": {
+        "hypothesis": "12.4d delay replication, seed 97, delay 14: s37's recipe (warm start from the ship s23-gen2-d8-s77 @ 299892736, 100M steps, every env against the frozen plain ship, seats alternating) at delay 14. Paired with the other delay at the same seed on the same box; training at the deployment delay 14 is predicted to raise the plain panel v4 mean over delay 8.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "decrease",
+          "vs": "s23-gen2-d8-s77"
+        },
+        "parent": "s23-gen2-d8-s77",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md 12.4d (delay replication), Henry's go 2026-10-30",
+        "rationale": "Pre-registered in ARCHITECTURE_IMPLEMENTATION 12.4d before the runs. Per seed, the panel v4 mean (average of the two seats, all v4 members) of the delay-14 arm minus the delay-8 arm. Replicates if all three differences (seeds 96-98) are positive and their mean is at least +100. s37/s32 are context only (seeds differ).",
+        "overrides": {
+          "env.delay": "14",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_run": "s23-gen2-d8-s77@299892736",
+          "train.ent_coef": "0.0003",
+          "base.checkpoint_interval": "10",
+          "train.total_timesteps": "100000000",
+          "base.seed": "97",
+          "train.init_run": "s23-gen2-d8-s77@299892736",
+          "vec.num_threads": "auto"
+        }
+      }
+    },
+    {
+      "id": "s38b-d8-s97",
+      "wall_clock_s": 21600,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_run": "s23-gen2-d8-s77@299892736",
+        "train.ent_coef": "0.0003",
+        "base.checkpoint_interval": "10",
+        "train.total_timesteps": "100000000",
+        "base.seed": "97",
+        "train.init_run": "s23-gen2-d8-s77@299892736",
+        "vec.num_threads": "auto"
+      },
+      "proposal": {
+        "hypothesis": "12.4d delay replication, seed 97, delay 8: s37's recipe (warm start from the ship s23-gen2-d8-s77 @ 299892736, 100M steps, every env against the frozen plain ship, seats alternating) at delay 8. Paired with the other delay at the same seed on the same box; training at the deployment delay 14 is predicted to raise the plain panel v4 mean over delay 8.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "decrease",
+          "vs": "s23-gen2-d8-s77"
+        },
+        "parent": "s23-gen2-d8-s77",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md 12.4d (delay replication), Henry's go 2026-10-30",
+        "rationale": "Pre-registered in ARCHITECTURE_IMPLEMENTATION 12.4d before the runs. Per seed, the panel v4 mean (average of the two seats, all v4 members) of the delay-14 arm minus the delay-8 arm. Replicates if all three differences (seeds 96-98) are positive and their mean is at least +100. s37/s32 are context only (seeds differ).",
+        "overrides": {
+          "env.delay": "8",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_run": "s23-gen2-d8-s77@299892736",
+          "train.ent_coef": "0.0003",
+          "base.checkpoint_interval": "10",
+          "train.total_timesteps": "100000000",
+          "base.seed": "97",
+          "train.init_run": "s23-gen2-d8-s77@299892736",
+          "vec.num_threads": "auto"
+        }
+      }
+    }
+  ]
+}

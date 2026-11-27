@@ -1,0 +1,168 @@
+{
+  "note": "The seed fork, on Henry's go 2026-09-30. Six more seeds of delay 8 at 100M (nine with 73, 74, 75), each laddered on the box after it trains and adopted here at frame cadence. Training is minutes per arm; the ladder is about 30 to 45 minutes on the box the chooser rents. wall_clock_s is training only.",
+  "base_commit": "21ad5b3a216b8b32de246e3a52f0ddace3bb5e7e",
+  "arms": [
+    {
+      "id": "f7-seeds-s76",
+      "wall_clock_s": 860,
+      "overrides": {
+        "env.delay": "8",
+        "base.seed": "76",
+        "train.total_timesteps": "100000000"
+      },
+      "proposal": {
+        "hypothesis": "Delay 8 at 100M on seed 76 learns: its rung-8 margin increases against the shakedown that did not learn. With seeds 73, 74 and 75 it measures how often a run lands in the low basin and whether the training record at 100M sorts the basins.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "f7-shakedown"
+        },
+        "parent": "f7-11-d8",
+        "replication": true,
+        "proposer": "claude-fable-5.1, on Henry's go",
+        "rationale": "The seed fork (FINDINGS, Step 4): seeds 73 and 75 agree to about 30 HP, seed 74 sits about 400 HP lower on every qualifying rung, and the training record at 100M (entropy_in_range 3.55 against 3.41-3.42, bot_eval_mean_perf 0.87 against 0.95) said so before any ladder ran. Every arm in the record sorts into the same two groups, including the 100M control and both 1B runs, so the basin is the first-order variable and nothing measured so far separates the delay, the pool or the budget from it. Six more seeds of the best-known config, delay 8 at 100M, give nine in all: enough to say how often a run lands low and to check the training-record sort against the ladder. The number this arm exists for is compare.py against eval/reports/f7-cadence/f7-11-d8/ and against the other seeds, family of 180. Same overrides as f7-s4-d8-s74 except the seed.",
+        "overrides": {
+          "env.delay": "8",
+          "base.seed": "76",
+          "train.total_timesteps": "100000000"
+        }
+      }
+    },
+    {
+      "id": "f7-seeds-s77",
+      "wall_clock_s": 860,
+      "overrides": {
+        "env.delay": "8",
+        "base.seed": "77",
+        "train.total_timesteps": "100000000"
+      },
+      "proposal": {
+        "hypothesis": "Delay 8 at 100M on seed 77 learns: its rung-8 margin increases against the shakedown that did not learn. With seeds 73, 74 and 75 it measures how often a run lands in the low basin and whether the training record at 100M sorts the basins.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "f7-shakedown"
+        },
+        "parent": "f7-11-d8",
+        "replication": true,
+        "proposer": "claude-fable-5.1, on Henry's go",
+        "rationale": "The seed fork (FINDINGS, Step 4): seeds 73 and 75 agree to about 30 HP, seed 74 sits about 400 HP lower on every qualifying rung, and the training record at 100M (entropy_in_range 3.55 against 3.41-3.42, bot_eval_mean_perf 0.87 against 0.95) said so before any ladder ran. Every arm in the record sorts into the same two groups, including the 100M control and both 1B runs, so the basin is the first-order variable and nothing measured so far separates the delay, the pool or the budget from it. Six more seeds of the best-known config, delay 8 at 100M, give nine in all: enough to say how often a run lands low and to check the training-record sort against the ladder. The number this arm exists for is compare.py against eval/reports/f7-cadence/f7-11-d8/ and against the other seeds, family of 180. Same overrides as f7-s4-d8-s74 except the seed.",
+        "overrides": {
+          "env.delay": "8",
+          "base.seed": "77",
+          "train.total_timesteps": "100000000"
+        }
+      }
+    },
+    {
+      "id": "f7-seeds-s78",
+      "wall_clock_s": 860,
+      "overrides": {
+        "env.delay": "8",
+        "base.seed": "78",
+        "train.total_timesteps": "100000000"
+      },
+      "proposal": {
+        "hypothesis": "Delay 8 at 100M on seed 78 learns: its rung-8 margin increases against the shakedown that did not learn. With seeds 73, 74 and 75 it measures how often a run lands in the low basin and whether the training record at 100M sorts the basins.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "f7-shakedown"
+        },
+        "parent": "f7-11-d8",
+        "replication": true,
+        "proposer": "claude-fable-5.1, on Henry's go",
+        "rationale": "The seed fork (FINDINGS, Step 4): seeds 73 and 75 agree to about 30 HP, seed 74 sits about 400 HP lower on every qualifying rung, and the training record at 100M (entropy_in_range 3.55 against 3.41-3.42, bot_eval_mean_perf 0.87 against 0.95) said so before any ladder ran. Every arm in the record sorts into the same two groups, including the 100M control and both 1B runs, so the basin is the first-order variable and nothing measured so far separates the delay, the pool or the budget from it. Six more seeds of the best-known config, delay 8 at 100M, give nine in all: enough to say how often a run lands low and to check the training-record sort against the ladder. The number this arm exists for is compare.py against eval/reports/f7-cadence/f7-11-d8/ and against the other seeds, family of 180. Same overrides as f7-s4-d8-s74 except the seed.",
+        "overrides": {
+          "env.delay": "8",
+          "base.seed": "78",
+          "train.total_timesteps": "100000000"
+        }
+      }
+    },
+    {
+      "id": "f7-seeds-s79",
+      "wall_clock_s": 860,
+      "overrides": {
+        "env.delay": "8",
+        "base.seed": "79",
+        "train.total_timesteps": "100000000"
+      },
+      "proposal": {
+        "hypothesis": "Delay 8 at 100M on seed 79 learns: its rung-8 margin increases against the shakedown that did not learn. With seeds 73, 74 and 75 it measures how often a run lands in the low basin and whether the training record at 100M sorts the basins.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "f7-shakedown"
+        },
+        "parent": "f7-11-d8",
+        "replication": true,
+        "proposer": "claude-fable-5.1, on Henry's go",
+        "rationale": "The seed fork (FINDINGS, Step 4): seeds 73 and 75 agree to about 30 HP, seed 74 sits about 400 HP lower on every qualifying rung, and the training record at 100M (entropy_in_range 3.55 against 3.41-3.42, bot_eval_mean_perf 0.87 against 0.95) said so before any ladder ran. Every arm in the record sorts into the same two groups, including the 100M control and both 1B runs, so the basin is the first-order variable and nothing measured so far separates the delay, the pool or the budget from it. Six more seeds of the best-known config, delay 8 at 100M, give nine in all: enough to say how often a run lands low and to check the training-record sort against the ladder. The number this arm exists for is compare.py against eval/reports/f7-cadence/f7-11-d8/ and against the other seeds, family of 180. Same overrides as f7-s4-d8-s74 except the seed.",
+        "overrides": {
+          "env.delay": "8",
+          "base.seed": "79",
+          "train.total_timesteps": "100000000"
+        }
+      }
+    },
+    {
+      "id": "f7-seeds-s80",
+      "wall_clock_s": 860,
+      "overrides": {
+        "env.delay": "8",
+        "base.seed": "80",
+        "train.total_timesteps": "100000000"
+      },
+      "proposal": {
+        "hypothesis": "Delay 8 at 100M on seed 80 learns: its rung-8 margin increases against the shakedown that did not learn. With seeds 73, 74 and 75 it measures how often a run lands in the low basin and whether the training record at 100M sorts the basins.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "f7-shakedown"
+        },
+        "parent": "f7-11-d8",
+        "replication": true,
+        "proposer": "claude-fable-5.1, on Henry's go",
+        "rationale": "The seed fork (FINDINGS, Step 4): seeds 73 and 75 agree to about 30 HP, seed 74 sits about 400 HP lower on every qualifying rung, and the training record at 100M (entropy_in_range 3.55 against 3.41-3.42, bot_eval_mean_perf 0.87 against 0.95) said so before any ladder ran. Every arm in the record sorts into the same two groups, including the 100M control and both 1B runs, so the basin is the first-order variable and nothing measured so far separates the delay, the pool or the budget from it. Six more seeds of the best-known config, delay 8 at 100M, give nine in all: enough to say how often a run lands low and to check the training-record sort against the ladder. The number this arm exists for is compare.py against eval/reports/f7-cadence/f7-11-d8/ and against the other seeds, family of 180. Same overrides as f7-s4-d8-s74 except the seed.",
+        "overrides": {
+          "env.delay": "8",
+          "base.seed": "80",
+          "train.total_timesteps": "100000000"
+        }
+      }
+    },
+    {
+      "id": "f7-seeds-s81",
+      "wall_clock_s": 860,
+      "overrides": {
+        "env.delay": "8",
+        "base.seed": "81",
+        "train.total_timesteps": "100000000"
+      },
+      "proposal": {
+        "hypothesis": "Delay 8 at 100M on seed 81 learns: its rung-8 margin increases against the shakedown that did not learn. With seeds 73, 74 and 75 it measures how often a run lands in the low basin and whether the training record at 100M sorts the basins.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "f7-shakedown"
+        },
+        "parent": "f7-11-d8",
+        "replication": true,
+        "proposer": "claude-fable-5.1, on Henry's go",
+        "rationale": "The seed fork (FINDINGS, Step 4): seeds 73 and 75 agree to about 30 HP, seed 74 sits about 400 HP lower on every qualifying rung, and the training record at 100M (entropy_in_range 3.55 against 3.41-3.42, bot_eval_mean_perf 0.87 against 0.95) said so before any ladder ran. Every arm in the record sorts into the same two groups, including the 100M control and both 1B runs, so the basin is the first-order variable and nothing measured so far separates the delay, the pool or the budget from it. Six more seeds of the best-known config, delay 8 at 100M, give nine in all: enough to say how often a run lands low and to check the training-record sort against the ladder. The number this arm exists for is compare.py against eval/reports/f7-cadence/f7-11-d8/ and against the other seeds, family of 180. Same overrides as f7-s4-d8-s74 except the seed.",
+        "overrides": {
+          "env.delay": "8",
+          "base.seed": "81",
+          "train.total_timesteps": "100000000"
+        }
+      }
+    }
+  ]
+}

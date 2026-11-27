@@ -1,0 +1,457 @@
+{
+ "note": "17.1b: learner_rows_only (L) against the ordinary run (K), five paired seeds 1301-1305, 100M continuations of the s41c recipe. No launch until Henry's go; the reviewer sets base_commit and launch_allowed.",
+ "base_commit": "2d63d406785055ee85aa91796e0c7a1813c5cc02",
+ "launch_allowed": false,
+ "arms": [
+  {
+   "id": "s54a-K-d14-s1301",
+   "wall_clock_s": 7200,
+   "panel": "v4",
+   "ladder": "fast",
+   "overrides": {
+    "env.delay": "14",
+    "vec.hist_policy_percent": "1.0",
+    "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+    "train.ent_coef": "0.0003",
+    "selfplay.pool_mode": "grow",
+    "base.checkpoint_interval": "10",
+    "selfplay.opp_timeout_steps": "10000000",
+    "base.seed": "1301",
+    "train.total_timesteps": "100000000",
+    "selfplay.pfsp_p": "2",
+    "train.init_run": "s39d-gen2-d14-s77@299892736"
+   },
+   "proposal": {
+    "hypothesis": "17.1b seed 1301 (K): the s41c matched control with the flag off. Paired by seed with the L arm of seed 1301.",
+    "predicts": {
+     "metric": "M",
+     "rung": 8,
+     "direction": "increase",
+     "vs": "s41c-ctl-d14-s101"
+    },
+    "parent": "s39d-gen2-d14-s77",
+    "proposer": "17.1b prep, ARCHITECTURE_IMPLEMENTATION.md",
+    "rationale": "Pre-registered before launch (17.1b). Equal environment steps and settings: the steps the flag skips are the treatment. Stage 1 by eval/research/17.1/score.py: pooled s43 L - K paired over the five seeds with the paired-t lower bound above 0, EXP1 M not worse than K by more than 50, STAND_D_DB_BB starts per game against s42b+s42c at least 0.8 of K's. No launch until Henry's go.",
+    "overrides": {
+     "env.delay": "14",
+     "vec.hist_policy_percent": "1.0",
+     "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+     "train.ent_coef": "0.0003",
+     "selfplay.pool_mode": "grow",
+     "base.checkpoint_interval": "10",
+     "selfplay.opp_timeout_steps": "10000000",
+     "base.seed": "1301",
+     "train.total_timesteps": "100000000",
+     "selfplay.pfsp_p": "2",
+     "train.init_run": "s39d-gen2-d14-s77@299892736"
+    }
+   }
+  },
+  {
+   "id": "s54b-K-d14-s1302",
+   "wall_clock_s": 7200,
+   "panel": "v4",
+   "ladder": "fast",
+   "overrides": {
+    "env.delay": "14",
+    "vec.hist_policy_percent": "1.0",
+    "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+    "train.ent_coef": "0.0003",
+    "selfplay.pool_mode": "grow",
+    "base.checkpoint_interval": "10",
+    "selfplay.opp_timeout_steps": "10000000",
+    "base.seed": "1302",
+    "train.total_timesteps": "100000000",
+    "selfplay.pfsp_p": "2",
+    "train.init_run": "s39d-gen2-d14-s77@299892736"
+   },
+   "proposal": {
+    "hypothesis": "17.1b seed 1302 (K): the s41c matched control with the flag off. Paired by seed with the L arm of seed 1302.",
+    "predicts": {
+     "metric": "M",
+     "rung": 8,
+     "direction": "increase",
+     "vs": "s41c-ctl-d14-s101"
+    },
+    "parent": "s39d-gen2-d14-s77",
+    "proposer": "17.1b prep, ARCHITECTURE_IMPLEMENTATION.md",
+    "rationale": "Pre-registered before launch (17.1b). Equal environment steps and settings: the steps the flag skips are the treatment. Stage 1 by eval/research/17.1/score.py: pooled s43 L - K paired over the five seeds with the paired-t lower bound above 0, EXP1 M not worse than K by more than 50, STAND_D_DB_BB starts per game against s42b+s42c at least 0.8 of K's. No launch until Henry's go.",
+    "overrides": {
+     "env.delay": "14",
+     "vec.hist_policy_percent": "1.0",
+     "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+     "train.ent_coef": "0.0003",
+     "selfplay.pool_mode": "grow",
+     "base.checkpoint_interval": "10",
+     "selfplay.opp_timeout_steps": "10000000",
+     "base.seed": "1302",
+     "train.total_timesteps": "100000000",
+     "selfplay.pfsp_p": "2",
+     "train.init_run": "s39d-gen2-d14-s77@299892736"
+    }
+   }
+  },
+  {
+   "id": "s54c-K-d14-s1303",
+   "wall_clock_s": 7200,
+   "panel": "v4",
+   "ladder": "fast",
+   "overrides": {
+    "env.delay": "14",
+    "vec.hist_policy_percent": "1.0",
+    "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+    "train.ent_coef": "0.0003",
+    "selfplay.pool_mode": "grow",
+    "base.checkpoint_interval": "10",
+    "selfplay.opp_timeout_steps": "10000000",
+    "base.seed": "1303",
+    "train.total_timesteps": "100000000",
+    "selfplay.pfsp_p": "2",
+    "train.init_run": "s39d-gen2-d14-s77@299892736"
+   },
+   "proposal": {
+    "hypothesis": "17.1b seed 1303 (K): the s41c matched control with the flag off. Paired by seed with the L arm of seed 1303.",
+    "predicts": {
+     "metric": "M",
+     "rung": 8,
+     "direction": "increase",
+     "vs": "s41c-ctl-d14-s101"
+    },
+    "parent": "s39d-gen2-d14-s77",
+    "proposer": "17.1b prep, ARCHITECTURE_IMPLEMENTATION.md",
+    "rationale": "Pre-registered before launch (17.1b). Equal environment steps and settings: the steps the flag skips are the treatment. Stage 1 by eval/research/17.1/score.py: pooled s43 L - K paired over the five seeds with the paired-t lower bound above 0, EXP1 M not worse than K by more than 50, STAND_D_DB_BB starts per game against s42b+s42c at least 0.8 of K's. No launch until Henry's go.",
+    "overrides": {
+     "env.delay": "14",
+     "vec.hist_policy_percent": "1.0",
+     "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+     "train.ent_coef": "0.0003",
+     "selfplay.pool_mode": "grow",
+     "base.checkpoint_interval": "10",
+     "selfplay.opp_timeout_steps": "10000000",
+     "base.seed": "1303",
+     "train.total_timesteps": "100000000",
+     "selfplay.pfsp_p": "2",
+     "train.init_run": "s39d-gen2-d14-s77@299892736"
+    }
+   }
+  },
+  {
+   "id": "s54d-K-d14-s1304",
+   "wall_clock_s": 7200,
+   "panel": "v4",
+   "ladder": "fast",
+   "overrides": {
+    "env.delay": "14",
+    "vec.hist_policy_percent": "1.0",
+    "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+    "train.ent_coef": "0.0003",
+    "selfplay.pool_mode": "grow",
+    "base.checkpoint_interval": "10",
+    "selfplay.opp_timeout_steps": "10000000",
+    "base.seed": "1304",
+    "train.total_timesteps": "100000000",
+    "selfplay.pfsp_p": "2",
+    "train.init_run": "s39d-gen2-d14-s77@299892736"
+   },
+   "proposal": {
+    "hypothesis": "17.1b seed 1304 (K): the s41c matched control with the flag off. Paired by seed with the L arm of seed 1304.",
+    "predicts": {
+     "metric": "M",
+     "rung": 8,
+     "direction": "increase",
+     "vs": "s41c-ctl-d14-s101"
+    },
+    "parent": "s39d-gen2-d14-s77",
+    "proposer": "17.1b prep, ARCHITECTURE_IMPLEMENTATION.md",
+    "rationale": "Pre-registered before launch (17.1b). Equal environment steps and settings: the steps the flag skips are the treatment. Stage 1 by eval/research/17.1/score.py: pooled s43 L - K paired over the five seeds with the paired-t lower bound above 0, EXP1 M not worse than K by more than 50, STAND_D_DB_BB starts per game against s42b+s42c at least 0.8 of K's. No launch until Henry's go.",
+    "overrides": {
+     "env.delay": "14",
+     "vec.hist_policy_percent": "1.0",
+     "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+     "train.ent_coef": "0.0003",
+     "selfplay.pool_mode": "grow",
+     "base.checkpoint_interval": "10",
+     "selfplay.opp_timeout_steps": "10000000",
+     "base.seed": "1304",
+     "train.total_timesteps": "100000000",
+     "selfplay.pfsp_p": "2",
+     "train.init_run": "s39d-gen2-d14-s77@299892736"
+    }
+   }
+  },
+  {
+   "id": "s54e-K-d14-s1305",
+   "wall_clock_s": 7200,
+   "panel": "v4",
+   "ladder": "fast",
+   "overrides": {
+    "env.delay": "14",
+    "vec.hist_policy_percent": "1.0",
+    "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+    "train.ent_coef": "0.0003",
+    "selfplay.pool_mode": "grow",
+    "base.checkpoint_interval": "10",
+    "selfplay.opp_timeout_steps": "10000000",
+    "base.seed": "1305",
+    "train.total_timesteps": "100000000",
+    "selfplay.pfsp_p": "2",
+    "train.init_run": "s39d-gen2-d14-s77@299892736"
+   },
+   "proposal": {
+    "hypothesis": "17.1b seed 1305 (K): the s41c matched control with the flag off. Paired by seed with the L arm of seed 1305.",
+    "predicts": {
+     "metric": "M",
+     "rung": 8,
+     "direction": "increase",
+     "vs": "s41c-ctl-d14-s101"
+    },
+    "parent": "s39d-gen2-d14-s77",
+    "proposer": "17.1b prep, ARCHITECTURE_IMPLEMENTATION.md",
+    "rationale": "Pre-registered before launch (17.1b). Equal environment steps and settings: the steps the flag skips are the treatment. Stage 1 by eval/research/17.1/score.py: pooled s43 L - K paired over the five seeds with the paired-t lower bound above 0, EXP1 M not worse than K by more than 50, STAND_D_DB_BB starts per game against s42b+s42c at least 0.8 of K's. No launch until Henry's go.",
+    "overrides": {
+     "env.delay": "14",
+     "vec.hist_policy_percent": "1.0",
+     "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+     "train.ent_coef": "0.0003",
+     "selfplay.pool_mode": "grow",
+     "base.checkpoint_interval": "10",
+     "selfplay.opp_timeout_steps": "10000000",
+     "base.seed": "1305",
+     "train.total_timesteps": "100000000",
+     "selfplay.pfsp_p": "2",
+     "train.init_run": "s39d-gen2-d14-s77@299892736"
+    }
+   }
+  },
+  {
+   "id": "s54f-L-d14-s1301",
+   "wall_clock_s": 7200,
+   "panel": "v4",
+   "ladder": "fast",
+   "overrides": {
+    "env.delay": "14",
+    "vec.hist_policy_percent": "1.0",
+    "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+    "train.ent_coef": "0.0003",
+    "selfplay.pool_mode": "grow",
+    "base.checkpoint_interval": "10",
+    "selfplay.opp_timeout_steps": "10000000",
+    "base.seed": "1301",
+    "train.total_timesteps": "100000000",
+    "selfplay.pfsp_p": "2",
+    "train.init_run": "s39d-gen2-d14-s77@299892736",
+    "train.learner_rows_only": "1"
+   },
+   "proposal": {
+    "hypothesis": "17.1b seed 1301 (L): the s41c matched control with train.learner_rows_only 1 (opponent-seat rows leave the PPO loss). Paired by seed with the K arm of seed 1301.",
+    "predicts": {
+     "metric": "M",
+     "rung": 8,
+     "direction": "increase",
+     "vs": "s41c-ctl-d14-s101"
+    },
+    "parent": "s39d-gen2-d14-s77",
+    "proposer": "17.1b prep, ARCHITECTURE_IMPLEMENTATION.md",
+    "rationale": "Pre-registered before launch (17.1b). Equal environment steps and settings: the steps the flag skips are the treatment. Stage 1 by eval/research/17.1/score.py: pooled s43 L - K paired over the five seeds with the paired-t lower bound above 0, EXP1 M not worse than K by more than 50, STAND_D_DB_BB starts per game against s42b+s42c at least 0.8 of K's. No launch until Henry's go.",
+    "overrides": {
+     "env.delay": "14",
+     "vec.hist_policy_percent": "1.0",
+     "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+     "train.ent_coef": "0.0003",
+     "selfplay.pool_mode": "grow",
+     "base.checkpoint_interval": "10",
+     "selfplay.opp_timeout_steps": "10000000",
+     "base.seed": "1301",
+     "train.total_timesteps": "100000000",
+     "selfplay.pfsp_p": "2",
+     "train.init_run": "s39d-gen2-d14-s77@299892736",
+     "train.learner_rows_only": "1"
+    }
+   }
+  },
+  {
+   "id": "s54g-L-d14-s1302",
+   "wall_clock_s": 7200,
+   "panel": "v4",
+   "ladder": "fast",
+   "overrides": {
+    "env.delay": "14",
+    "vec.hist_policy_percent": "1.0",
+    "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+    "train.ent_coef": "0.0003",
+    "selfplay.pool_mode": "grow",
+    "base.checkpoint_interval": "10",
+    "selfplay.opp_timeout_steps": "10000000",
+    "base.seed": "1302",
+    "train.total_timesteps": "100000000",
+    "selfplay.pfsp_p": "2",
+    "train.init_run": "s39d-gen2-d14-s77@299892736",
+    "train.learner_rows_only": "1"
+   },
+   "proposal": {
+    "hypothesis": "17.1b seed 1302 (L): the s41c matched control with train.learner_rows_only 1 (opponent-seat rows leave the PPO loss). Paired by seed with the K arm of seed 1302.",
+    "predicts": {
+     "metric": "M",
+     "rung": 8,
+     "direction": "increase",
+     "vs": "s41c-ctl-d14-s101"
+    },
+    "parent": "s39d-gen2-d14-s77",
+    "proposer": "17.1b prep, ARCHITECTURE_IMPLEMENTATION.md",
+    "rationale": "Pre-registered before launch (17.1b). Equal environment steps and settings: the steps the flag skips are the treatment. Stage 1 by eval/research/17.1/score.py: pooled s43 L - K paired over the five seeds with the paired-t lower bound above 0, EXP1 M not worse than K by more than 50, STAND_D_DB_BB starts per game against s42b+s42c at least 0.8 of K's. No launch until Henry's go.",
+    "overrides": {
+     "env.delay": "14",
+     "vec.hist_policy_percent": "1.0",
+     "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+     "train.ent_coef": "0.0003",
+     "selfplay.pool_mode": "grow",
+     "base.checkpoint_interval": "10",
+     "selfplay.opp_timeout_steps": "10000000",
+     "base.seed": "1302",
+     "train.total_timesteps": "100000000",
+     "selfplay.pfsp_p": "2",
+     "train.init_run": "s39d-gen2-d14-s77@299892736",
+     "train.learner_rows_only": "1"
+    }
+   }
+  },
+  {
+   "id": "s54h-L-d14-s1303",
+   "wall_clock_s": 7200,
+   "panel": "v4",
+   "ladder": "fast",
+   "overrides": {
+    "env.delay": "14",
+    "vec.hist_policy_percent": "1.0",
+    "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+    "train.ent_coef": "0.0003",
+    "selfplay.pool_mode": "grow",
+    "base.checkpoint_interval": "10",
+    "selfplay.opp_timeout_steps": "10000000",
+    "base.seed": "1303",
+    "train.total_timesteps": "100000000",
+    "selfplay.pfsp_p": "2",
+    "train.init_run": "s39d-gen2-d14-s77@299892736",
+    "train.learner_rows_only": "1"
+   },
+   "proposal": {
+    "hypothesis": "17.1b seed 1303 (L): the s41c matched control with train.learner_rows_only 1 (opponent-seat rows leave the PPO loss). Paired by seed with the K arm of seed 1303.",
+    "predicts": {
+     "metric": "M",
+     "rung": 8,
+     "direction": "increase",
+     "vs": "s41c-ctl-d14-s101"
+    },
+    "parent": "s39d-gen2-d14-s77",
+    "proposer": "17.1b prep, ARCHITECTURE_IMPLEMENTATION.md",
+    "rationale": "Pre-registered before launch (17.1b). Equal environment steps and settings: the steps the flag skips are the treatment. Stage 1 by eval/research/17.1/score.py: pooled s43 L - K paired over the five seeds with the paired-t lower bound above 0, EXP1 M not worse than K by more than 50, STAND_D_DB_BB starts per game against s42b+s42c at least 0.8 of K's. No launch until Henry's go.",
+    "overrides": {
+     "env.delay": "14",
+     "vec.hist_policy_percent": "1.0",
+     "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+     "train.ent_coef": "0.0003",
+     "selfplay.pool_mode": "grow",
+     "base.checkpoint_interval": "10",
+     "selfplay.opp_timeout_steps": "10000000",
+     "base.seed": "1303",
+     "train.total_timesteps": "100000000",
+     "selfplay.pfsp_p": "2",
+     "train.init_run": "s39d-gen2-d14-s77@299892736",
+     "train.learner_rows_only": "1"
+    }
+   }
+  },
+  {
+   "id": "s54i-L-d14-s1304",
+   "wall_clock_s": 7200,
+   "panel": "v4",
+   "ladder": "fast",
+   "overrides": {
+    "env.delay": "14",
+    "vec.hist_policy_percent": "1.0",
+    "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+    "train.ent_coef": "0.0003",
+    "selfplay.pool_mode": "grow",
+    "base.checkpoint_interval": "10",
+    "selfplay.opp_timeout_steps": "10000000",
+    "base.seed": "1304",
+    "train.total_timesteps": "100000000",
+    "selfplay.pfsp_p": "2",
+    "train.init_run": "s39d-gen2-d14-s77@299892736",
+    "train.learner_rows_only": "1"
+   },
+   "proposal": {
+    "hypothesis": "17.1b seed 1304 (L): the s41c matched control with train.learner_rows_only 1 (opponent-seat rows leave the PPO loss). Paired by seed with the K arm of seed 1304.",
+    "predicts": {
+     "metric": "M",
+     "rung": 8,
+     "direction": "increase",
+     "vs": "s41c-ctl-d14-s101"
+    },
+    "parent": "s39d-gen2-d14-s77",
+    "proposer": "17.1b prep, ARCHITECTURE_IMPLEMENTATION.md",
+    "rationale": "Pre-registered before launch (17.1b). Equal environment steps and settings: the steps the flag skips are the treatment. Stage 1 by eval/research/17.1/score.py: pooled s43 L - K paired over the five seeds with the paired-t lower bound above 0, EXP1 M not worse than K by more than 50, STAND_D_DB_BB starts per game against s42b+s42c at least 0.8 of K's. No launch until Henry's go.",
+    "overrides": {
+     "env.delay": "14",
+     "vec.hist_policy_percent": "1.0",
+     "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+     "train.ent_coef": "0.0003",
+     "selfplay.pool_mode": "grow",
+     "base.checkpoint_interval": "10",
+     "selfplay.opp_timeout_steps": "10000000",
+     "base.seed": "1304",
+     "train.total_timesteps": "100000000",
+     "selfplay.pfsp_p": "2",
+     "train.init_run": "s39d-gen2-d14-s77@299892736",
+     "train.learner_rows_only": "1"
+    }
+   }
+  },
+  {
+   "id": "s54j-L-d14-s1305",
+   "wall_clock_s": 7200,
+   "panel": "v4",
+   "ladder": "fast",
+   "overrides": {
+    "env.delay": "14",
+    "vec.hist_policy_percent": "1.0",
+    "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+    "train.ent_coef": "0.0003",
+    "selfplay.pool_mode": "grow",
+    "base.checkpoint_interval": "10",
+    "selfplay.opp_timeout_steps": "10000000",
+    "base.seed": "1305",
+    "train.total_timesteps": "100000000",
+    "selfplay.pfsp_p": "2",
+    "train.init_run": "s39d-gen2-d14-s77@299892736",
+    "train.learner_rows_only": "1"
+   },
+   "proposal": {
+    "hypothesis": "17.1b seed 1305 (L): the s41c matched control with train.learner_rows_only 1 (opponent-seat rows leave the PPO loss). Paired by seed with the K arm of seed 1305.",
+    "predicts": {
+     "metric": "M",
+     "rung": 8,
+     "direction": "increase",
+     "vs": "s41c-ctl-d14-s101"
+    },
+    "parent": "s39d-gen2-d14-s77",
+    "proposer": "17.1b prep, ARCHITECTURE_IMPLEMENTATION.md",
+    "rationale": "Pre-registered before launch (17.1b). Equal environment steps and settings: the steps the flag skips are the treatment. Stage 1 by eval/research/17.1/score.py: pooled s43 L - K paired over the five seeds with the paired-t lower bound above 0, EXP1 M not worse than K by more than 50, STAND_D_DB_BB starts per game against s42b+s42c at least 0.8 of K's. No launch until Henry's go.",
+    "overrides": {
+     "env.delay": "14",
+     "vec.hist_policy_percent": "1.0",
+     "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+     "train.ent_coef": "0.0003",
+     "selfplay.pool_mode": "grow",
+     "base.checkpoint_interval": "10",
+     "selfplay.opp_timeout_steps": "10000000",
+     "base.seed": "1305",
+     "train.total_timesteps": "100000000",
+     "selfplay.pfsp_p": "2",
+     "train.init_run": "s39d-gen2-d14-s77@299892736",
+     "train.learner_rows_only": "1"
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,214 @@
+--- a/src/pufferl.cu
++++ b/src/pufferl.cu
+@@ -564,6 +564,9 @@
+     ulong seed;
+     curandStatePhilox4_32_10_t** rng_states;  // per-buffer persistent RNG states [num_buffers]
+     char env_name[64];  // For policy arch rebuild at create.
++    // Task 5.2a. Device sums for the Losses column. Not read by the update.
++    float* train_stats;
++    float* train_stat_partials;
+ } PuffeRL;
+ 
+ static int agree_argmax(void);
+@@ -1621,6 +1624,10 @@
+             hypers->gamma, hypers->gae_lambda,
+             hypers->vtrace_rho_clip, hypers->vtrace_c_clip, Nmb, Tmb);
+         graph.mb_returns = graph.mb_gae_v;
++        // Task 5.2a. mb_returns is advantages + values, the buffer the
++        // value loss trains against. Read-only; the loss kernels are next.
++        trainstat_returns(pufferl->train_stats, pufferl->train_stat_partials,
++            graph.mb_returns.data, Nmb * Tmb, stream);
+ 
+         ppo_loss_fwd_bwd(dec, p_logstd, graph,
+             pufferl->act_sizes, pufferl->losses,
+@@ -1641,7 +1648,7 @@
+                 pufferl->nccl_comm, stream);
+         }
+         muon_step(&pufferl->muon, primary->master_weights,
+-            pufferl->grad, hypers->max_grad_norm, stream);
++            pufferl->grad, hypers->max_grad_norm, stream, pufferl->train_stats);
+         if (USE_BF16) {
+             int n = numel(primary->param.shape);
+             cast<<<grid_size(n), BLOCK_SIZE, 0, stream>>>(
+@@ -2076,6 +2083,9 @@
+     cudaMemset(pufferl->rng_offset, 0, (num_buffers + 1) * sizeof(long));
+     cudaMalloc((void**)&pufferl->act_sizes, num_action_heads * sizeof(int));
+     cudaMalloc((void**)&pufferl->losses, NUM_LOSSES * sizeof(float));
++    cudaMalloc((void**)&pufferl->train_stats, TSTAT_N * sizeof(float));
++    cudaMalloc((void**)&pufferl->train_stat_partials,
++        TSTAT_BLOCKS * 2 * sizeof(float));
+ 
+     muon_init(&pufferl->muon, &primary->params_alloc, hypers.momentum, acts);
+ 
+@@ -2135,6 +2145,7 @@
+     cudaMemcpy(pufferl->act_sizes, act_sizes,
+         num_action_heads*sizeof(int), cudaMemcpyHostToDevice);
+     cudaMemset(pufferl->losses, 0, NUM_LOSSES * sizeof(float));
++    cudaMemset(pufferl->train_stats, 0, TSTAT_N * sizeof(float));
+     cudaMemcpy(pufferl->muon.lr, &hypers.lr, sizeof(float), cudaMemcpyHostToDevice);
+     cudaMemset(pufferl->muon.mb.data, 0, numel(pufferl->muon.mb.shape) * sizeof(float));
+ 
+@@ -2192,7 +2203,8 @@
+ static int puf_dashboard_frame = 0;
+ 
+ #define PUF_DASH_W 80
+-#define PUF_DASH_BASE_ROWS 12
++// 12 chrome rows, plus the four Task 5.2a loss-only rows.
++#define PUF_DASH_BASE_ROWS 16
+ #define PUF_DASH_MAX_USER_ROWS 15
+ 
+ // Colors no-op when not a TTY.
+@@ -2380,14 +2392,24 @@
+         {"Epoch", epoch_s, "Train", NULL, train_time, "old_kl", "loss/old_kl"},
+         {"Uptime", uptime, "  Model", "perf/train_model", 0, "kl", "loss/kl"},
+         {"To go", remaining, "  Misc", "perf/train_misc", 0, "clipfrac", "loss/clipfrac"},
++        // Task 5.2a. Loss-only: empty perf cells keep the column aligned.
++        {"", "", "", NULL, 0, "grad_norm", "loss/grad_norm"},
++        {"", "", "", NULL, 0, "grad_clip", "loss/grad_clip"},
++        {"", "", "", NULL, 0, "ret_mean", "loss/ret_mean"},
++        {"", "", "", NULL, 0, "ret_std", "loss/ret_std"},
+     };
+     for (int i = 0; i < (int)(sizeof(rows) / sizeof(rows[0])); i++) {
+         char bt[64], bp[16], cv[32];
+-        double sec = rows[i].perf_key
+-            ? dash_num(log, rows[i].perf_key, 0) : rows[i].perf_sec;
+-        dash_duration(bt, sizeof(bt), sec);
+-        snprintf(bp, sizeof(bp), "%d%%",
+-            perf_total > 0 ? (int)(100.0 * sec / perf_total) : 0);
++        if (rows[i].b[0] == '\0') {
++            bt[0] = 0;
++            bp[0] = 0;
++        } else {
++            double sec = rows[i].perf_key
++                ? dash_num(log, rows[i].perf_key, 0) : rows[i].perf_sec;
++            dash_duration(bt, sizeof(bt), sec);
++            snprintf(bp, sizeof(bp), "%d%%",
++                perf_total > 0 ? (int)(100.0 * sec / perf_total) : 0);
++        }
+         DictItem* lit = dict_find(log, rows[i].loss_key);
+         if (lit) {
+             snprintf(cv, sizeof(cv), "%.3f", lit->value);
+@@ -3068,6 +3090,29 @@
+     return r;
+ }
+ 
++// Task 5.2a. Mean pre-clip grad norm, fraction of minibatches whose norm
++// exceeded max_grad_norm, and the mean and std of the returns the value
++// loss trained against. Same window as the loss means: everything since
++// the previous dashboard frame. No per-minibatch host sync.
++static void log_train_stats(PuffeRL* pufferl, Dict* log) {
++    float host[TSTAT_N];
++    cudaMemcpy(host, pufferl->train_stats, sizeof(host), cudaMemcpyDeviceToHost);
++    float gn = host[TSTAT_GRAD_N];
++    float grad_mean = gn > 0.0f ? host[TSTAT_GRAD_SUM] / gn : 0.0f;
++    float grad_clip = gn > 0.0f ? host[TSTAT_GRAD_CLIP] / gn : 0.0f;
++    float rn = host[TSTAT_RET_N];
++    float ret_mean = rn > 0.0f ? host[TSTAT_RET_SUM] / rn : 0.0f;
++    float var = rn > 0.0f ? host[TSTAT_RET_SUMSQ] / rn - ret_mean * ret_mean : 0.0f;
++    if (var < 0.0f) {
++        var = 0.0f;
++    }
++    dict_set(log, "loss/grad_norm", grad_mean);
++    dict_set(log, "loss/grad_clip", grad_clip);
++    dict_set(log, "loss/ret_mean", ret_mean);
++    dict_set(log, "loss/ret_std", sqrtf(var));
++    cudaMemset(pufferl->train_stats, 0, sizeof(host));
++}
++
+ // F7 Task 17a. Write <run_id>.ini as soon as the config is resolved, and
+ // again after training. A killed arm otherwise leaves the same absence as
+ // an arm that never started, and box_collect refuses both. The second write
+@@ -3265,6 +3310,7 @@
+             dict_set(&new_log, LOSS_NAMES[i], losses_host[i] * inv_n);
+         }
+         cudaMemset(pufferl->losses, 0, NUM_LOSSES * sizeof(float));
++        log_train_stats(pufferl, &new_log);
+ 
+         log_util(pufferl, &new_log);
+ 
+--- a/src/algo.cu
++++ b/src/algo.cu
+@@ -1141,14 +1141,82 @@
+     alloc_register(alloc, &m->x_buf);
+ }
+ 
++// Task 5.2a. Device sums for the Losses column. The optimizer never reads
++// them: grad_norm stays the pre-clip sum of squares, and the returns buffer
++// is only read.
++enum {
++    TSTAT_GRAD_SUM = 0,
++    TSTAT_GRAD_N = 1,
++    TSTAT_GRAD_CLIP = 2,
++    TSTAT_RET_SUM = 3,
++    TSTAT_RET_SUMSQ = 4,
++    TSTAT_RET_N = 5,
++    TSTAT_N = 6,
++};
++constexpr int TSTAT_BLOCKS = 256;
++
++__global__ void trainstat_grad_kernel(float* stats, const float* sum_sq,
++        float max_grad_norm) {
++    float norm = sqrtf(*sum_sq);
++    stats[TSTAT_GRAD_SUM] += norm;
++    stats[TSTAT_GRAD_N] += 1.0f;
++    if (norm > max_grad_norm) {
++        stats[TSTAT_GRAD_CLIP] += 1.0f;
++    }
++}
++
++__global__ void trainstat_ret_partials(float* partials, const precision_t* src, int n) {
++    __shared__ float smem[2 * TSTAT_BLOCKS];
++    int tid = threadIdx.x;
++    float sum = 0.0f;
++    float sumsq = 0.0f;
++    for (int i = blockIdx.x * blockDim.x + tid; i < n; i += blockDim.x * gridDim.x) {
++        float v = to_float(src[i]);
++        sum += v;
++        sumsq += v * v;
++    }
++    smem[tid] = sum;
++    smem[TSTAT_BLOCKS + tid] = sumsq;
++    block_reduce_sum(smem, partials + blockIdx.x * 2, tid, blockDim.x, 2);
++}
++
++__global__ void trainstat_ret_reduce(float* stats, const float* partials,
++        int num_blocks, int n) {
++    float sum = 0.0f;
++    float sumsq = 0.0f;
++    for (int i = 0; i < num_blocks; i++) {
++        sum += partials[i * 2];
++        sumsq += partials[i * 2 + 1];
++    }
++    stats[TSTAT_RET_SUM] += sum;
++    stats[TSTAT_RET_SUMSQ] += sumsq;
++    stats[TSTAT_RET_N] += (float)n;
++}
++
++static void trainstat_returns(float* stats, float* partials,
++        const precision_t* src, int n, cudaStream_t stream) {
++    if (!stats || n <= 0) {
++        return;
++    }
++    int blocks = min((int)grid_size(n), TSTAT_BLOCKS);
++    trainstat_ret_partials<<<blocks, TSTAT_BLOCKS, 0, stream>>>(partials, src, n);
++    trainstat_ret_reduce<<<1, 1, 0, stream>>>(stats, partials, blocks, n);
++}
++
+ void muon_step(Muon* m, Float weights, Prec grads,
+-        float max_grad_norm, cudaStream_t stream = 0) {
++        float max_grad_norm, cudaStream_t stream = 0, float* train_stats = NULL) {
+     int n_grad = (int)numel(grads.shape);
+     int sum_blocks = min((int)grid_size(n_grad), 256);
+     muon_sum_sq_partials<<<sum_blocks, 256, 0, stream>>>(
+         m->norm_partials, grads.data, n_grad);
+     muon_sum_sq_reduce<<<1, 256, 0, stream>>>(
+         m->grad_norm, m->norm_partials, sum_blocks);
++    // Pre-clip L2. m->grad_norm is the sum of squares; the clip kernel
++    // compares its square root to max_grad_norm. One thread, no host sync.
++    if (train_stats) {
++        trainstat_grad_kernel<<<1, 1, 0, stream>>>(
++            train_stats, m->grad_norm, max_grad_norm);
++    }
+     muon_clip_nesterov<<<grid_size(n_grad), BLOCK_SIZE, 0, stream>>>(
+         m->mb.data, grads.data, m->grad_norm,
+         max_grad_norm, 1e-6f, (float)m->momentum, n_grad);

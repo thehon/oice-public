@@ -1,0 +1,186 @@
+{
+  "note": "ARCHITECTURE_IMPLEMENTATION.md Stage 2, on Henry's go. Six 100M arms at delay 8 on seeds 73, 75, 76, all pinned after Stage 1 (Tasks 1.1 and 1.2): three corrected-contract references (Task 2.1, the committed pool, ids s2-ctrlfix-*) and three stationary-STRIKE diagnostics (Task 2.2, one agent against bot 8, self-play off, ids s2-strike-*). Reference arms first, so each STRIKE arm's comparison exists when it is judged. Training is about ninety seconds an arm; the ladder is 30 to 50 minutes; wall_clock_s is training only, and the rental's --hours must cover six ladders. No historical checkpoint is re-laddered under this binary.",
+  "base_commit": "febba3d5dcca9f064501d30ebbad7991757e3728",
+  "arms": [
+    {
+      "id": "s2-ctrlfix-d8-s73",
+      "wall_clock_s": 860,
+      "overrides": {
+        "env.delay": "8",
+        "base.seed": "73",
+        "train.total_timesteps": "100000000"
+      },
+      "proposal": {
+        "hypothesis": "The corrected control contract (neutral clears all three key slots; recurrent state, decision phase and latched keys reset every round) lifts seed 73's rung-8 margin at delay 8 and 100M above the same seed trained and laddered under the old contract.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "f7-11-d8"
+        },
+        "parent": "f7-11-d8",
+        "proposer": "claude-opus-5.5, ARCHITECTURE_IMPLEMENTATION.md Task 2.1, on Henry's go",
+        "rationale": "Stage 2, Task 2.1. Same overrides as f7-11-d8: the reference configuration (delay 8, 100M, dense HP reward, gae_lambda 0.99, native actions, the committed pool). The pin is after Stage 1, so Task 1.1 (neutral) and Task 1.2 (independent rounds) distinguish this checkpoint from every historical one, in training and in the ladder binary (setup.binary_sha256). The comparison against f7-11-d8 is the whole-contract effect, training and evaluation both changed; it is the first measurement of the Stage 1 fixes, not a like-for-like ladder. Whatever the verdict, these three arms are the new control and the old checkpoints are not. Primary result: rung 8 M, both seats, summarised across the three seeds.",
+        "overrides": {
+          "env.delay": "8",
+          "base.seed": "73",
+          "train.total_timesteps": "100000000"
+        }
+      }
+    },
+    {
+      "id": "s2-ctrlfix-d8-s75",
+      "wall_clock_s": 860,
+      "overrides": {
+        "env.delay": "8",
+        "base.seed": "75",
+        "train.total_timesteps": "100000000"
+      },
+      "proposal": {
+        "hypothesis": "The corrected control contract (neutral clears all three key slots; recurrent state, decision phase and latched keys reset every round) lifts seed 75's rung-8 margin at delay 8 and 100M above the same seed trained and laddered under the old contract.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "f7-s4-d8-s75"
+        },
+        "parent": "f7-s4-d8-s75",
+        "proposer": "claude-opus-5.5, ARCHITECTURE_IMPLEMENTATION.md Task 2.1, on Henry's go",
+        "rationale": "Stage 2, Task 2.1. Same overrides as f7-s4-d8-s75: the reference configuration (delay 8, 100M, dense HP reward, gae_lambda 0.99, native actions, the committed pool). The pin is after Stage 1, so Task 1.1 (neutral) and Task 1.2 (independent rounds) distinguish this checkpoint from every historical one, in training and in the ladder binary (setup.binary_sha256). The comparison against f7-s4-d8-s75 is the whole-contract effect, training and evaluation both changed; it is the first measurement of the Stage 1 fixes, not a like-for-like ladder. Whatever the verdict, these three arms are the new control and the old checkpoints are not. Primary result: rung 8 M, both seats, summarised across the three seeds.",
+        "overrides": {
+          "env.delay": "8",
+          "base.seed": "75",
+          "train.total_timesteps": "100000000"
+        }
+      }
+    },
+    {
+      "id": "s2-ctrlfix-d8-s76",
+      "wall_clock_s": 860,
+      "overrides": {
+        "env.delay": "8",
+        "base.seed": "76",
+        "train.total_timesteps": "100000000"
+      },
+      "proposal": {
+        "hypothesis": "The corrected control contract (neutral clears all three key slots; recurrent state, decision phase and latched keys reset every round) lifts seed 76's rung-8 margin at delay 8 and 100M above the same seed trained and laddered under the old contract.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "f7-seeds-s76"
+        },
+        "parent": "f7-seeds-s76",
+        "proposer": "claude-opus-5.5, ARCHITECTURE_IMPLEMENTATION.md Task 2.1, on Henry's go",
+        "rationale": "Stage 2, Task 2.1. Same overrides as f7-seeds-s76: the reference configuration (delay 8, 100M, dense HP reward, gae_lambda 0.99, native actions, the committed pool). The pin is after Stage 1, so Task 1.1 (neutral) and Task 1.2 (independent rounds) distinguish this checkpoint from every historical one, in training and in the ladder binary (setup.binary_sha256). The comparison against f7-seeds-s76 is the whole-contract effect, training and evaluation both changed; it is the first measurement of the Stage 1 fixes, not a like-for-like ladder. Whatever the verdict, these three arms are the new control and the old checkpoints are not. Primary result: rung 8 M, both seats, summarised across the three seeds.",
+        "overrides": {
+          "env.delay": "8",
+          "base.seed": "76",
+          "train.total_timesteps": "100000000"
+        }
+      }
+    },
+    {
+      "id": "s2-strike-d8-s73",
+      "wall_clock_s": 860,
+      "overrides": {
+        "env.delay": "8",
+        "base.seed": "73",
+        "train.total_timesteps": "100000000",
+        "env.num_agents": "1",
+        "env.num_bots": "1",
+        "env.bot_policy": "8",
+        "selfplay.enabled": "0"
+      },
+      "proposal": {
+        "hypothesis": "Trained only against the stationary STRIKE bot (rung 8), seed 73 wins rung 8 more often than the same seed's corrected self-play reference.",
+        "predicts": {
+          "metric": "W",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s2-ctrlfix-d8-s73"
+        },
+        "parent": "s2-ctrlfix-d8-s73",
+        "proposer": "claude-opus-5.5, ARCHITECTURE_IMPLEMENTATION.md Task 2.2, on Henry's go",
+        "rationale": "Stage 2, Task 2.2: can this PPO and recurrent architecture learn a strong policy against a fixed opponent? Matched to Task 2.1 in reward, model, optimizer, seed, action repeat and the 100M budget; the policy trains in seat 0 and the ladder still plays both seats. The plan's verdict is pre-registered here and is absolute, not this predicts field: SOLVED if the rung-8 W lower 95% interval is above 0.80 in both seats; FAILED if the upper 95% interval is below 0.60 in either seat; INCONCLUSIVE otherwise. FAILED stops league and population work and sends us to observation v3 and credit assignment; SOLVED with weak corrected self-play makes opponent distribution the leading problem. Shaped training return is not compared between one-agent and two-agent runs.",
+        "overrides": {
+          "env.delay": "8",
+          "base.seed": "73",
+          "train.total_timesteps": "100000000",
+          "env.num_agents": "1",
+          "env.num_bots": "1",
+          "env.bot_policy": "8",
+          "selfplay.enabled": "0"
+        }
+      }
+    },
+    {
+      "id": "s2-strike-d8-s75",
+      "wall_clock_s": 860,
+      "overrides": {
+        "env.delay": "8",
+        "base.seed": "75",
+        "train.total_timesteps": "100000000",
+        "env.num_agents": "1",
+        "env.num_bots": "1",
+        "env.bot_policy": "8",
+        "selfplay.enabled": "0"
+      },
+      "proposal": {
+        "hypothesis": "Trained only against the stationary STRIKE bot (rung 8), seed 75 wins rung 8 more often than the same seed's corrected self-play reference.",
+        "predicts": {
+          "metric": "W",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s2-ctrlfix-d8-s75"
+        },
+        "parent": "s2-ctrlfix-d8-s75",
+        "proposer": "claude-opus-5.5, ARCHITECTURE_IMPLEMENTATION.md Task 2.2, on Henry's go",
+        "rationale": "Stage 2, Task 2.2: can this PPO and recurrent architecture learn a strong policy against a fixed opponent? Matched to Task 2.1 in reward, model, optimizer, seed, action repeat and the 100M budget; the policy trains in seat 0 and the ladder still plays both seats. The plan's verdict is pre-registered here and is absolute, not this predicts field: SOLVED if the rung-8 W lower 95% interval is above 0.80 in both seats; FAILED if the upper 95% interval is below 0.60 in either seat; INCONCLUSIVE otherwise. FAILED stops league and population work and sends us to observation v3 and credit assignment; SOLVED with weak corrected self-play makes opponent distribution the leading problem. Shaped training return is not compared between one-agent and two-agent runs.",
+        "overrides": {
+          "env.delay": "8",
+          "base.seed": "75",
+          "train.total_timesteps": "100000000",
+          "env.num_agents": "1",
+          "env.num_bots": "1",
+          "env.bot_policy": "8",
+          "selfplay.enabled": "0"
+        }
+      }
+    },
+    {
+      "id": "s2-strike-d8-s76",
+      "wall_clock_s": 860,
+      "overrides": {
+        "env.delay": "8",
+        "base.seed": "76",
+        "train.total_timesteps": "100000000",
+        "env.num_agents": "1",
+        "env.num_bots": "1",
+        "env.bot_policy": "8",
+        "selfplay.enabled": "0"
+      },
+      "proposal": {
+        "hypothesis": "Trained only against the stationary STRIKE bot (rung 8), seed 76 wins rung 8 more often than the same seed's corrected self-play reference.",
+        "predicts": {
+          "metric": "W",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s2-ctrlfix-d8-s76"
+        },
+        "parent": "s2-ctrlfix-d8-s76",
+        "proposer": "claude-opus-5.5, ARCHITECTURE_IMPLEMENTATION.md Task 2.2, on Henry's go",
+        "rationale": "Stage 2, Task 2.2: can this PPO and recurrent architecture learn a strong policy against a fixed opponent? Matched to Task 2.1 in reward, model, optimizer, seed, action repeat and the 100M budget; the policy trains in seat 0 and the ladder still plays both seats. The plan's verdict is pre-registered here and is absolute, not this predicts field: SOLVED if the rung-8 W lower 95% interval is above 0.80 in both seats; FAILED if the upper 95% interval is below 0.60 in either seat; INCONCLUSIVE otherwise. FAILED stops league and population work and sends us to observation v3 and credit assignment; SOLVED with weak corrected self-play makes opponent distribution the leading problem. Shaped training return is not compared between one-agent and two-agent runs.",
+        "overrides": {
+          "env.delay": "8",
+          "base.seed": "76",
+          "train.total_timesteps": "100000000",
+          "env.num_agents": "1",
+          "env.num_bots": "1",
+          "env.bot_policy": "8",
+          "selfplay.enabled": "0"
+        }
+      }
+    }
+  ]
+}

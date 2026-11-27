@@ -1,0 +1,146 @@
+--- a/src/pufferl.cu
++++ b/src/pufferl.cu
+@@ -1133,9 +1133,20 @@
+ // Log is a flat float struct (host + device).
+ constexpr int LOG_NF = (int)(sizeof(Log) / sizeof(float));
+ 
++// 14.3b rework 1. A restored episode can close with n still 0. Those raw
++// sums have to reach vec_log, including a window that is only resets.
++__host__ __device__ static inline int log_reset_live(const Log* log) {
++    if (log->reset_n != 0.0f || log->reset_ordinary_n != 0.0f || log->reset_fallback != 0.0f
++            || log->reset_hash_bad != 0.0f || log->reset_bad != 0.0f
++            || log->reset_replay_frames != 0.0f || log->reset_forced_frames != 0.0f
++            || log->reset_free_frames != 0.0f) return 1;
++    for (int i = 0; i < FICE_RESET_TAGS; i++) if (log->reset_tag[i] != 0.0f) return 1;
++    return 0;
++}
++
+ // Shared host/device: fold Log into float acc; optionally clear the source.
+ __host__ __device__ static inline void log_accum(float* acc, Log* log, int clear) {
+-    if (log->n != 0.0f || log->reset_n != 0.0f) {
++    if (log->n != 0.0f || log_reset_live(log)) {
+         const float* el = (const float*)log;
+         for (int j = 0; j < LOG_NF; j++) {
+             acc[j] += el[j];
+@@ -1967,18 +1978,36 @@
+ #endif
+ }
+ 
++// 14.3b rework 1. The division by n is per ordinary episode. reset_* are
++// raw sums over the window, and they are logged when that count is 0.
++static void log_restore_reset(Log* dst, const Log* raw) {
++    dst->reset_n = raw->reset_n;
++    dst->reset_ordinary_n = raw->reset_ordinary_n;
++    dst->reset_fallback = raw->reset_fallback;
++    dst->reset_hash_bad = raw->reset_hash_bad;
++    dst->reset_bad = raw->reset_bad;
++    dst->reset_replay_frames = raw->reset_replay_frames;
++    dst->reset_forced_frames = raw->reset_forced_frames;
++    dst->reset_free_frames = raw->reset_free_frames;
++    for (int i = 0; i < FICE_RESET_TAGS; i++) dst->reset_tag[i] = raw->reset_tag[i];
++}
++
+ void vec_log(VecEnv* vec, Dict* out, int clear) {
+     Log aggregate = {0};
+     float* acc = (float*)&aggregate;
+     env_log_sum(vec, &aggregate, clear);
+ 
+     float n = aggregate.n;
++    Log raw = aggregate;
+     Dict env_out = {0};
+     if (n > 0.0f) {
+         for (int j = 0; j < LOG_NF; j++) {
+             acc[j] /= n;
+         }
++        log_restore_reset(&aggregate, &raw);
+         puf_log(&aggregate, &env_out);
++    } else {
++        puf_log_reset(&raw, &env_out);
+     }
+     dict_set(&env_out, "n", n);
+     for (int i = 0; i < env_out.size; i++) {
+@@ -5881,7 +5910,8 @@
+ 
+ static int fst_loss_tests(void) {
+     constexpr int A = FICE_NUM_ISSUABLE;
+-    const int N = 4, T = 64, rows = N * T;
++    // Five segments: a 256-row run (W64) from offset 63 ends at row 318.
++    const int N = 5, T = 64, rows = N * T;
+     FstLossOut base, none, masked, all;
+     FST_CHECK(fst_loss(N, T, {}, false, &base) == 0);
+     // Off proxy: the FORCED instantiation with no forced row is bit-equal to the plain kernel.
+@@ -5890,10 +5920,10 @@
+     FST_CHECK(memcmp(base.grad_logits.data(), none.grad_logits.data(), base.grad_logits.size() * sizeof(float)) == 0);
+     FST_CHECK(memcmp(base.grad_values.data(), none.grad_values.data(), base.grad_values.size() * sizeof(float)) == 0);
+     FST_CHECK(memcmp(base.losses.data(), none.losses.data(), 8 * sizeof(float)) == 0);
+-    // Runs spanning segments: lengths 63, 64, 65, 200 from row offsets 0, 1, 63 of the stream.
+-    const int lens[4] = {63, 64, 65, 200};
++    // Spans: 63/64/65/200, plus W32 (128 rows) and W64 (256), from offsets 0, 1, 63.
++    const int lens[6] = {63, 64, 65, 128, 200, 256};
+     const int starts[3] = {0, 1, 63};
+-    for (int li = 0; li < 4; li++) for (int si = 0; si < 3; si++) {
++    for (int li = 0; li < 6; li++) for (int si = 0; si < 3; si++) {
+         std::vector<float> f(rows, 0.0f);
+         int n_forced = 0;
+         for (int r = starts[si]; r < starts[si] + lens[li] && r < rows; r++) { f[r] = 1.0f; n_forced++; }
+@@ -5926,29 +5956,45 @@
+     return 0;
+ }
+ 
+-// GAE looks forward only, so a forced run at an episode start cannot reach a free row.
++// Amendment 1. The terminal sits on row k, the first row of the next episode,
++// and that row carries the previous episode's final reward. GAE reads r[t+1]
++// and d[t+1], so rows < k must not move when the restored episode's values
++// differ from a fresh start.
+ static int fst_gae_test(void) {
+-    const int N = 1, T = 64;
++    const int N = 1, T = 64, k = 17;
+     std::vector<float> v(T), r(T), d(T, 0.0f);
+     unsigned s = 9u;
+     for (int i = 0; i < T; i++) { v[i] = fst_rand(&s); r[i] = 0.1f * fst_rand(&s); }
+-    d[0] = 1.0f;
+-    std::vector<float> out[2];
++    d[k] = 1.0f;
++    std::vector<float> adv[2], ret[2];
+     for (int pass = 0; pass < 2; pass++) {
+         std::vector<float> vv = v, rr = r;
+-        if (pass == 1) for (int i = 0; i < 20; i++) { vv[i] = 7.0f * fst_rand(&s); rr[i] = 3.0f; }
+-        // Row 0 keeps the previous episode's terminal and reward, as the env gives it.
+-        rr[0] = r[0];
++        if (pass == 1) {
++            // Restored: row k is forced. Its reward and terminal stay. The
++            // values from k on, and the rewards after k, are a different episode.
++            unsigned s2 = 99u;
++            for (int i = k; i < T; i++) {
++                vv[i] = 7.0f * fst_rand(&s2);
++                if (i > k) rr[i] = 3.0f * fst_rand(&s2);
++            }
++        }
+         precision_t* dv = fst_dev_p(vv); precision_t* dr = fst_dev_p(rr); precision_t* dd = fst_dev_p(d);
+-        precision_t *adv = NULL, *ret = NULL;
+-        cudaMalloc((void**)&adv, T * sizeof(precision_t)); cudaMalloc((void**)&ret, T * sizeof(precision_t));
+-        puff_advantage<<<1, 64>>>(dv, dr, dd, NULL, adv, ret, 0.995f, 0.99f, 1.0f, 1.0f, N, T);
++        precision_t *dadv = NULL, *dret = NULL;
++        cudaMalloc((void**)&dadv, T * sizeof(precision_t)); cudaMalloc((void**)&dret, T * sizeof(precision_t));
++        puff_advantage<<<1, 64>>>(dv, dr, dd, NULL, dadv, dret, 0.995f, 0.99f, 1.0f, 1.0f, N, T);
+         if (cudaDeviceSynchronize() != cudaSuccess) return 1;
+-        out[pass] = fst_get_p(adv, T);
+-        cudaFree(dv); cudaFree(dr); cudaFree(dd); cudaFree(adv); cudaFree(ret);
+-    }
+-    // Free rows (20 and later) must not move. Rows before 20 are forced and unconstrained.
+-    for (int i = 20; i < T; i++) FST_CHECK(out[0][i] == out[1][i]);
++        adv[pass] = fst_get_p(dadv, T);
++        ret[pass] = fst_get_p(dret, T);
++        cudaFree(dv); cudaFree(dr); cudaFree(dd); cudaFree(dadv); cudaFree(dret);
++    }
++    for (int i = 0; i < k; i++) {
++        FST_CHECK(adv[0][i] == adv[1][i]);
++        FST_CHECK(ret[0][i] == ret[1][i]);
++    }
++    // The later values do reach GAE. If they did not, the cut would be untested.
++    int moved = 0;
++    for (int i = k; i < T - 1; i++) if (adv[0][i] != adv[1][i]) moved = 1;
++    FST_CHECK(moved);
+     return 0;
+ }
+ 

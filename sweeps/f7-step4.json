@@ -1,0 +1,162 @@
+{
+  "note": "PHASE7 step 4 (Henry's go, 2026-09-30). Six arms, one box, serial. The three open questions after Task 43 (the seed floor, delay 8 with the pool off, pool off at 1B) and PHASE8 Task B2's curriculum arm with its control, plus its 1B seat. Training is ninety seconds per 100M and fourteen minutes at 1B; the ladder is the wall clock, about forty minutes per arm on the 32-core box this file rents. Every arm is laddered on the box at frame cadence and adopted here; Task 46's reproduction check showed box and VM ladders identical cell for cell, so every comparison below is frame against frame across hosts. wall_clock_s is training only; the ladder has its own ceiling.",
+  "base_commit": "28b3b1244ad114125aec7ab1fb03bfde1aed528f",
+  "arms": [
+    {
+      "id": "f7-s4-d8-s74",
+      "wall_clock_s": 860,
+      "overrides": {
+        "env.delay": "8",
+        "base.seed": "74",
+        "train.total_timesteps": "100000000"
+      },
+      "proposal": {
+        "hypothesis": "Delay 8 at 100M with a second training seed learns: its rung-8 margin increases against the shakedown that did not learn, and its distance from f7-11-d8 is the first measurement of the seed floor.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "f7-shakedown"
+        },
+        "parent": "f7-11-d8",
+        "replication": true,
+        "proposer": "claude-fable-5.1, on Henry's go",
+        "rationale": "The seed floor. Every Task 43 row is [base] seed 73, and f7-11-d14 and f7-17b-ctrl wrote the same checkpoint on that seed, so the Holm calls in FINDINGS are one seed each and nobody knows whether seed 74 would agree. This is f7-11-d8's config on seed 74; f7-s4-d8-s75 is seed 75. The prediction is only that it learns, like f7-11-d14's replication of ctrl. The number this arm exists for is compare.py against eval/reports/f7-cadence/f7-11-d8/, family of 180: the largest M difference between seeds of one config, both seats, is the floor under which no step-4 call is made. Builds on f7-11-d8; rules nothing out by itself.",
+        "overrides": {
+          "env.delay": "8",
+          "base.seed": "74",
+          "train.total_timesteps": "100000000"
+        }
+      }
+    },
+    {
+      "id": "f7-s4-d8-s75",
+      "wall_clock_s": 860,
+      "overrides": {
+        "env.delay": "8",
+        "base.seed": "75",
+        "train.total_timesteps": "100000000"
+      },
+      "proposal": {
+        "hypothesis": "Delay 8 at 100M with a third training seed learns: its rung-8 margin increases against the shakedown that did not learn, and with f7-s4-d8-s74 it bounds the seed floor from two sides.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "f7-shakedown"
+        },
+        "parent": "f7-11-d8",
+        "replication": true,
+        "proposer": "claude-fable-5.1, on Henry's go",
+        "rationale": "The second seed-floor row. Two extra seeds is the minimum that measures a spread rather than a single difference; a third can be added later if the two disagree with each other by more than they disagree with seed 73. Same comparison as f7-s4-d8-s74: against eval/reports/f7-cadence/f7-11-d8/, family of 180, and against f7-s4-d8-s74 itself.",
+        "overrides": {
+          "env.delay": "8",
+          "base.seed": "75",
+          "train.total_timesteps": "100000000"
+        }
+      }
+    },
+    {
+      "id": "f7-s4-d8-nopool",
+      "wall_clock_s": 860,
+      "overrides": {
+        "env.delay": "8",
+        "selfplay.enabled": "0",
+        "train.total_timesteps": "100000000"
+      },
+      "proposal": {
+        "hypothesis": "Removing the frozen historical opponent at delay 8 increases the rung-8 margin against f7-11-d8, as removing it at delay 14 did against f7-17b-ctrl.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "f7-11-d8"
+        },
+        "parent": "f7-17b-hist0",
+        "proposer": "claude-fable-5.1, on Henry's go",
+        "rationale": "The largest effect in the Task 43 table was not pre-registered: f7-17b-hist0 against f7-17b-ctrl on rung 8 was +300.6 / +349.8 HP at decision cadence and +270.0 / +280.3 at frame, both seats better after Holm, and PHASE8 D3 says why (a 100M run's pool is random-init weights). That was measured at delay 14. Delay 8 is the best delay on every rung, so this arm asks whether the pool-off gain and the delay-8 gain add. It is also the control for f7-gas, which is this arm plus env.gas_frames 8000. Compared against eval/reports/f7-cadence/f7-11-d8/, frame against frame. Builds on f7-11-d8 and f7-17b-hist0.",
+        "overrides": {
+          "env.delay": "8",
+          "selfplay.enabled": "0",
+          "train.total_timesteps": "100000000"
+        }
+      }
+    },
+    {
+      "id": "f7-gas",
+      "wall_clock_s": 860,
+      "overrides": {
+        "env.delay": "8",
+        "selfplay.enabled": "0",
+        "env.gas_frames": "8000",
+        "train.total_timesteps": "100000000"
+      },
+      "proposal": {
+        "hypothesis": "A policy that learns spacing and blocking with eight actions before it sees forty-two lands a larger rung-8 margin at 100M than one that never had the smaller space.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "f7-s4-d8-nopool"
+        },
+        "parent": "f7-17b-run",
+        "proposer": "claude-fable-5.1, on Henry's go",
+        "rationale": "PHASE8 Task B2, Candidate B, the mask curriculum of Task B1: level 2 (8 actions) for the first 4,000 frames of each env, level 1 (25) for the next 4,000, native for the last 4,207 of a 12,207-frame 100M run; two, two and two episodes per env. Builds on f7-11-d8 and f7-17b-hist0: delay 8 and pool off are the two settings Task 43 found to matter, so the question is asked on top of the best-known configuration rather than beside it. The evidence that exploration is the bottleneck: the in-range entropy of every trained arm sits between 3.42 and 3.60 against ln 42 = 3.74, and 100M to 1B was flat with the pool on (f7-17b-run against f7-17b-ctrl). This arm is the first test of that reading. The control is f7-s4-d8-nopool, the same overrides minus gas_frames, in this file. The capture passes --env.gas_frames=0 on this pin. Task B3 records one console line per level transition beside the verdict.",
+        "overrides": {
+          "env.delay": "8",
+          "selfplay.enabled": "0",
+          "env.gas_frames": "8000",
+          "train.total_timesteps": "100000000"
+        }
+      }
+    },
+    {
+      "id": "f7-s4-nopool-1b",
+      "wall_clock_s": 9000,
+      "overrides": {
+        "selfplay.enabled": "0"
+      },
+      "proposal": {
+        "hypothesis": "Ten times the steps with the pool off increases the rung-8 margin against the 100M pool-off run; with the pool on, the same ten times did not.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "f7-17b-hist0"
+        },
+        "parent": "f7-17b-hist0",
+        "proposer": "claude-fable-5.1, on Henry's go",
+        "rationale": "The third Task 43 question. f7-17b-run (1B, pool on) against f7-17b-ctrl (100M, pool on) was flat and lost on rung 0, and PHASE8 D3's reading is that the pool a 100M or 1B run fights is random-init weights either way. If the pool was what capped scaling, 1B with the pool off should move. Delay stays at the committed 14 and everything else is the ini, so this is f7-17b-hist0's config at f7-17b-run's budget: overrides are selfplay.enabled 0 only, total_timesteps is the ini's 1B. Compared against eval/reports/f7-cadence/f7-17b-hist0/, frame against frame. Builds on f7-17b-hist0 and f7-17b-run.",
+        "overrides": {
+          "selfplay.enabled": "0"
+        }
+      }
+    },
+    {
+      "id": "f7-gas-1b",
+      "wall_clock_s": 9000,
+      "overrides": {
+        "env.delay": "8",
+        "selfplay.enabled": "0",
+        "env.gas_frames": "80000"
+      },
+      "proposal": {
+        "hypothesis": "The mask curriculum at 1B, the same two-thirds fraction of the run, lands a larger rung-8 margin than the 1B pool-off run that never had the smaller space.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "f7-s4-nopool-1b"
+        },
+        "parent": "f7-17b-run",
+        "proposer": "claude-fable-5.1, on Henry's go",
+        "rationale": "PHASE8 Task B2's second seat of the same coin: f7-gas's overrides at the ini's 1B with gas_frames 80000, two thirds of the 122,070 frames per env, about sixty episodes per env through the two coarse levels. Its control is f7-s4-nopool-1b in this file; the delay differs (8 here, 14 there), which the rationale of f7-s4-d8-nopool explains, so the cleanest reading of this arm is beside f7-gas against f7-s4-d8-nopool: if the 100M curriculum holds and the 1B does not, the curriculum is a 100M effect. Last in the file, so a failure here comes after the five cheaper arms.",
+        "overrides": {
+          "env.delay": "8",
+          "selfplay.enabled": "0",
+          "env.gas_frames": "80000"
+        }
+      }
+    }
+  ]
+}

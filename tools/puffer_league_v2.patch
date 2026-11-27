@@ -1,0 +1,375 @@
+--- a/src/pufferl.cu
++++ b/src/pufferl.cu
+@@ -592,7 +592,8 @@
+     int population_n;
+     float population_share;
+     int population_envs;
+-    int population_member_envs[4];
++    int population_member_envs[16];   // 18.3c. 16 members (was 4)
++    int population_bot[16];           // 18.3c. A member's bot id, -1 for a checkpoint
+     int population_buffer0;
+     int population_buffer0_hist;
+ };
+@@ -1726,7 +1727,7 @@
+                 learner_seat = placed.learner_seat;
+                 if (placed.population) {
+                     vec->population_envs++;
+-                    if (placed.member >= 0 && placed.member < 4) {
++                    if (placed.member >= 0 && placed.member < POPULATION_MAX) {
+                         vec->population_member_envs[placed.member]++;
+                     }
+                     if (buf == 0) {
+@@ -1785,6 +1786,14 @@
+             if (hist && frozen_n > 0 && opponent > 0 && vec->slot_bot[opponent - 1] >= 0) {
+                 puf_set_bot_seat(eptr, 1 - learner_seat, vec->slot_bot[opponent - 1]);
+             }
++            // 18.3c. A population member can be a C bot: its seat is scripted, like a bot slot's. The member's policy index
++            // is face (frozen_n + 1 + member); its rows exist and its inference runs, the action is ignored.
++            if (hist && frozen_n > 0 && opponent == 0 && face > frozen_n) {
++                int member = face - frozen_n - 1;
++                if (member >= 0 && member < POPULATION_MAX && vec->population_bot[member] >= 0) {
++                    puf_set_bot_seat(eptr, 1 - learner_seat, vec->population_bot[member]);
++                }
++            }
+             for (int s = 0; s < eptr->num_agents; s++) {
+                 int policy = (hist && frozen_n > 0)
+                     ? frozen_agent_policy(s, learner_seat, face)
+@@ -3582,6 +3591,17 @@
+             exit(1);
+         }
+         int enabled = puf_ini_get(ini, "selfplay", "enabled") != 0;
++        // 18.3c. With no frozen_path and pool_mode grow, selfplay.pool_slots slots draw from the run's own snapshots.
++        {
++            int pool_slots = (int)puf_ini_get(ini, "selfplay", "pool_slots");
++            if (pool_slots != 0) {
++                if (frozen_n > 0 || pool_slots < 0 || pool_slots > 8) {
++                    fprintf(stderr, "selfplay.pool_slots %d needs 1 to 8 slots and an empty selfplay.frozen_path\n", pool_slots);
++                    exit(1);
++                }
++                frozen_n = pool_slots;
++            }
++        }
+         vec->frozen_opponents = enabled ? frozen_n : 0;
+         vec->frozen_argmax = puf_ini_get(ini, "selfplay", "frozen_argmax") != 0;
+         vec->swap_hist_seats = vec->frozen_opponents > 0;
+@@ -3622,16 +3642,31 @@
+                     exit(1);
+                 }
+                 pop_n = 0;
+-            } else if (pop_n < 1 || pop_n > 4) {
+-                fprintf(stderr, "selfplay.population_runs needs 1 to 4 members, not %d\n", pop_n);
++            } else if (pop_n < 1 || pop_n > POPULATION_MAX) {
++                fprintf(stderr, "selfplay.population_runs needs 1 to %d members, not %d\n", POPULATION_MAX, pop_n);
+                 exit(1);
+             } else if (vec->frozen_opponents < 1) {
+-                fprintf(stderr, "selfplay.population_share needs selfplay.frozen_path\n");
+-                exit(1);
+-            } else if (pop_raw && strstr(pop_raw, "bot:") != NULL) {
+-                fprintf(stderr, "selfplay.population_runs is plain checkpoints, not a bot\n");
++                fprintf(stderr, "selfplay.population_share needs selfplay.frozen_path or selfplay.pool_slots\n");
+                 exit(1);
+             }
++            for (int i = 0; i < POPULATION_MAX; i++) {
++                vec->population_bot[i] = -1;
++            }
++            // 18.3c. A member token is a checkpoint or bot:<id>, in the order of population_path (else population_runs).
++            if (pop_n > 0) {
++                const char* pop_path_ini = puf_ini_get_str(ini, "selfplay", "population_path");
++                const char* tokens = (pop_path_ini && pop_path_ini[0]) ? pop_path_ini : pop_raw;
++                const char* cursor = tokens;
++                for (int i = 0; i < pop_n && cursor; i++) {
++                    const char* comma = strchr(cursor, ',');
++                    size_t len = comma ? (size_t)(comma - cursor) : strlen(cursor);
++                    int bot_id = -1;
++                    if (frozen_token_bot(cursor, len, &bot_id)) {
++                        vec->population_bot[i] = bot_id;
++                    }
++                    cursor = comma ? comma + 1 : NULL;
++                }
++            }
+             vec->population_n = pop_n;
+             vec->population_share = (float)pop_share;
+         }
+@@ -5699,6 +5734,51 @@
+ 
+ static int sidecar_encoder_kind(const char* text, const char* side);
+ 
++// 18.3c.1. A checkpoint plays at the run's cadence. A sidecar's cadence_mode (absent is repeat) and use_live_control (absent is false)
++// must equal env.cadence_mode and env.use_live_control, or the member would be played wrongly without an error: a load error naming
++// the file, both values and the key. tools/sweep.py's member_cadence_problem words it the same way.
++static void sidecar_cadence_check(Ini* ini, const char* what, const char* text, const char* side) {
++    char member[16] = "repeat";
++    int member_live = 0;
++    const char* p = strstr(text, "\"cadence_mode\"");
++    if (p) {
++        p = strchr(p + 14, ':');
++        if (p) p++;
++        while (p && (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r')) p++;
++        if (!p || *p != '"') {
++            fprintf(stderr, "%s: %s cadence_mode is not a string\n", what, side);
++            exit(1);
++        }
++        p++;
++        int n = 0;
++        while (*p && *p != '"' && n < (int)sizeof(member) - 1) member[n++] = *p++;
++        member[n] = '\0';
++    }
++    p = strstr(text, "\"use_live_control\"");
++    if (p) {
++        p = strchr(p + 18, ':');
++        if (p) p++;
++        while (p && (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r')) p++;
++        if (p && strncmp(p, "true", 4) == 0) member_live = 1;
++        else if (!(p && strncmp(p, "false", 5) == 0)) {
++            fprintf(stderr, "%s: %s use_live_control is not true or false\n", what, side);
++            exit(1);
++        }
++    }
++    const char* run_cadence = puf_ini_get_str(ini, "env", "cadence_mode");
++    int run_live = puf_ini_get(ini, "env", "use_live_control") != 0.0f;
++    if (!run_cadence || run_cadence[0] == '\0') run_cadence = "repeat";
++    if (strcmp(member, run_cadence) != 0) {
++        fprintf(stderr, "%s: %s has cadence_mode %s, this run's env.cadence_mode is %s\n", what, side, member, run_cadence);
++        exit(1);
++    }
++    if (member_live != run_live) {
++        fprintf(stderr, "%s: %s has use_live_control %d, this run's env.use_live_control is %d\n", what, side, member_live,
++            run_live);
++        exit(1);
++    }
++}
++
+ // 18.2c3. A member's encoder kind for the comparisons below. A resmlp sidecar has no encoder field (the stem is part of the arch),
+ // so it reads as the mlp stem; a member whose arch is not the run's is refused, naming the file.
+ static int sidecar_encoder_or_arch(Ini* ini, const char* what, const char* text, const char* side) {
+@@ -5889,6 +5969,7 @@
+         && sidecar_long(text, "num_layers", &layers);
+     int enc = ok ? sidecar_encoder_or_arch(ini, "selfplay.frozen_path", text, side) : 0;
+     if (ok) act_width_check("selfplay.frozen_path", side, text);
++    if (ok) sidecar_cadence_check(ini, "selfplay.frozen_path", text, side);
+     free(text);
+     if (!ok) {
+         fprintf(stderr,
+@@ -5980,6 +6061,7 @@
+         && sidecar_long(text, "num_layers", &layers);
+     int enc = ok ? sidecar_encoder_or_arch(ini, "train.init_model_path", text, side) : 0;
+     if (ok) act_width_check("train.init_model_path", side, text);
++    if (ok) sidecar_cadence_check(ini, "train.init_model_path", text, side);
+     free(text);
+     if (!ok) {
+         fprintf(stderr,
+@@ -6037,6 +6119,7 @@
+         && sidecar_long(text, "num_layers", &layers);
+     int enc = ok ? sidecar_encoder_or_arch(ini, "train.anchor_model_path", text, side) : 0;
+     if (ok) act_width_check("train.anchor_model_path", side, text);
++    if (ok) sidecar_cadence_check(ini, "train.anchor_model_path", text, side);
+     free(text);
+     if (!ok) {
+         fprintf(stderr,
+@@ -6236,10 +6319,8 @@
+             frozen_opponent_check(ini, frozen_paths[i], &ref_hidden, &ref_layers,
+                 &ref_enc, &ref_obs, &ref_spec, grow_early);
+         }
+-        if (policies == 0) {
+-            fprintf(stderr, "selfplay.frozen_path: all-bot list\n");
+-            exit(1);
+-        }
++        // 18.3c. An all-bot list is allowed: no frozen file is loaded, and the slots' networks copy this run's epoch-0 checkpoint.
++        (void)policies;
+     }
+     // Task 9.5a. The value used is the frozen seat's rollout value. A bot
+     // slot has no value head that was played, and a run with no frozen
+@@ -6264,7 +6345,22 @@
+             }
+         }
+     }
+-    char pop_paths[4][SELFPLAY_PATH_MAX];
++    // 18.3c. Own-snapshot PFSP slots: no frozen_path, pool_mode grow, selfplay.pool_slots N. The N slots draw from the grow pool,
++    // which starts as this run's epoch-0 checkpoint and gains each saved one: no ancient anchors.
++    int pool_slots = use_selfplay ? (int)puf_ini_get(ini, "selfplay", "pool_slots") : 0;
++    int own_pool = 0;
++    if (pool_slots != 0) {
++        if (frozen || pool_slots < 1 || pool_slots > SELFPLAY_MAX_HIST || !grow_early) {
++            fprintf(stderr, "selfplay.pool_slots %d needs 1 to %d slots, pool_mode grow and an empty selfplay.frozen_path\n",
++                pool_slots, SELFPLAY_MAX_HIST);
++            exit(1);
++        }
++        own_pool = 1;
++    }
++    int slot_count = own_pool ? pool_slots : frozen_count;
++    char pop_paths[POPULATION_MAX][SELFPLAY_PATH_MAX];
++    int pop_is_bot[POPULATION_MAX];
++    memset(pop_is_bot, 0, sizeof(pop_is_bot));
+     const char* pop_raw = puf_ini_get_str(ini, "selfplay", "population_runs");
+     const char* pop_path_raw = puf_ini_get_str(ini, "selfplay", "population_path");
+     double pop_share_early = puf_ini_get(ini, "selfplay", "population_share");
+@@ -6272,13 +6368,13 @@
+     memset(pop_paths, 0, sizeof(pop_paths));
+     if (pop_share_early > 0.0) {
+         const char* source = (pop_path_raw && pop_path_raw[0]) ? pop_path_raw : pop_raw;
+-        pop_count = split_frozen_paths(source, pop_paths, 4);
++        pop_count = split_frozen_paths(source, pop_paths, POPULATION_MAX);
+         if (pop_count < 0) {
+             fprintf(stderr, "selfplay.population_path is empty\n");
+             exit(1);
+         }
+-        if (pop_count < 1 || pop_count > 4) {
+-            fprintf(stderr, "selfplay.population_share needs 1 to 4 population_path members\n");
++        if (pop_count < 1 || pop_count > POPULATION_MAX) {
++            fprintf(stderr, "selfplay.population_share needs 1 to %d population_path members\n", POPULATION_MAX);
+             exit(1);
+         }
+         if (pop_raw && strstr(pop_raw, "s43") != NULL) {
+@@ -6286,6 +6382,11 @@
+             exit(1);
+         }
+         for (int i = 0; i < pop_count; i++) {
++            int member_bot = -1;
++            if (frozen_token_bot(pop_paths[i], strlen(pop_paths[i]), &member_bot)) {
++                pop_is_bot[i] = 1;   // a bot member loads no file and has no sidecar to check
++                continue;
++            }
+             for (int k = 0; k < frozen_count; k++) {
+                 if (strcmp(pop_paths[i], frozen_paths[k]) == 0) {
+                     fprintf(stderr, "selfplay.population_path %s is also a frozen opponent\n",
+@@ -6297,23 +6398,23 @@
+                 &ref_enc, &ref_obs, &ref_spec, grow_early);
+         }
+     }
+-    if (frozen_count > 1 && pop_count == 0) {
++    if (slot_count > 1 && pop_count == 0) {
+         int npol = (int)puf_ini_get(ini, "vec", "num_policies");
+-        if (npol != frozen_count + 1) {
++        if (npol != slot_count + 1) {
+             fprintf(stderr,
+                 "selfplay.frozen_path: %d opponents require vec.num_policies %d, not %d\n",
+-                frozen_count, frozen_count + 1, npol);
++                slot_count, slot_count + 1, npol);
+             exit(1);
+         }
+     }
+     if (pop_count > 0) {
+         int npol = (int)puf_ini_get(ini, "vec", "num_policies");
+-        int expect = frozen_count + pop_count + 1;
++        int expect = slot_count + pop_count + 1;
+         if (npol != expect) {
+             fprintf(stderr,
+                 "selfplay.population_runs: %d members and %d frozen opponents require "
+                 "vec.num_policies %d, not %d\n",
+-                pop_count, frozen_count, expect, npol);
++                pop_count, slot_count, expect, npol);
+             exit(1);
+         }
+     }
+@@ -6511,11 +6612,11 @@
+         // own saves stay on disk and never enter the pool. N = 1 keeps
+         // the single-path line. N > 1 prints one line per slot.
+         // Task 7.4a. grow without a frozen list is plain self-play.
+-        if (grow && !frozen) {
+-            fprintf(stderr, "selfplay.pool_mode grow needs selfplay.frozen_path\n");
++        if (grow && !frozen && !own_pool) {
++            fprintf(stderr, "selfplay.pool_mode grow needs selfplay.frozen_path or selfplay.pool_slots\n");
+             exit(1);
+         }
+-        if (frozen) {
++        if (frozen || own_pool) {
+             if (pufferl->vec->hist_envs < 2
+                     || pufferl->vec->learner_seat0 < 1
+                     || pufferl->vec->learner_seat1 < 1) {
+@@ -6526,7 +6627,12 @@
+                     pufferl->vec->hist_envs);
+                 exit(1);
+             }
+-            if (frozen_count == 1) {
++            if (own_pool) {
++                // 18.3c. The pool starts as the epoch-0 checkpoint; the saved ones join it. Nothing is pinned.
++                selfplay_add_checkpoint(&selfplay, initial_checkpoint);
++                printf("selfplay own pool %d slots, seeded with %s learner_seat0=%d learner_seat1=%d\n",
++                    pool_slots, initial_checkpoint, pufferl->vec->learner_seat0, pufferl->vec->learner_seat1);
++            } else if (frozen_count == 1) {
+                 // A bot token is a slot, not a weights file. grow must not
+                 // sample it: pufferl_load_policy would fopen "bot:8".
+                 if (!(grow && strncmp(frozen_paths[0], "bot:", 4) == 0)) {
+@@ -6546,14 +6652,14 @@
+             }
+             fflush(stdout);
+             if (grow) {
+-                if (selfplay.max_size <= frozen_count) {
++                if (selfplay.max_size <= slot_count) {
+                     fprintf(stderr,
+                         "selfplay.pool_capacity %d is not above the %d anchors\n",
+-                        selfplay.max_size, frozen_count);
++                        selfplay.max_size, slot_count);
+                     exit(1);
+                 }
+-                // After the adds, so a duplicate path does not pin past the pool.
+-                selfplay.pinned = selfplay.pool_size;
++                // After the adds, so a duplicate path does not pin past the pool. An own pool has no anchors.
++                selfplay.pinned = own_pool ? 0 : selfplay.pool_size;
+             }
+         } else {
+             selfplay_add_checkpoint(&selfplay, initial_checkpoint);
+@@ -6565,7 +6671,7 @@
+             SelfplayHist* hist = &selfplay.hist[s];
+             hist->policy_idx = s + 1;
+             const char* opp_path = (frozen_count > 1)
+-                ? (frozen_is_bot[s] ? frozen_weight : frozen_paths[s])
++                ? (frozen_is_bot[s] ? (frozen_weight ? frozen_weight : initial_checkpoint) : frozen_paths[s])
+                 : selfplay_sample(&selfplay);
+             const char* shown = (frozen_count > 1) ? frozen_paths[s] : opp_path;
+             snprintf(hist->path, sizeof(hist->path), "%s", shown);
+@@ -6592,6 +6698,9 @@
+                 const char* comma = cursor ? strchr(cursor, ',') : NULL;
+                 const char* at = cursor ? strchr(cursor, '@') : NULL;
+                 int idlen = cursor ? (int)strlen(cursor) : 0;
++                if (pop_is_bot[i] && cursor) {   // bot:<id> prints whole, without an @step
++                    at = NULL;
++                }
+                 if (at && (!comma || at < comma)) {
+                     idlen = (int)(at - cursor);
+                 } else if (comma) {
+@@ -6600,7 +6709,9 @@
+                 used += snprintf(members + used, sizeof(members) - (size_t)used,
+                     "%s%.*s:%d", i ? "," : "", idlen, cursor ? cursor : "",
+                     pufferl->vec->population_member_envs[i]);
+-                pufferl_load_policy(pufferl, frozen_count + 1 + i, pop_paths[i]);
++                if (!pop_is_bot[i]) {   // 18.3c. A bot member has no weights to load
++                    pufferl_load_policy(pufferl, slot_count + 1 + i, pop_paths[i]);
++                }
+                 if (!comma) {
+                     break;
+                 }
+@@ -6611,6 +6722,33 @@
+                 pufferl->vec->population_buffer0, pufferl->vec->population_buffer0_hist);
+             fflush(stdout);
+         }
++        // 18.3c. The layout census, once, at epoch 0: the exact env counts the run will train on. A hist env has one learner row (the
++        // learner's seat) and one opponent row; a live self-play env has two learner rows. All envs are two-agent.
++        {
++            VecEnv* cv = pufferl->vec;
++            int live_envs = cv->size - cv->hist_envs;
++            int pfsp_envs = 0, bot_slot_envs = 0, pfsp_slots = 0, bot_slots = 0;
++            for (int s = 0; s < cv->frozen_opponents && s < 8; s++) {
++                if (cv->slot_bot[s] >= 0) { bot_slots++; bot_slot_envs += cv->slot_envs[s]; }
++                else { pfsp_slots++; pfsp_envs += cv->slot_envs[s]; }
++            }
++            char members_line[1024];
++            int used = 0, bot_members = 0;
++            members_line[0] = '\0';
++            for (int i = 0; i < cv->population_n && i < POPULATION_MAX; i++) {
++                if (cv->population_bot[i] >= 0) bot_members++;
++                used += snprintf(members_line + used, sizeof(members_line) - (size_t)used, "%s%d:%d", i ? "," : "", i,
++                    cv->population_member_envs[i]);
++                if (used >= (int)sizeof(members_line) - 24) break;
++            }
++            double rows = 2.0 * (double)cv->size;
++            double learner_rows = 2.0 * (double)live_envs + (double)cv->hist_envs;
++            printf("league census: envs=%d live_selfplay=%d pfsp_slots=%d (%d slots) bot_slots=%d (%d slots) "
++                "population_slots=%d [%s] (%d bot members) learner_row_frac=%.4f\n",
++                cv->size, live_envs, pfsp_envs, pfsp_slots, bot_slot_envs, bot_slots, cv->population_envs,
++                members_line, bot_members, rows > 0.0 ? learner_rows / rows : 0.0);
++            fflush(stdout);
++        }
+     }
+ 
+     long total_timesteps = puf_ini_get(ini, "train", "total_timesteps");

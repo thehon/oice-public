@@ -1,0 +1,48 @@
+{
+  "note": "ARCHITECTURE_IMPLEMENTATION.md 12.2. Two exploiters of the deployed agent (ship + shipped search), 100M each, delay 14, seed 95. Henry's go 2026-10-29 (both together; the first 15 minutes are the 12.1 canary). One box per arm: this file is arm b. Launch 2: launch 1 (ids without the 2) was stopped by the early-abort rule at the 8-thread default, 1.6K SPS; new ids, vec.num_threads auto.",
+  "base_commit": "1c907b777d2b6f21b9557c11d994c4bbedafc4ca",
+  "arms": [
+    {
+      "id": "s34b2-exp-shipsearch-s32-s95",
+      "wall_clock_s": 21600,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "14",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_run": "s23-gen2-d8-s77@299892736",
+        "selfplay.frozen_search": "3,4,16,4,1",
+        "train.ent_coef": "0.0003",
+        "base.checkpoint_interval": "10",
+        "train.total_timesteps": "100000000",
+        "base.seed": "95",
+        "train.init_run": "s32-exp-ship-s94@99614720",
+        "vec.num_threads": "auto"
+      },
+      "proposal": {
+        "hypothesis": "A policy warm-started from s32-exp-ship-s94 @ 99614720 (which already beats the plain ship) and trained for 100M steps only against the frozen ship playing with the shipped search (3,4,16, honest 4, lead 1; every env, seats alternating, delay 14) finds a counter to the deployed agent: it beats ship+search head to head on the bridge.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "decrease",
+          "vs": "s23-gen2-d8-s77"
+        },
+        "parent": "s32-exp-ship-s94",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md 12.2 (exploiters of ship+search)",
+        "rationale": "Pre-registered in 12.3 before any run. Screen: eval_bridge lockstep vs the ship with the shipped search (T4), 200 games per order, seed 1; an arm qualifies if its 95% Wilson round-majority match-win lower bound exceeds 0.50 in both orders (draws are non-wins); at most one arm by pooled M (tie: arm id). Found: that frozen pick on 200 new games per order at seed 2, both Wilson lower bounds above 0.50; only then EXP1. Partial: no arm passes the seed-1 screen but one has seed-1 M >= -150 in both orders -> reported to Henry (300M extension = new run id, new rule). Early abort (12.2): within the first 15 minutes each box must print the frozen_search on line with the proposal sha, served/eligible 1.000 with 0 failures, RSS well inside RAM, and SPS projecting 100M steps to <= 4 h; otherwise both arms are stopped.",
+        "overrides": {
+          "env.delay": "14",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_run": "s23-gen2-d8-s77@299892736",
+          "selfplay.frozen_search": "3,4,16,4,1",
+          "train.ent_coef": "0.0003",
+          "base.checkpoint_interval": "10",
+          "train.total_timesteps": "100000000",
+          "base.seed": "95",
+          "train.init_run": "s32-exp-ship-s94@99614720",
+          "vec.num_threads": "auto"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,166 @@
+{
+  "base_commit": "a40442ee856a83b31031f791a6eeb078428561d0",
+  "arms": [
+    {
+      "id": "f7-17b-ctrl",
+      "wall_clock_s": 860,
+      "overrides": {
+        "train.total_timesteps": "100000000"
+      },
+      "proposal": {
+        "hypothesis": "The committed learning config at 100M steps increases the rung-8 margin against the 1B run that did not learn.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "f7-run"
+        },
+        "parent": "F7-002",
+        "proposer": "task-30",
+        "rationale": "First arm, so the CPU/GPU agreement capture is this shakedown-budget checkpoint and not the 1B run. Control for F7-004: hist_policy_percent stays at the committed 0.2. Builds on f7-abl-hp1-lam99, which is this config at 100M and increased M(8). Rules out scoring the arm on self-play perf. Delay 14 is the committed ini, so this arm is also the first of the two delay-14 runs.",
+        "overrides": {
+          "train.total_timesteps": "100000000"
+        }
+      }
+    },
+    {
+      "id": "f7-11-d14",
+      "wall_clock_s": 860,
+      "overrides": {
+        "env.delay": "14",
+        "train.total_timesteps": "100000000"
+      },
+      "proposal": {
+        "hypothesis": "The committed delay at the shakedown budget, with the learning config, increases the rung-8 margin against the shakedown that did not learn.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "f7-shakedown"
+        },
+        "parent": "f7-17b-ctrl",
+        "replication": true,
+        "proposer": "task-33",
+        "rationale": "The same config as f7-17b-ctrl, deliberately. env/config/fice.ini already has delay 14, so stating it does not change the run: this is the control a second time, on the same instance, for a run-to-run variance estimate. Nothing else in this phase has one. All four delays (0, 8, 14, 20) run on this rental, and delay 14 runs twice.",
+        "overrides": {
+          "env.delay": "14",
+          "train.total_timesteps": "100000000"
+        }
+      }
+    },
+    {
+      "id": "f7-11-d0",
+      "wall_clock_s": 860,
+      "overrides": {
+        "env.delay": "0",
+        "train.total_timesteps": "100000000"
+      },
+      "proposal": {
+        "hypothesis": "Training with no observation delay decreases attacks into block against the committed delay of 14, because the policy can see the block it is throwing into.",
+        "predicts": {
+          "metric": "attacks_into_block",
+          "rung": 8,
+          "direction": "decrease",
+          "vs": "f7-11-d14"
+        },
+        "parent": "F7-002",
+        "proposer": "task-30",
+        "rationale": "Task 11. Shakedown budget, one instance, arms serial. Delay 0 is the reactor in doc.md's claim. Compared with the committed delay, not with f7-run, and not on self-play perf. Rung 8 is the rung uniform random does not already win.",
+        "overrides": {
+          "env.delay": "0",
+          "train.total_timesteps": "100000000"
+        }
+      }
+    },
+    {
+      "id": "f7-11-d8",
+      "wall_clock_s": 860,
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000"
+      },
+      "proposal": {
+        "hypothesis": "Eight frames of delay still leaves more information than fourteen, so attacks into block fall against the committed delay.",
+        "predicts": {
+          "metric": "attacks_into_block",
+          "rung": 8,
+          "direction": "decrease",
+          "vs": "f7-11-d14"
+        },
+        "parent": "F7-002",
+        "proposer": "task-30",
+        "rationale": "The middle point between reacting and reading. Same budget and comparison as f7-11-d0. A missing middle point called four is the failure Task 11 names, so this arm is in the file.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000"
+        }
+      }
+    },
+    {
+      "id": "f7-11-d20",
+      "wall_clock_s": 860,
+      "overrides": {
+        "env.delay": "20",
+        "train.total_timesteps": "100000000"
+      },
+      "proposal": {
+        "hypothesis": "Twenty frames of delay, past the point where a policy has to read, increases attacks into block against the committed delay of 14.",
+        "predicts": {
+          "metric": "attacks_into_block",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "f7-11-d14"
+        },
+        "parent": "F7-002",
+        "proposer": "task-30",
+        "rationale": "The far point of Task 11. Reachable if the trainer accepts delay 20; Task 5's check is that 21 aborts and 20 starts. This file does not run that check. It records the arm. Delays 0, 8, 14 and 20 are all in this file, on one instance.",
+        "overrides": {
+          "env.delay": "20",
+          "train.total_timesteps": "100000000"
+        }
+      }
+    },
+    {
+      "id": "f7-17b-hist0",
+      "wall_clock_s": 860,
+      "overrides": {
+        "train.total_timesteps": "100000000",
+        "selfplay.enabled": "0"
+      },
+      "proposal": {
+        "hypothesis": "Removing the frozen historical opponent increases M(3) on every measured seat against the 100M control.",
+        "predicts": {
+          "metric": "M",
+          "rung": 3,
+          "direction": "increase",
+          "vs": "f7-17b-ctrl"
+        },
+        "parent": "F7-004",
+        "proposer": "task-30",
+        "rationale": "F7-004's experiment. The seat-1 margin is the weak one, and the leading explanation is the historical opponent. The scorer holds this only when both seats increase. A gap that moves on seat 1 alone fails the prediction, and that failure is the result. Written before the arm runs. The ablation is expressed as selfplay.enabled=0, because run_train asserts hist_policy_percent > 0 whenever self-play is on; with self-play off every env is the current policy in both seats, so this is self-play without historical opponents.",
+        "overrides": {
+          "train.total_timesteps": "100000000",
+          "selfplay.enabled": "0"
+        }
+      }
+    },
+    {
+      "id": "f7-17b-run",
+      "wall_clock_s": 8580,
+      "overrides": {},
+      "proposal": {
+        "hypothesis": "The committed config at the committed 1B budget increases the rung-8 margin against the 1B run that did not learn.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "f7-run"
+        },
+        "parent": "F7-002",
+        "proposer": "task-30",
+        "rationale": "No overrides: env/config/fice.ini already has hp_shaping 1.0, gae_lambda 0.99 and total_timesteps 1B. Last, so a failure here comes after the six 100M arms, and the agreement file is already in the control's branch. Same prediction as f7-abl-hp1-lam99, at the budget f7-run actually used.",
+        "overrides": {}
+      }
+    }
+  ]
+}

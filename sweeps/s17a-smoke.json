@@ -1,0 +1,123 @@
+{
+ "note": "17.1a smoke: train.learner_rows_only on a 20M-step control arm, with and without the value-loss switch. No launch until the reviewer's go.",
+ "base_commit": "313dc8771f37be551ce6d578fcb0c0243e34cda0",
+ "launch_allowed": false,
+ "arms": [
+  {
+   "id": "s17asmoke20-L-d14-s181",
+   "wall_clock_s": 3600,
+   "panel": "v4",
+   "ladder": "fast",
+   "population_allow": [
+    "s34a2-exp-shipsearch-s95"
+   ],
+   "overrides": {
+    "env.delay": "14",
+    "vec.hist_policy_percent": "1.0",
+    "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+    "train.ent_coef": "0.0003",
+    "selfplay.pool_mode": "grow",
+    "base.checkpoint_interval": "10",
+    "selfplay.opp_timeout_steps": "10000000",
+    "base.seed": "181",
+    "train.total_timesteps": "20000000",
+    "selfplay.pfsp_p": "2",
+    "train.init_run": "s41c-ctl-d14-s101@99614720",
+    "env.obs_spec": "8",
+    "env.read_block_off": "1",
+    "selfplay.population_runs": "s34a2-exp-shipsearch-s95@99614720",
+    "selfplay.population_share": "0.203125",
+    "train.learner_rows_only": "1"
+   },
+   "proposal": {
+    "hypothesis": "17.1a smoke (L): 20M steps of the s49a control arm with train.learner_rows_only 1; no result is read from it.",
+    "predicts": {
+     "metric": "M",
+     "rung": 8,
+     "direction": "increase",
+     "vs": "s41c-ctl-d14-s101"
+    },
+    "parent": "s41c-ctl-d14-s101",
+    "proposer": "17.1a prep, ARCHITECTURE_IMPLEMENTATION.md",
+    "rationale": "Engineering smoke: no NaN, the kept-row share equals the census, the optimizer steps per epoch equal the census. No launch until the reviewer sets launch_allowed.",
+    "overrides": {
+     "env.delay": "14",
+     "vec.hist_policy_percent": "1.0",
+     "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+     "train.ent_coef": "0.0003",
+     "selfplay.pool_mode": "grow",
+     "base.checkpoint_interval": "10",
+     "selfplay.opp_timeout_steps": "10000000",
+     "base.seed": "181",
+     "train.total_timesteps": "20000000",
+     "selfplay.pfsp_p": "2",
+     "train.init_run": "s41c-ctl-d14-s101@99614720",
+     "env.obs_spec": "8",
+     "env.read_block_off": "1",
+     "selfplay.population_runs": "s34a2-exp-shipsearch-s95@99614720",
+     "selfplay.population_share": "0.203125",
+     "train.learner_rows_only": "1"
+    }
+   }
+  },
+  {
+   "id": "s17asmoke20-V-d14-s181",
+   "wall_clock_s": 3600,
+   "panel": "v4",
+   "ladder": "fast",
+   "population_allow": [
+    "s34a2-exp-shipsearch-s95"
+   ],
+   "overrides": {
+    "env.delay": "14",
+    "vec.hist_policy_percent": "1.0",
+    "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+    "train.ent_coef": "0.0003",
+    "selfplay.pool_mode": "grow",
+    "base.checkpoint_interval": "10",
+    "selfplay.opp_timeout_steps": "10000000",
+    "base.seed": "181",
+    "train.total_timesteps": "20000000",
+    "selfplay.pfsp_p": "2",
+    "train.init_run": "s41c-ctl-d14-s101@99614720",
+    "env.obs_spec": "8",
+    "env.read_block_off": "1",
+    "selfplay.population_runs": "s34a2-exp-shipsearch-s95@99614720",
+    "selfplay.population_share": "0.203125",
+    "train.learner_rows_only": "1",
+    "train.learner_rows_value": "0"
+   },
+   "proposal": {
+    "hypothesis": "17.1a smoke (V): 20M steps of the s49a control arm with train.learner_rows_only 1 and learner_rows_value 0; no result is read from it.",
+    "predicts": {
+     "metric": "M",
+     "rung": 8,
+     "direction": "increase",
+     "vs": "s41c-ctl-d14-s101"
+    },
+    "parent": "s41c-ctl-d14-s101",
+    "proposer": "17.1a prep, ARCHITECTURE_IMPLEMENTATION.md",
+    "rationale": "Engineering smoke: no NaN, the kept-row share equals the census, the optimizer steps per epoch equal the census. No launch until the reviewer sets launch_allowed.",
+    "overrides": {
+     "env.delay": "14",
+     "vec.hist_policy_percent": "1.0",
+     "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+     "train.ent_coef": "0.0003",
+     "selfplay.pool_mode": "grow",
+     "base.checkpoint_interval": "10",
+     "selfplay.opp_timeout_steps": "10000000",
+     "base.seed": "181",
+     "train.total_timesteps": "20000000",
+     "selfplay.pfsp_p": "2",
+     "train.init_run": "s41c-ctl-d14-s101@99614720",
+     "env.obs_spec": "8",
+     "env.read_block_off": "1",
+     "selfplay.population_runs": "s34a2-exp-shipsearch-s95@99614720",
+     "selfplay.population_share": "0.203125",
+     "train.learner_rows_only": "1",
+     "train.learner_rows_value": "0"
+    }
+   }
+  }
+ ]
+}

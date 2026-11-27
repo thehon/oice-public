@@ -1,0 +1,148 @@
+{
+  "note": "Stage 7 smoke: off-path bit identity for Tasks 7.3 and 7.4a, Task 7.0e box validation, and GPU smokes of decision_loss and grow. Launch approved in advance by Henry 2026-10-10.",
+  "base_commit": "d711ecc7dbbdbbfef0ac5b59d5278999d56bf8c7",
+  "arms": [
+    {
+      "id": "s7t-off-d8-s73",
+      "wall_clock_s": 860,
+      "panel": "v3",
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "base.seed": "73",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "train.decision_loss": "0",
+        "selfplay.pool_mode": "frozen"
+      },
+      "proposal": {
+        "hypothesis": "With the Stage 7 patches applied and both new keys at their defaults, training s10-botleague-d8-s73's recipe reproduces its checkpoint, and the vectorised env_eval ladders and panels it inside the committed cells' intervals.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "decrease",
+          "vs": "s10-botleague-d8-s73"
+        },
+        "parent": "s10-botleague-d8-s73",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Stage 7 smoke (Tasks 7.0e, 7.3, 7.4a)",
+        "rationale": "Task 7.3 and 7.4a off-path test (bit-identical checkpoint on the same GPU type) and Task 7.0e validation step 2 (full ladder and panel v3 compared cell for cell with s10-botleague-d8-s73). The explicit default keys keep it from duplicating the judged arm. The predicts direction is nominal: the reading is equality for the full-budget arms and a GPU smoke for the 10M arms.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "base.seed": "73",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "train.decision_loss": "0",
+          "selfplay.pool_mode": "frozen"
+        }
+      }
+    },
+    {
+      "id": "s7t-declossnomask-d8-s73",
+      "wall_clock_s": 860,
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "base.seed": "73",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "train.decision_loss": "1"
+      },
+      "proposal": {
+        "hypothesis": "decision_loss 1 with decision_mask 0 counts every row as a decision row and writes the same checkpoint as s7t-off-d8-s73.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "decrease",
+          "vs": "s10-botleague-d8-s73"
+        },
+        "parent": "s10-botleague-d8-s73",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Stage 7 smoke (Tasks 7.0e, 7.3, 7.4a)",
+        "rationale": "Task 7.3 second test: inv_ND equals inv_NT when every row is a decision row. The predicts direction is nominal: the reading is equality for the full-budget arms and a GPU smoke for the 10M arms.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "base.seed": "73",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "train.decision_loss": "1"
+        }
+      }
+    },
+    {
+      "id": "s7t-decloss-d8-s73",
+      "wall_clock_s": 860,
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "10000000",
+        "base.seed": "73",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "train.decision_loss": "1",
+        "env.decision_mask": "1"
+      },
+      "proposal": {
+        "hypothesis": "decision_loss 1 with decision_mask 1 trains, reports n_decision_frac near 0.25 and decision_fallback 0.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "decrease",
+          "vs": "s10-botleague-d8-s73"
+        },
+        "parent": "s10-botleague-d8-s73",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Stage 7 smoke (Tasks 7.0e, 7.3, 7.4a)",
+        "rationale": "Task 7.3 smoke at 10M: the patched loss runs on the GPU and its diagnostics reach train_curve. Not a strength test. The predicts direction is nominal: the reading is equality for the full-budget arms and a GPU smoke for the 10M arms.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "10000000",
+          "base.seed": "73",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "train.decision_loss": "1",
+          "env.decision_mask": "1"
+        }
+      }
+    },
+    {
+      "id": "s7t-grow-d8-s73",
+      "wall_clock_s": 860,
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "10000000",
+        "base.seed": "73",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "selfplay.pool_mode": "grow",
+        "selfplay.pool_capacity": "10",
+        "base.checkpoint_interval": "1",
+        "selfplay.opp_timeout_steps": "1000000"
+      },
+      "proposal": {
+        "hypothesis": "grow with capacity 10 on s10's anchors loads own snapshots into policy slots, never reloads the bot slots, and ends with six pinned and four own.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "decrease",
+          "vs": "s10-botleague-d8-s73"
+        },
+        "parent": "s10-botleague-d8-s73",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Stage 7 smoke (Tasks 7.0e, 7.3, 7.4a)",
+        "rationale": "Task 7.4a GPU tests at 10M: grow smoke and the capacity test, checkpoint_interval 1 and a 1M opponent timeout so the pool turns over many times. Not a strength test. The predicts direction is nominal: the reading is equality for the full-budget arms and a GPU smoke for the 10M arms.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "10000000",
+          "base.seed": "73",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "selfplay.pool_mode": "grow",
+          "selfplay.pool_capacity": "10",
+          "base.checkpoint_interval": "1",
+          "selfplay.opp_timeout_steps": "1000000"
+        }
+      }
+    }
+  ]
+}

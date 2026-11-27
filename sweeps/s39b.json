@@ -1,0 +1,90 @@
+{
+  "note": "ARCHITECTURE_IMPLEMENTATION.md 12.7. The ship recipe (s23-gen2) at delay 14 and at delay 8, seed 75, nothing else changed. One box, both arms. Henry's go 2026-10-30.",
+  "base_commit": "b08270ddb2d889774dab34d6ab1dad0e72be28b6",
+  "arms": [
+    {
+      "id": "s39b-gen2-d14-s75",
+      "wall_clock_s": 2700,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "14",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "base.seed": "75",
+        "train.total_timesteps": "300000000",
+        "selfplay.pfsp_p": "2"
+      },
+      "proposal": {
+        "hypothesis": "12.7, seed 75, delay 14: the ship's own recipe (s23-gen2: from scratch, 300M, grow pool with PFSP p 2 over the gen-2 frozen members and bots 8 and 9, ent_coef 0.0003) at delay 14, nothing else changed. Paired with the other delay at the same seed on the same box; training at the deployment delay 14 is predicted to raise the plain panel v4 mean over delay 8, as it did for s37's recipe (12.4d, +359).",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s23-gen2-d8-s77"
+        },
+        "parent": "s23-gen2-d8-s77",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md 12.7 (ship recipe at delay 14), Henry's go 2026-10-30",
+        "rationale": "Pre-registered in ARCHITECTURE_IMPLEMENTATION 12.7 before the runs. Recipe: per seed, panel v4 mean (both seats, all members) delay 14 minus delay 8; replicates if at least 4 of 5 are positive and the mean is >= +100. Pick: the delay-14 arm with the highest panel mean (tie: smaller seed), screened on fresh games with the shipped search by 12.4b's screens.",
+        "overrides": {
+          "env.delay": "14",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "base.seed": "75",
+          "train.total_timesteps": "300000000",
+          "selfplay.pfsp_p": "2"
+        }
+      }
+    },
+    {
+      "id": "s39b-gen2-d8-s75",
+      "wall_clock_s": 2700,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "base.seed": "75",
+        "train.total_timesteps": "300000000",
+        "selfplay.pfsp_p": "2"
+      },
+      "proposal": {
+        "hypothesis": "12.7, seed 75, delay 8: the ship's own recipe (s23-gen2: from scratch, 300M, grow pool with PFSP p 2 over the gen-2 frozen members and bots 8 and 9, ent_coef 0.0003) at delay 8, nothing else changed. Paired with the other delay at the same seed on the same box; training at the deployment delay 14 is predicted to raise the plain panel v4 mean over delay 8, as it did for s37's recipe (12.4d, +359).",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s23-gen2-d8-s77"
+        },
+        "parent": "s23-gen2-d8-s77",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md 12.7 (ship recipe at delay 14), Henry's go 2026-10-30",
+        "rationale": "Pre-registered in ARCHITECTURE_IMPLEMENTATION 12.7 before the runs. Recipe: per seed, panel v4 mean (both seats, all members) delay 14 minus delay 8; replicates if at least 4 of 5 are positive and the mean is >= +100. Pick: the delay-14 arm with the highest panel mean (tie: smaller seed), screened on fresh games with the shipped search by 12.4b's screens.",
+        "overrides": {
+          "env.delay": "8",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "base.seed": "75",
+          "train.total_timesteps": "300000000",
+          "selfplay.pfsp_p": "2"
+        }
+      }
+    }
+  ]
+}

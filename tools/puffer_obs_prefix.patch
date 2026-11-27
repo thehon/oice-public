@@ -1,0 +1,184 @@
+--- a/src/pufferl.cu
++++ b/src/pufferl.cu
+@@ -493,6 +493,10 @@
+     Float master_weights;
+     Prec* buffer_states;    // [num_buffers]
+     Activations* buf_acts;  // [num_buffers]
++    // Task 8.6. Encoder width. The rollout row is OBS_SIZE. A frozen v3
++    // member is 264, and obs_prefix holds those gathered columns.
++    int obs_cols;
++    Prec* obs_prefix;
+ } Policy;
+ 
+ // PROF_* accum; MODEL_*/H2D_* worker+GPU rollout events; TE_* train_impl events.
+@@ -837,6 +841,20 @@
+     };
+ }
+ 
++// Task 8.6. Copy the first dst_cols of each row. A frozen v3 encoder
++// reads that prefix of the learner's observation.
++__global__ void gather_obs_prefix(precision_t* __restrict__ dst,
++        const precision_t* __restrict__ src, int rows, int src_cols, int dst_cols) {
++    int idx = blockIdx.x * blockDim.x + threadIdx.x;
++    int n = rows * dst_cols;
++    if (idx >= n) {
++        return;
++    }
++    int col = idx % dst_cols;
++    int row = idx / dst_cols;
++    dst[idx] = src[(long)row * src_cols + col];
++}
++
+ static void pufferl_forward_step(PuffeRL* pufferl, int buf, int t,
+         cudaStream_t stream) {
+     Hypers* hypers = &pufferl->hypers;
+@@ -915,7 +933,16 @@
+                 slot_st, *st, sub, n);
+         }
+ 
+-        Prec dec = arch_forward(&pol->arch, *w, *acts, obs_b, *st, stream);
++        Prec net_obs = obs_b;
++        if (pol->obs_cols > 0 && pol->obs_cols < (int)obs_b.shape[1]) {
++            Prec* slot = &pol->obs_prefix[buf];
++            int cols = pol->obs_cols;
++            gather_obs_prefix<<<grid_size(n * cols), BLOCK_SIZE, 0, stream>>>(
++                slot->data, obs_b.data, n, (int)obs_b.shape[1], cols);
++            net_obs = *slot;
++            net_obs.shape[0] = n;
++        }
++        Prec dec = arch_forward(&pol->arch, *w, *acts, net_obs, *st, stream);
+ 
+         Prec p_logstd = {};
+         DecoderWeights* dw = (DecoderWeights*)w->decoder;
+@@ -2283,6 +2310,10 @@
+     // All policies: policies[0] trainable, rest historical/frozen (rollout-only).
+     int hist_hidden = dict_get(&vec_kwargs, "hist_policy_hidden_size");
+     int hist_layers = dict_get(&vec_kwargs, "hist_policy_num_layers");
++    // Task 8.6. Missing means the learner's width. A v3 pool is 264.
++    int hist_obs = (int)dict_get(&vec_kwargs, "hist_policy_obs_size");
++    if (hist_obs <= 0) hist_obs = input_size;
++    assert(hist_obs <= input_size && "hist_policy_obs_size exceeds the observation");
+     pufferl->num_policies = vec->num_policies;
+     assert(!(pufferl->num_policies > 1 && (hist_hidden <= 0 || hist_layers <= 0))
+         && "num_policies > 1 requires hist_policy_hidden_size and hist_policy_num_layers > 0");
+@@ -2296,7 +2327,9 @@
+         int slice = vec->policy_layout[b + 1] - vec->policy_layout[b];
+         assert(slice > 0 && "policy has no agents");
+ 
+-        pol->arch = build_arch(input_size, h, L,
++        int in_dim = pol->frozen ? hist_obs : input_size;
++        pol->obs_cols = in_dim;
++        pol->arch = build_arch(in_dim, h, L,
+             decoder_output_size, is_continuous, hypers.horizon);
+         // Task 8.4. Per policy, after build_arch and before the weights
+         // exist. 0 leaves the linear encoder. Frozen slots take the pool
+@@ -2318,6 +2351,17 @@
+             pol->buffer_states[i] = {.shape = {L, slice, h}};
+             alloc_register(aalloc, &pol->buffer_states[i]);
+         }
++        if (in_dim < input_size) {
++            pol->obs_prefix = (Prec*)calloc((size_t)num_buffers, sizeof(Prec));
++            assert(pol->obs_prefix != NULL && "obs prefix alloc");
++            for (int i = 0; i < num_buffers; i++) {
++                size_t nfloat = (size_t)slice * (size_t)in_dim;
++                assert(cudaMalloc((void**)&pol->obs_prefix[i].data,
++                    nfloat * sizeof(precision_t)) == cudaSuccess);
++                pol->obs_prefix[i].shape[0] = slice;
++                pol->obs_prefix[i].shape[1] = in_dim;
++            }
++        }
+     }
+ 
+     // Train-only extras on policies[0] (trainable).
+@@ -3624,12 +3668,15 @@
+     exit(1);
+ }
+ 
+-// Task 8.3. Frozen mode: members must agree with each other, and obs
+-// still has to match the learner. grow: one architecture for both,
+-// refused here rather than by a weight-count mismatch at load.
+-// Task 8.4. Encoder is part of that architecture. Missing means linear.
++// Task 8.3. Frozen mode: members must agree with each other. grow: one
++// architecture for both, refused here rather than by a weight-count
++// mismatch at load. Task 8.4. Encoder is part of that architecture.
++// Missing means linear. Task 8.6. A frozen v3 member (spec 3, 264) may
++// sit under a v4 learner; its encoder gathers the prefix. grow still
++// refuses an observation difference.
+ static void frozen_opponent_check(Ini* ini, const char* path,
+-        long* ref_hidden, long* ref_layers, int* ref_enc, int grow) {
++        long* ref_hidden, long* ref_layers, int* ref_enc,
++        long* ref_obs, long* ref_spec, int grow) {
+     struct stat st;
+     if (stat(path, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size <= 0) {
+         fprintf(stderr, "selfplay.frozen_path: missing %s\n", path);
+@@ -3669,7 +3716,14 @@
+     int learner_hidden = (int)puf_ini_get(ini, "policy", "hidden_size");
+     int learner_layers = (int)puf_ini_get(ini, "policy", "num_layers");
+     int learner_enc = ini_encoder_kind(ini, "policy", "encoder", 0);
+-    if (obs_spec != learner_spec || obs_size != learner_obs) {
++    int v3_prefix = !grow && obs_spec == 3 && obs_size == FICE_OBS_V3_SIZE
++        && learner_spec == 4 && learner_obs == FICE_OBS_SIZE && learner_obs > obs_size;
++    if (grow && (obs_spec != learner_spec || obs_size != learner_obs)) {
++        fprintf(stderr,
++            "selfplay.pool_mode grow needs one architecture for the learner and the pool (Task 8.7)\n");
++        exit(1);
++    }
++    if (!v3_prefix && (obs_spec != learner_spec || obs_size != learner_obs)) {
+         fprintf(stderr,
+             "selfplay.frozen_path: sidecar obs_spec %ld obs_size %ld, learner is %d %d\n",
+             obs_spec, obs_size, learner_spec, learner_obs);
+@@ -3687,14 +3741,17 @@
+         *ref_hidden = hidden;
+         *ref_layers = layers;
+         *ref_enc = enc;
++        *ref_obs = obs_size;
++        *ref_spec = obs_spec;
+         return;
+     }
+-    if (hidden != *ref_hidden || layers != *ref_layers || enc != *ref_enc) {
++    if (hidden != *ref_hidden || layers != *ref_layers || enc != *ref_enc
++            || obs_size != *ref_obs || obs_spec != *ref_spec) {
+         fprintf(stderr,
+-            "selfplay.frozen_path: %s hidden_size %ld num_layers %ld encoder %s,"
+-            " first frozen member is %ld %ld %s\n",
+-            side, hidden, layers, enc ? "mlp" : "linear",
+-            *ref_hidden, *ref_layers, *ref_enc ? "mlp" : "linear");
++            "selfplay.frozen_path: %s obs_spec %ld obs_size %ld hidden_size %ld num_layers %ld encoder %s,"
++            " first frozen member is %ld %ld %ld %ld %s\n",
++            side, obs_spec, obs_size, hidden, layers, enc ? "mlp" : "linear",
++            *ref_spec, *ref_obs, *ref_hidden, *ref_layers, *ref_enc ? "mlp" : "linear");
+         exit(1);
+     }
+ }
+@@ -3747,7 +3804,7 @@
+     int frozen = frozen_count > 0;
+     int frozen_is_bot[SELFPLAY_MAX_HIST];
+     const char* frozen_weight = NULL;
+-    long ref_hidden = -1, ref_layers = -1;
++    long ref_hidden = -1, ref_layers = -1, ref_obs = -1, ref_spec = -1;
+     int ref_enc = -1;
+     const char* pool_mode_early = puf_ini_get_str(ini, "selfplay", "pool_mode");
+     int grow_early = pool_mode_early && strcmp(pool_mode_early, "grow") == 0;
+@@ -3773,7 +3830,7 @@
+                 frozen_weight = frozen_paths[i];
+             }
+             frozen_opponent_check(ini, frozen_paths[i], &ref_hidden, &ref_layers,
+-                &ref_enc, grow_early);
++                &ref_enc, &ref_obs, &ref_spec, grow_early);
+         }
+         if (policies == 0) {
+             fprintf(stderr, "selfplay.frozen_path: all-bot list\n");
+@@ -3823,6 +3880,13 @@
+                 puf_ini_put(ini, "vec.hist_policy_encoder", ref_enc ? "mlp" : "linear");
+             }
+         }
++        // Task 8.6. Only when the pool's observation is the v3 prefix.
++        // A matching run does not gain the key.
++        if (frozen && !grow_early && ref_obs > 0 && ref_obs != OBS_SIZE) {
++            char ob[32];
++            snprintf(ob, sizeof(ob), "%ld", ref_obs);
++            puf_ini_put(ini, "vec.hist_policy_obs_size", ob);
++        }
+         double ladder[SELFPLAY_MAX_LADDER];
+         assert((puf_ini_get(ini, "selfplay", "eval_bot_games") <= 0
+             || puf_ini_get_list(ini, "selfplay", "eval_bots", ladder,

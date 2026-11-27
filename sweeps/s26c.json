@@ -1,0 +1,221 @@
+{
+  "note": "Stage 8 Task 8.11 control, 300M: s19-pfsp300m recipe on the Java round clock, five seeds. Launch needs Henry's go.",
+  "base_commit": "befec770e457eb08c603cbd5338ec3b098250220",
+  "arms": [
+    {
+      "id": "s26c-pfsp300m-d8-s73",
+      "wall_clock_s": 2700,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "base.seed": "73",
+        "train.total_timesteps": "300000000",
+        "selfplay.pfsp_p": "2"
+      },
+      "proposal": {
+        "hypothesis": "Control: s19-pfsp300m re-run on the Java round clock (8.10d) matches the committed s19-pfsp300m within seed noise on both primaries.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s14-bot300m-d8-s73"
+        },
+        "parent": "s19-pfsp300m-d8-s73",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Task 8.11",
+        "rationale": "Task 8.11 control. Same overrides as s19-pfsp300m; the only change is the code at base_commit, which trains and evaluates on the Java round clock. deliberately a second run of the s19 recipe, so the 1B arms compare on one clock.",
+        "overrides": {
+          "env.delay": "8",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "base.seed": "73",
+          "train.total_timesteps": "300000000",
+          "selfplay.pfsp_p": "2"
+        },
+        "replication": true
+      }
+    },
+    {
+      "id": "s26c-pfsp300m-d8-s75",
+      "wall_clock_s": 2700,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "base.seed": "75",
+        "train.total_timesteps": "300000000",
+        "selfplay.pfsp_p": "2"
+      },
+      "proposal": {
+        "hypothesis": "Control: s19-pfsp300m re-run on the Java round clock (8.10d) matches the committed s19-pfsp300m within seed noise on both primaries.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s14-bot300m-d8-s75"
+        },
+        "parent": "s19-pfsp300m-d8-s75",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Task 8.11",
+        "rationale": "Task 8.11 control. Same overrides as s19-pfsp300m; the only change is the code at base_commit, which trains and evaluates on the Java round clock. deliberately a second run of the s19 recipe, so the 1B arms compare on one clock.",
+        "overrides": {
+          "env.delay": "8",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "base.seed": "75",
+          "train.total_timesteps": "300000000",
+          "selfplay.pfsp_p": "2"
+        },
+        "replication": true
+      }
+    },
+    {
+      "id": "s26c-pfsp300m-d8-s76",
+      "wall_clock_s": 2700,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "base.seed": "76",
+        "train.total_timesteps": "300000000",
+        "selfplay.pfsp_p": "2"
+      },
+      "proposal": {
+        "hypothesis": "Control: s19-pfsp300m re-run on the Java round clock (8.10d) matches the committed s19-pfsp300m within seed noise on both primaries.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s14-bot300m-d8-s76"
+        },
+        "parent": "s19-pfsp300m-d8-s76",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Task 8.11",
+        "rationale": "Task 8.11 control. Same overrides as s19-pfsp300m; the only change is the code at base_commit, which trains and evaluates on the Java round clock. deliberately a second run of the s19 recipe, so the 1B arms compare on one clock.",
+        "overrides": {
+          "env.delay": "8",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "base.seed": "76",
+          "train.total_timesteps": "300000000",
+          "selfplay.pfsp_p": "2"
+        },
+        "replication": true
+      }
+    },
+    {
+      "id": "s26c-pfsp300m-d8-s77",
+      "wall_clock_s": 2700,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "base.seed": "77",
+        "train.total_timesteps": "300000000",
+        "selfplay.pfsp_p": "2"
+      },
+      "proposal": {
+        "hypothesis": "Control: s19-pfsp300m re-run on the Java round clock (8.10d) matches the committed s19-pfsp300m within seed noise on both primaries.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s14-bot300m-d8-s77"
+        },
+        "parent": "s19-pfsp300m-d8-s77",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Task 8.11",
+        "rationale": "Task 8.11 control. Same overrides as s19-pfsp300m; the only change is the code at base_commit, which trains and evaluates on the Java round clock. deliberately a second run of the s19 recipe, so the 1B arms compare on one clock.",
+        "overrides": {
+          "env.delay": "8",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "base.seed": "77",
+          "train.total_timesteps": "300000000",
+          "selfplay.pfsp_p": "2"
+        },
+        "replication": true
+      }
+    },
+    {
+      "id": "s26c-pfsp300m-d8-s78",
+      "wall_clock_s": 2700,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "base.seed": "78",
+        "train.total_timesteps": "300000000",
+        "selfplay.pfsp_p": "2"
+      },
+      "proposal": {
+        "hypothesis": "Control: s19-pfsp300m re-run on the Java round clock (8.10d) matches the committed s19-pfsp300m within seed noise on both primaries.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s14-bot300m-d8-s78"
+        },
+        "parent": "s19-pfsp300m-d8-s78",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Task 8.11",
+        "rationale": "Task 8.11 control. Same overrides as s19-pfsp300m; the only change is the code at base_commit, which trains and evaluates on the Java round clock. deliberately a second run of the s19 recipe, so the 1B arms compare on one clock.",
+        "overrides": {
+          "env.delay": "8",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "base.seed": "78",
+          "train.total_timesteps": "300000000",
+          "selfplay.pfsp_p": "2"
+        },
+        "replication": true
+      }
+    }
+  ]
+}

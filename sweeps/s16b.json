@@ -1,0 +1,186 @@
+{
+  "note": "Stage 7 experiment 1 follow-up: ent3e4 + lrhalf, five seeds. Launch approved in advance by Henry 2026-10-10.",
+  "base_commit": "a8ed914dda5e71b24b5793cf606b94d275986249",
+  "arms": [
+    {
+      "id": "s16b-e3lr-d8-s73",
+      "wall_clock_s": 860,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "train.ent_coef": "0.0003",
+        "base.seed": "73",
+        "train.learning_rate": "0.0075"
+      },
+      "proposal": {
+        "hypothesis": "lrhalf stacks with ent3e4 without hor128's held-out cost: the s10 recipe with train.ent_coef 0.0003 and train.learning_rate 0.0075 keeps held-out panel v4 M and lifts rung 8 M over s10-botleague-d8-s73.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s10-botleague-d8-s73"
+        },
+        "parent": "s10-botleague-d8-s73",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Stage 7",
+        "rationale": "Stage 7 experiment 1 follow-up (FINDINGS, experiment 1 confirm): the s16 combined arms carried hor128, which failed held-out alone; this is ent3e4 + lrhalf on five seeds, read against the ent3e4 arms.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "train.ent_coef": "0.0003",
+          "base.seed": "73",
+          "train.learning_rate": "0.0075"
+        }
+      }
+    },
+    {
+      "id": "s16b-e3lr-d8-s75",
+      "wall_clock_s": 860,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "train.ent_coef": "0.0003",
+        "base.seed": "75",
+        "train.learning_rate": "0.0075"
+      },
+      "proposal": {
+        "hypothesis": "lrhalf stacks with ent3e4 without hor128's held-out cost: the s10 recipe with train.ent_coef 0.0003 and train.learning_rate 0.0075 keeps held-out panel v4 M and lifts rung 8 M over s10-botleague-d8-s75.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s10-botleague-d8-s75"
+        },
+        "parent": "s10-botleague-d8-s75",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Stage 7",
+        "rationale": "Stage 7 experiment 1 follow-up (FINDINGS, experiment 1 confirm): the s16 combined arms carried hor128, which failed held-out alone; this is ent3e4 + lrhalf on five seeds, read against the ent3e4 arms.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "train.ent_coef": "0.0003",
+          "base.seed": "75",
+          "train.learning_rate": "0.0075"
+        }
+      }
+    },
+    {
+      "id": "s16b-e3lr-d8-s76",
+      "wall_clock_s": 860,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "train.ent_coef": "0.0003",
+        "base.seed": "76",
+        "train.learning_rate": "0.0075"
+      },
+      "proposal": {
+        "hypothesis": "lrhalf stacks with ent3e4 without hor128's held-out cost: the s10 recipe with train.ent_coef 0.0003 and train.learning_rate 0.0075 keeps held-out panel v4 M and lifts rung 8 M over s10-botleague-d8-s76.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s10-botleague-d8-s76"
+        },
+        "parent": "s10-botleague-d8-s76",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Stage 7",
+        "rationale": "Stage 7 experiment 1 follow-up (FINDINGS, experiment 1 confirm): the s16 combined arms carried hor128, which failed held-out alone; this is ent3e4 + lrhalf on five seeds, read against the ent3e4 arms.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "train.ent_coef": "0.0003",
+          "base.seed": "76",
+          "train.learning_rate": "0.0075"
+        }
+      }
+    },
+    {
+      "id": "s16b-e3lr-d8-s77",
+      "wall_clock_s": 860,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "train.ent_coef": "0.0003",
+        "base.seed": "77",
+        "train.learning_rate": "0.0075"
+      },
+      "proposal": {
+        "hypothesis": "lrhalf stacks with ent3e4 without hor128's held-out cost: the s10 recipe with train.ent_coef 0.0003 and train.learning_rate 0.0075 keeps held-out panel v4 M and lifts rung 8 M over s10-botleague-d8-s77.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s10-botleague-d8-s77"
+        },
+        "parent": "s10-botleague-d8-s77",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Stage 7",
+        "rationale": "Stage 7 experiment 1 follow-up (FINDINGS, experiment 1 confirm): the s16 combined arms carried hor128, which failed held-out alone; this is ent3e4 + lrhalf on five seeds, read against the ent3e4 arms.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "train.ent_coef": "0.0003",
+          "base.seed": "77",
+          "train.learning_rate": "0.0075"
+        }
+      }
+    },
+    {
+      "id": "s16b-e3lr-d8-s78",
+      "wall_clock_s": 860,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "train.ent_coef": "0.0003",
+        "base.seed": "78",
+        "train.learning_rate": "0.0075"
+      },
+      "proposal": {
+        "hypothesis": "lrhalf stacks with ent3e4 without hor128's held-out cost: the s10 recipe with train.ent_coef 0.0003 and train.learning_rate 0.0075 keeps held-out panel v4 M and lifts rung 8 M over s10-botleague-d8-s78.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s10-botleague-d8-s78"
+        },
+        "parent": "s10-botleague-d8-s78",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Stage 7",
+        "rationale": "Stage 7 experiment 1 follow-up (FINDINGS, experiment 1 confirm): the s16 combined arms carried hor128, which failed held-out alone; this is ent3e4 + lrhalf on five seeds, read against the ent3e4 arms.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "train.ent_coef": "0.0003",
+          "base.seed": "78",
+          "train.learning_rate": "0.0075"
+        }
+      }
+    }
+  ]
+}

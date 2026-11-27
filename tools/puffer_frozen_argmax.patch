@@ -1,0 +1,44 @@
+--- a/src/pufferl.cu
++++ b/src/pufferl.cu
+@@ -456,6 +456,9 @@
+     // Task 6.6a. -1 is a policy slot. A bot id means those hist envs play
+     // the scripted bot on the seat the learner is not sitting.
+     int slot_bot[8];
++    // Task 8.2g. 1: frozen policy opponents take the masked argmax.
++    // The learner still samples. Bot slots keep sampling.
++    int frozen_argmax;
+     // Task 7.4b. env -> 1 + frozen slot (0 off the frozen slots) and the
+     // learner's seat, kept from setup. slot_log_take adds each slot's
+     // finished episodes since its last read into slot_score / slot_n.
+@@ -921,12 +924,22 @@
+         }
+ 
+         // Offset RNG by off so policies don't collide on per-buffer rng slots.
++        // Task 8.2g. agree_argmax stays the agreement-file switch. A frozen
++        // policy slot takes the argmax when selfplay.frozen_argmax is 1.
++        // A bot slot's action buffer is ignored; leave it on the sample path.
++        int take = agree_argmax();
++        if (!take && pol->frozen && vec->frozen_argmax) {
++            int slot = b - 1;
++            if (slot >= 0 && slot < 8 && vec->slot_bot[slot] < 0) {
++                take = 1;
++            }
++        }
+         sample_logits<<<grid_size(n), BLOCK_SIZE, 0, stream>>>(
+             dec, p_logstd, pufferl->act_sizes,
+             act_b.data, env->actions.data + (long)sub * act_cols,
+             lp_b.data, val_b.data,
+             pufferl->rng_states[buf] + off,
+-            mask_b.data, mask_stride, agree_argmax());
++            mask_b.data, mask_stride, take);
+     }
+ }
+ 
+@@ -2210,6 +2223,7 @@
+         }
+         int enabled = puf_ini_get(ini, "selfplay", "enabled") != 0;
+         vec->frozen_opponents = enabled ? frozen_n : 0;
++        vec->frozen_argmax = puf_ini_get(ini, "selfplay", "frozen_argmax") != 0;
+         vec->swap_hist_seats = vec->frozen_opponents > 0;
+         for (int i = 0; i < 8; i++) {
+             vec->slot_bot[i] = -1;

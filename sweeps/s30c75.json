@@ -1,0 +1,50 @@
+{
+  "note": "Stage 9 Task 9.3 s30c, one arm per box, seed 75. Launch needs Henry's go.",
+  "base_commit": "52df84b874dc884cabb054ab8932df116507a452",
+  "arms": [
+    {
+      "id": "s30c-warm100m-d8-s75",
+      "wall_clock_s": 2700,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "train.total_timesteps": "100000000",
+        "selfplay.pfsp_p": "2",
+        "base.seed": "75",
+        "train.init_run": "s23-gen2-d8-s77@299892736"
+      },
+      "proposal": {
+        "hypothesis": "Control for s30b: the ship s23-gen2-d8-s77 plus 100M of the s26c recipe without distillation holds held-out panel v4 M against the ship (continued training does not drift).",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s23-gen2-d8-s77"
+        },
+        "parent": "s23-gen2-d8-s77",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Task 9.3 (two students)",
+        "rationale": "Task 9.3 warm control. Same as s30b with distil_coef 0, so a gain in s30b cannot be extra training alone. Secondary: s30c against the ship.",
+        "overrides": {
+          "env.delay": "8",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "train.total_timesteps": "100000000",
+          "selfplay.pfsp_p": "2",
+          "base.seed": "75",
+          "train.init_run": "s23-gen2-d8-s77@299892736"
+        }
+      }
+    }
+  ]
+}

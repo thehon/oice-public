@@ -1,0 +1,6 @@
+{
+  "candidate": "s58g1m-main-s58150@1499873280 plain (no search)",
+  "baseline": "s41c-ctl-d14-s101@99614720 + search 3,4,16 honest 4 lead 1 (the ship), 16.7: input-synced M -98.7 [-138.5, -58.9] win 0.435 (n 400); real time M -177.7 [-230.7, -124.7] win 0.395 (n 200)",
+  "predicted_winner": "candidate",
+  "basis": "Proxies only, all fixed before any candidate-vs-BlackMamba game: (1) EXP1, the validated DFB proxy for BlackMamba (16.9, TV 0.157), beats the ship+search 400/400, while the candidate beats EXP1 by +1008 in the simulator (18.4b g1-main-score); (2) real time, the candidate's 8-bot cells (18.4b item 3) win every game so far with Thunder2021 +1031 and ERHEA_PI +1057 against the ship+search's +380/+375 in 16.7; (3) probe exploitability +527 vs s57c's +924. Point prediction: input-synced M in [0, +400], real time M in [-100, +300]."
+}

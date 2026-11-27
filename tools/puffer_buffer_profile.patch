@@ -1,0 +1,262 @@
+--- a/src/pufferl.cu
++++ b/src/pufferl.cu
+@@ -18,6 +18,7 @@
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
++#include "buffer_profile.h"
+ 
+ // POSIX / threading
+ #include <dirent.h>
+@@ -471,6 +472,10 @@
+     int obs_row;
+     pthread_t* threads;
+     float* accum;
++    /* 14P.0b. NULL when buffer_profile is off, so the wait adds no clock. */
++    float* ready_ms;
++    float* useful_ms;
++    long long* done_frames;
+     int num_workers;
+     // GPU log reduce scratch (unused on CPU)
+     float* log_scratch;
+@@ -584,6 +589,20 @@
+     unsigned long long* stamps;  // device [2 * NUM_TE]; globaltimer ns
+     cudaEvent_t* rollout_ev;  // GPU [EV_T * horizon]; null on CPU
+     float accum[NUM_PROF];
++    /* 14P.0b. 0 keeps the averaged accum above. 1 also stores the
++     * per-buffer sum, mean and maximum at the barrier and emits them. */
++    int buffer_profile;
++    float buffer_env_sum, buffer_env_mean, buffer_env_max;
++    float buffer_infer_sum, buffer_infer_mean, buffer_infer_max;
++    float buffer_copy_sum, buffer_copy_mean, buffer_copy_max;
++    float buffer_ready_sum, buffer_ready_mean, buffer_ready_max;
++    float buffer_useful_sum, buffer_useful_mean, buffer_useful_max;
++    float buffer_barrier_ms;
++    double buffer_frames;
++    int buffer_samples;
++    long long search_requests, search_warmup, search_locked, search_failed, search_served;
++    long long search_terminal, search_sim_frames, search_infer_requests, search_active_rows;
++    size_t search_peak_bytes;
+     int skip_rollout_time;
+ } Profile;
+ 
+@@ -1607,9 +1626,11 @@
+     }
+     __atomic_store_n(state, BUF_WAITING, __ATOMIC_SEQ_CST);
+     float* my_accum = &vec->accum[buf * NUM_PROF];
+-    struct timespec t0, t1;
++    struct timespec t0, t1, rw0, rw1, u0, u1;
+     float ms = 0.0f;
++    int profiling = vec->ready_ms != NULL;
+     while (true) {
++        if (profiling) clock_gettime(CLOCK_MONOTONIC, &rw0);
+         while (__atomic_load_n(state, __ATOMIC_SEQ_CST) != BUF_RUNNING) {
+             if (__atomic_load_n(&vec->shutdown, __ATOMIC_SEQ_CST)) {
+                 for (int i = 0; i < NUM_EV; i++) {
+@@ -1624,6 +1645,12 @@
+             }
+             return NULL;
+         }
++        if (profiling) {
++            clock_gettime(CLOCK_MONOTONIC, &rw1);
++            vec->ready_ms[buf] += (rw1.tv_sec - rw0.tv_sec) * 1000.0f
++                + (rw1.tv_nsec - rw0.tv_nsec) / 1e6f;
++            clock_gettime(CLOCK_MONOTONIC, &u0);
++        }
+         int h2d_pending = 0;
+         for (int t = 0; t < horizon; t++) {
+             cudaEventRecord(ev[MODEL_START], stream);
+@@ -1671,6 +1698,12 @@
+             cudaEventElapsedTime(&ms, ev[H2D_START], ev[H2D_END]);
+             my_accum[PROF_COPY] += ms;
+         }
++        if (profiling) {
++            clock_gettime(CLOCK_MONOTONIC, &u1);
++            vec->useful_ms[buf] += (u1.tv_sec - u0.tv_sec) * 1000.0f
++                + (u1.tv_nsec - u0.tv_nsec) / 1e6f;
++            vec->done_frames[buf] += (long long)horizon * (long long)env_count;
++        }
+         __atomic_store_n(state, BUF_WAITING, __ATOMIC_SEQ_CST);
+     }
+ }
+@@ -1716,6 +1749,11 @@
+     VecThreadArg* args = (VecThreadArg*)calloc(1,
+         vec->buffers * sizeof(VecThreadArg));
+     vec->accum = (float*)calloc(1, vec->buffers * NUM_PROF * sizeof(float));
++    if (p->profile.buffer_profile) {
++        vec->ready_ms = (float*)calloc((size_t)vec->buffers, sizeof(float));
++        vec->useful_ms = (float*)calloc((size_t)vec->buffers, sizeof(float));
++        vec->done_frames = (long long*)calloc((size_t)vec->buffers, sizeof(long long));
++    }
+     env_restart(p);
+     for (int i = 0; i < vec->buffers; i++) {
+         args[i].pufferl = p;
+@@ -1814,23 +1852,63 @@
+         p->profile.accum[PROF_ROLLOUT] += model_ms + env_ms;
+         return;
+     }
++    int profile = p->profile.buffer_profile;
++    struct timespec b0, b1;
++    if (profile) clock_gettime(CLOCK_MONOTONIC, &b0);
+     for (int buf = 0; buf < p->vec->buffers; buf++) {
+         int* state = &p->vec->worker_state[buf];
+         while (__atomic_load_n(state, __ATOMIC_SEQ_CST) != BUF_WAITING) {}
+     }
++    if (profile) {
++        clock_gettime(CLOCK_MONOTONIC, &b1);
++        p->profile.buffer_barrier_ms += (float)(b1.tv_sec - b0.tv_sec) * 1000.0f
++            + (float)(b1.tv_nsec - b0.tv_nsec) / 1e6f;
++    }
+     float sec = (float)(wall_clock() - t0);
+     p->profile.accum[PROF_ROLLOUT] += sec * 1000.0f;
++    int nbuf = p->vec->buffers;
++    BufferReduce env_r = {0}, infer_r = {0}, copy_r = {0}, ready_r = {0}, useful_r = {0};
++    if (profile && nbuf > 0) {
++        env_r = buffer_profile_reduce(p->vec->accum, nbuf, NUM_PROF, PROF_ENV);
++        infer_r = buffer_profile_reduce(p->vec->accum, nbuf, NUM_PROF, PROF_MODEL);
++        copy_r = buffer_profile_reduce(p->vec->accum, nbuf, NUM_PROF, PROF_COPY);
++        if (p->vec->ready_ms != NULL)
++            ready_r = buffer_profile_reduce_list(p->vec->ready_ms, nbuf);
++        if (p->vec->useful_ms != NULL)
++            useful_r = buffer_profile_reduce_list(p->vec->useful_ms, nbuf);
++    }
+     float eval_prof[NUM_PROF] = {0};
+-    for (int buf = 0; buf < p->vec->buffers; buf++) {
++    for (int buf = 0; buf < nbuf; buf++) {
+         float* src = &p->vec->accum[buf * NUM_PROF];
+         for (int i = 0; i < NUM_PROF; i++) {
+             eval_prof[i] += src[i];
+         }
+         memset(src, 0, NUM_PROF * sizeof(float));
+     }
+-    p->profile.accum[PROF_MODEL] += eval_prof[PROF_MODEL] / p->vec->buffers;
+-    p->profile.accum[PROF_ENV] += eval_prof[PROF_ENV] / p->vec->buffers;
+-    p->profile.accum[PROF_COPY] += eval_prof[PROF_COPY] / p->vec->buffers;
++    p->profile.accum[PROF_MODEL] += nbuf > 0 ? eval_prof[PROF_MODEL] / nbuf : 0.0f;
++    p->profile.accum[PROF_ENV] += nbuf > 0 ? eval_prof[PROF_ENV] / nbuf : 0.0f;
++    p->profile.accum[PROF_COPY] += nbuf > 0 ? eval_prof[PROF_COPY] / nbuf : 0.0f;
++    if (profile && nbuf > 0) {
++        p->profile.buffer_env_sum += env_r.sum;
++        if (env_r.maximum > p->profile.buffer_env_max) p->profile.buffer_env_max = env_r.maximum;
++        p->profile.buffer_infer_sum += infer_r.sum;
++        if (infer_r.maximum > p->profile.buffer_infer_max) p->profile.buffer_infer_max = infer_r.maximum;
++        p->profile.buffer_copy_sum += copy_r.sum;
++        if (copy_r.maximum > p->profile.buffer_copy_max) p->profile.buffer_copy_max = copy_r.maximum;
++        p->profile.buffer_ready_sum += ready_r.sum;
++        if (ready_r.maximum > p->profile.buffer_ready_max) p->profile.buffer_ready_max = ready_r.maximum;
++        p->profile.buffer_useful_sum += useful_r.sum;
++        if (useful_r.maximum > p->profile.buffer_useful_max) p->profile.buffer_useful_max = useful_r.maximum;
++        p->profile.buffer_samples += nbuf;
++        if (p->vec->done_frames != NULL) {
++            double frames = 0.0;
++            for (int buf = 0; buf < nbuf; buf++) frames += (double)p->vec->done_frames[buf];
++            p->profile.buffer_frames += frames;
++            memset(p->vec->done_frames, 0, (size_t)nbuf * sizeof(long long));
++        }
++        if (p->vec->ready_ms != NULL) memset(p->vec->ready_ms, 0, (size_t)nbuf * sizeof(float));
++        if (p->vec->useful_ms != NULL) memset(p->vec->useful_ms, 0, (size_t)nbuf * sizeof(float));
++    }
+ }
+ 
+ static void env_close(VecEnv* vec) {
+@@ -1846,6 +1924,9 @@
+     for (int i = 0; i < vec->size; i++) {
+         puf_close(&vec->envs[i]);
+     }
++    free(vec->ready_ms);
++    free(vec->useful_ms);
++    free(vec->done_frames);
+ #ifdef MY_VEC_CLOSE
+     my_vec_close(vec->envs);
+ #endif
+@@ -2484,6 +2565,8 @@
+ 
+     PuffeRL* pufferl = (PuffeRL*)calloc(1, sizeof(PuffeRL));
+     pufferl->hypers = hypers;
++    /* 14P.0b. Default 0. The key is in fice.ini so a missing read cannot pass. */
++    pufferl->profile.buffer_profile = puf_ini_get(ini, "vec", "buffer_profile") != 0;
+     snprintf(pufferl->env_name, sizeof(pufferl->env_name), "%s", PUFFER_ENV_NAME);
+ 
+     cudaSetDevice(hypers.gpu_id);
+@@ -4136,6 +4219,7 @@
+     fice_frozen_ops.last_ms = fice_search_last_ms;
+     fice_frozen_ops.free_search = fice_search_free;
+     fice_frozen_ops.honest_misses = fice_search_honest_misses;
++    fice_frozen_ops.private_bytes = fice_search_private_bytes;
+     fice_frozen_sync_seats(p);
+     if (p->frozen_envs < 1) {
+         fprintf(stderr, "selfplay.frozen_search: no frozen env\n");
+@@ -4185,6 +4269,18 @@
+         rollouts += st->rollouts;
+         eligible += st->eligible;
+         served += st->served;
++        p->profile.search_requests += st->calls.requests;
++        p->profile.search_warmup += st->calls.warmup;
++        p->profile.search_locked += st->calls.locked;
++        p->profile.search_failed += st->calls.failed;
++        p->profile.search_served += st->calls.served;
++        p->profile.search_terminal += st->calls.terminal;
++        p->profile.search_sim_frames += st->calls.sim_frames;
++        p->profile.search_infer_requests += st->calls.infer_requests;
++        if (st->calls.active_rows > p->profile.search_active_rows)
++            p->profile.search_active_rows = st->calls.active_rows;
++        if (st->calls.peak_bytes > p->profile.search_peak_bytes)
++            p->profile.search_peak_bytes = st->calls.peak_bytes;
+         ms_sum += st->ms_sum;
+         ms_n += st->ms_n;
+         for (i = 0; i < FICE_FROZEN_MS_BUCKETS; i++) bucket[i] += st->ms_bucket[i];
+@@ -5156,6 +5252,54 @@
+         }
+         dict_set(&new_log, "perf/train", train_total);
+         memset(pufferl->profile.accum, 0, sizeof(pufferl->profile.accum));
++        /* 14P.0b. 14P.0a already records agent_frames, game_frames,
++         * learner_valid_frames, accepted_decisions and completed_searches
++         * as manifest rates. Those are not these per-buffer timers. */
++        if (pufferl->profile.buffer_profile) {
++            Profile* prof = &pufferl->profile;
++            double denom = prof->buffer_samples > 0 ? (double)prof->buffer_samples : 1.0;
++            dict_set(&new_log, "perf/buffer_env_sum", prof->buffer_env_sum);
++            dict_set(&new_log, "perf/buffer_env_mean", prof->buffer_env_sum / denom);
++            dict_set(&new_log, "perf/buffer_env_max", prof->buffer_env_max);
++            dict_set(&new_log, "perf/buffer_infer_sum", prof->buffer_infer_sum);
++            dict_set(&new_log, "perf/buffer_infer_mean", prof->buffer_infer_sum / denom);
++            dict_set(&new_log, "perf/buffer_infer_max", prof->buffer_infer_max);
++            dict_set(&new_log, "perf/buffer_copy_sum", prof->buffer_copy_sum);
++            dict_set(&new_log, "perf/buffer_copy_mean", prof->buffer_copy_sum / denom);
++            dict_set(&new_log, "perf/buffer_copy_max", prof->buffer_copy_max);
++            dict_set(&new_log, "perf/buffer_ready_sum", prof->buffer_ready_sum);
++            dict_set(&new_log, "perf/buffer_ready_mean", prof->buffer_ready_sum / denom);
++            dict_set(&new_log, "perf/buffer_ready_max", prof->buffer_ready_max);
++            dict_set(&new_log, "perf/buffer_useful_sum", prof->buffer_useful_sum);
++            dict_set(&new_log, "perf/buffer_useful_mean", prof->buffer_useful_sum / denom);
++            dict_set(&new_log, "perf/buffer_useful_max", prof->buffer_useful_max);
++            dict_set(&new_log, "perf/buffer_barrier_ms", prof->buffer_barrier_ms);
++            dict_set(&new_log, "perf/buffer_frames", prof->buffer_frames);
++            dict_set(&new_log, "perf/search_requests", (double)prof->search_requests);
++            dict_set(&new_log, "perf/search_warmup", (double)prof->search_warmup);
++            dict_set(&new_log, "perf/search_locked", (double)prof->search_locked);
++            dict_set(&new_log, "perf/search_failed", (double)prof->search_failed);
++            dict_set(&new_log, "perf/search_served", (double)prof->search_served);
++            dict_set(&new_log, "perf/search_terminal", (double)prof->search_terminal);
++            dict_set(&new_log, "perf/search_sim_frames_configured", (double)prof->search_sim_frames);
++            dict_set(&new_log, "perf/search_infer_requests", (double)prof->search_infer_requests);
++            dict_set(&new_log, "perf/search_active_rows", (double)prof->search_active_rows);
++            dict_set(&new_log, "perf/search_peak_bytes", (double)prof->search_peak_bytes);
++            dict_set(&new_log, "perf/search_queue_depth", 0.0);
++            dict_set(&new_log, "perf/gpu_stream_timing_pending", 1.0);
++            prof->buffer_env_sum = prof->buffer_env_mean = prof->buffer_env_max = 0.0f;
++            prof->buffer_infer_sum = prof->buffer_infer_mean = prof->buffer_infer_max = 0.0f;
++            prof->buffer_copy_sum = prof->buffer_copy_mean = prof->buffer_copy_max = 0.0f;
++            prof->buffer_ready_sum = prof->buffer_ready_mean = prof->buffer_ready_max = 0.0f;
++            prof->buffer_useful_sum = prof->buffer_useful_mean = prof->buffer_useful_max = 0.0f;
++            prof->buffer_barrier_ms = 0.0f;
++            prof->buffer_frames = 0.0;
++            prof->buffer_samples = 0;
++            prof->search_requests = prof->search_warmup = prof->search_locked = 0;
++            prof->search_failed = prof->search_served = prof->search_terminal = 0;
++            prof->search_sim_frames = prof->search_infer_requests = prof->search_active_rows = 0;
++            prof->search_peak_bytes = 0;
++        }
+ 
+         if (use_selfplay) {
+             dict_set(&new_log, "pool/size", selfplay.pool_size);

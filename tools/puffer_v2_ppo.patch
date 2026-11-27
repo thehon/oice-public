@@ -1,0 +1,709 @@
+--- a/src/algo.cu
++++ b/src/algo.cu
+@@ -1646,6 +1646,7 @@
+     Float mb_distil_target;
+     Float mb_distil_flag;
+     Float mb_forced;     // 14.3b. View (B, T). NULL data when off.
++    Float mb_actor_forced; // 18.2b. View (B, T). NULL data when off.
+     Prec mb_imp;         // scratch
+     Prec mb_gae_v;       // scratch: live V in, overwritten with returns
+ };
+@@ -1756,6 +1757,10 @@
+     // so it is a device value (a host by-value argument would be baked into the CUDA graph).
+     const float* anchor_coef;
+     const float* inv_anchor;
++    // 18.2b. NULL unless train.mask_draining_frames: 1 on a learner row whose action the env does not use, and 1 over the
++    // rows the policy and entropy losses average over.
++    const float* drain;
++    const float* inv_pol;
+ };
+ 
+ struct PPOBufs {
+@@ -2004,6 +2009,89 @@
+     if (n_free == 0) stats[2] += 1.0f;
+ }
+ 
++// 18.2b. One block, per minibatch: the rows the policy and entropy losses average over (not forced, not draining), and
++// the learner rows (not forced) the share is taken of. inv_pol is 1 over the first, or 0 with none. stats [2] and [3]
++// accumulate both counts over the interval, for loss/decision_row_frac.
++__global__ void drain_count_inv(const float* __restrict__ forced, const float* __restrict__ drain, int total,
++        float* __restrict__ inv_pol, float* __restrict__ stats) {
++    __shared__ float kept[256];
++    __shared__ float learner[256];
++    int tid = threadIdx.x;
++    float k = 0.0f, l = 0.0f;
++    for (int i = tid; i < total; i += blockDim.x) {
++        if (forced != NULL && forced[i] != 0.0f) continue;
++        l += 1.0f;
++        if (drain[i] == 0.0f) k += 1.0f;
++    }
++    kept[tid] = k;
++    learner[tid] = l;
++    __syncthreads();
++    for (int s = 128; s > 0; s >>= 1) {
++        if (tid < s) { kept[tid] += kept[tid + s]; learner[tid] += learner[tid + s]; }
++        __syncthreads();
++    }
++    if (tid == 0) {
++        *inv_pol = kept[0] > 0.0f ? 1.0f / kept[0] : 0.0f;
++        stats[2] += kept[0];
++        stats[3] += learner[0];
++    }
++}
++
++// 18.2b. train.norm_adv. One block of FICE_V2_ADV_THREADS. engine/fice_v2_ppo_impl.h holds the arithmetic and a host replay
++// of this reduction order (engine/tests/test_v2_ppo.c runs it): strided per-thread partial sums, a pairwise tree, two
++// passes. Rows the policy loss does not read are written 0; fewer than 2 kept rows leave the minibatch as it is.
++__global__ void adv_norm_masked(precision_t* __restrict__ adv, const float* __restrict__ forced,
++        const float* __restrict__ drain, int n, float* __restrict__ stats) {
++    __shared__ float sh[FICE_V2_ADV_THREADS];
++    __shared__ float cn[FICE_V2_ADV_THREADS];
++    __shared__ float s_mean, s_count, s_denom;
++    int tid = threadIdx.x;
++    float s = 0.0f, c = 0.0f;
++    for (int i = tid; i < n; i += FICE_V2_ADV_THREADS) {
++        if (fice_v2_row_kept(forced, drain, i)) {
++            s += to_float(adv[i]);
++            c += 1.0f;
++        }
++    }
++    sh[tid] = s;
++    cn[tid] = c;
++    __syncthreads();
++    for (int stride = FICE_V2_ADV_THREADS / 2; stride > 0; stride >>= 1) {
++        fice_v2_tree_step(sh, stride, tid);
++        fice_v2_tree_step(cn, stride, tid);
++        __syncthreads();
++    }
++    if (tid == 0) {
++        s_count = cn[0];
++        s_mean = s_count >= 2.0f ? fice_v2_mean(sh[0], s_count) : 0.0f;
++    }
++    __syncthreads();
++    if (s_count < 2.0f) return;
++    s = 0.0f;
++    for (int i = tid; i < n; i += FICE_V2_ADV_THREADS) {
++        if (fice_v2_row_kept(forced, drain, i)) {
++            float d = to_float(adv[i]) - s_mean;
++            s += d * d;
++        }
++    }
++    sh[tid] = s;
++    __syncthreads();
++    for (int stride = FICE_V2_ADV_THREADS / 2; stride > 0; stride >>= 1) {
++        fice_v2_tree_step(sh, stride, tid);
++        __syncthreads();
++    }
++    if (tid == 0) {
++        float var = fice_v2_var(sh[0], s_count);
++        s_denom = fice_v2_denom(var);
++        stats[0] += sqrtf(var);
++        stats[1] += 1.0f;
++    }
++    __syncthreads();
++    for (int i = tid; i < n; i += FICE_V2_ADV_THREADS) {
++        adv[i] = from_float(fice_v2_row_kept(forced, drain, i) ? fice_v2_norm(to_float(adv[i]), s_mean, s_denom) : 0.0f);
++    }
++}
++
+ // 17.7a. One block counts the rows the anchor loss applies to (flag > 0) in this minibatch. inv_anchor is 1 over that
+ // count, or 0 with none: the anchor term is a mean over learner rows, not over every row.
+ __global__ void anchor_count_inv(const float* __restrict__ flag, int total, float* __restrict__ inv_anchor) {
+@@ -2040,6 +2128,12 @@
+     if constexpr (FORCED) {
+         if (a.value_all) inv_val = 1.0f / float(total_elements);
+     }
++    // 18.2b. The policy, entropy and KL terms' own scale: the rows the policy loss reads. Equal to inv_NT without the
++    // draining mask, so every expression below that names it is the one it replaced.
++    float inv_pol = inv_NT;
++    if constexpr (FORCED) {
++        if (a.drain != NULL) inv_pol = *a.inv_pol;
++    }
+ 
+     __shared__ float block_losses[LOSS_N][PPO_THREADS];
+     for (int c = 0; c < LOSS_N; c++) {
+@@ -2058,12 +2152,17 @@
+         if constexpr (FORCED) {
+             row_forced = a.forced[nt] != 0.0f;
+         }
++        // 18.2b. A draining frame: a learner row (not forced) whose action the env ignores.
++        int row_drain = 0;
++        if constexpr (FORCED) {
++            if (a.drain != NULL) row_drain = !row_forced && a.drain[nt] != 0.0f;
++        }
+         float adv_for_pg = to_float(g.advantages[nt]);
+         float val = to_float(g.values[nt]);
+         float ret = to_float(g.returns[nt]);
+         float val_pred = to_float(a.values_pred[logits_base]);
+         float ent_coef = *a.ent_coef;
+-        float policy_scale = inv_NT;
++        float policy_scale = inv_pol;
+         int row_decision = 0;
+         if constexpr (DECISION) {
+             int nd = *a.n_decision;
+@@ -2075,7 +2174,7 @@
+             }
+         }
+         if constexpr (FORCED) {
+-            if (row_forced) {
++            if (row_forced || row_drain) {
+                 policy_scale = 0.0f;
+                 adv_for_pg = 0.0f;
+             }
+@@ -2085,7 +2184,7 @@
+         float logratio = a.grad_values_pred[nt] - to_float(g.old_logprobs[nt]);
+         if constexpr (FORCED) {
+             // A forced row's logprob is of a sampled action that was not played.
+-            if (row_forced) logratio = 0.0f;
++            if (row_forced || row_drain) logratio = 0.0f;
+         }
+         float ratio = __expf(logratio);
+ 
+@@ -2236,6 +2335,10 @@
+             if (a.value_all) {
+                 thread_loss = (pg_loss - ent_coef * total_entropy) * inv_NT + a.vf_coef * v_loss * inv_val;
+             }
++            // 18.2b. Reported loss with the draining mask: the policy part at its own scale, the value part at inv_val.
++            if (a.drain != NULL) {
++                thread_loss = (pg_loss - ent_coef * total_entropy) * inv_pol + a.vf_coef * v_loss * inv_val;
++            }
+         }
+         // 17.7a. After the 17.1a value_all line, which recomputes thread_loss. A learner row only; a forced row has flag 0.
+         if constexpr (DISTIL == 2) {
+@@ -2259,18 +2362,23 @@
+                 if (!a.value_all) v_loss = 0.0f;
+                 logratio = 0.0f; ratio = 1.0f;
+             }
++            // 18.2b. A draining frame drops its policy and entropy terms, and keeps its value term.
++            if (row_drain) {
++                pg_loss = 0.0f; total_entropy = 0.0f; thread_loss = a.vf_coef * v_loss * inv_val;
++                logratio = 0.0f; ratio = 1.0f;
++            }
+         }
+-        block_losses[LOSS_PG][tid] = pg_loss * inv_NT;
++        block_losses[LOSS_PG][tid] = pg_loss * inv_pol;
+         block_losses[LOSS_VF][tid] = v_loss * inv_val;
+-        block_losses[LOSS_ENT][tid] = total_entropy * inv_NT;
++        block_losses[LOSS_ENT][tid] = total_entropy * inv_pol;
+         block_losses[LOSS_TOTAL][tid] = thread_loss;
+-        block_losses[LOSS_OLD_APPROX_KL][tid] = (-logratio) * inv_NT;
+-        block_losses[LOSS_APPROX_KL][tid] = ((ratio - 1.0f) - logratio) * inv_NT;
++        block_losses[LOSS_OLD_APPROX_KL][tid] = (-logratio) * inv_pol;
++        block_losses[LOSS_APPROX_KL][tid] = ((ratio - 1.0f) - logratio) * inv_pol;
+         block_losses[LOSS_CLIPFRAC][tid] =
+-            (fabsf(ratio - 1.0f) > a.clip_coef ? 1.0f : 0.0f) * inv_NT;
+-        block_losses[LOSS_IMP][tid] = ratio * inv_NT;
++            (fabsf(ratio - 1.0f) > a.clip_coef ? 1.0f : 0.0f) * inv_pol;
++        block_losses[LOSS_IMP][tid] = ratio * inv_pol;
+         if constexpr (FORCED) {
+-            if (row_forced) {
++            if (row_forced || row_drain) {
+                 block_losses[LOSS_CLIPFRAC][tid] = 0.0f;
+                 block_losses[LOSS_IMP][tid] = 0.0f;
+             }
+@@ -2318,7 +2426,9 @@
+         int value_all = 0,
+         // 17.7a. anchor_on is the run constant that picks the DISTIL 2 instantiation; it reads distil_target and
+         // distil_flag as the anchor's per-row probabilities and learner-row flag, and distil_kl as its [sum, count].
+-        int anchor_on = 0, const float* anchor_coef = NULL, float* inv_anchor = NULL) {
++        int anchor_on = 0, const float* anchor_coef = NULL, float* inv_anchor = NULL,
++        // 18.2b. mask_draining_frames: the per-row draining flag, the 1/(policy rows) scalar and the interval counters.
++        const float* drain = NULL, float* drain_inv = NULL, float* v2_stats = NULL) {
+     int N = dec_out.shape[0], T = dec_out.shape[1], fused_cols = dec_out.shape[2];
+     int A_total = fused_cols - 1;  // last column is value
+     int total = N * T;
+@@ -2361,6 +2471,8 @@
+         .value_all = value_all,
+         .anchor_coef = anchor_coef,
+         .inv_anchor = inv_anchor,
++        .drain = drain,
++        .inv_pol = drain_inv,
+     };
+     if (anchor_on) {
+         anchor_count_inv<<<1, 256, 0, stream>>>(distil_flag, total, inv_anchor);
+@@ -2371,6 +2483,9 @@
+             forced, total, (int*)bufs.ppo_partials.data);
+         forced_count_reduce<<<1, 1, 0, stream>>>(
+             (int*)bufs.ppo_partials.data, ppo_grid, total, forced_inv, forced_stats);
++        if (drain != NULL) {
++            drain_count_inv<<<1, 256, 0, stream>>>(forced, drain, total, drain_inv, v2_stats);
++        }
+         if (anchor_on) {
+             ppo_loss_compute<0, 2, 1><<<ppo_grid, PPO_THREADS, 0, stream>>>(
+                     bufs.ppo_partials.data, args, graph_args);
+--- a/src/pufferl.cu
++++ b/src/pufferl.cu
+@@ -22,6 +22,7 @@
+ #include "buffer_profile.h"
+ #include "frame_pool.h"
+ #include "population.h"
++#include "fice_v2_ppo_impl.h"
+ 
+ // POSIX / threading
+ #include <dirent.h>
+@@ -339,6 +340,13 @@
+     bool learner_rows_only;  // 17.1a. train.learner_rows_only. A seat the learner did not play leaves every loss.
+     bool learner_rows_value; // 17.1a. train.learner_rows_value. 0 keeps those rows in the value loss only.
+     bool row_mask_on;        // 17.1a. reset_on || learner_rows_only: the row-mask buffers and kernel instance exist.
++    // 18.2b. train.norm_adv: each minibatch's advantages are normalized over the rows the policy loss reads. 0 is the legacy loss.
++    bool norm_adv;
++    // 18.2b. train.mask_draining_frames: a learner frame whose action the env does not use leaves the policy and entropy
++    // losses (the value loss keeps it). Needs env.cadence_mode cc and train.learner_rows_only 1.
++    bool drain_on;
++    // 18.2b. train.reward_clip: the symmetric clamp on the per-step reward. 1.0 is the legacy clamp.
++    float reward_clip;
+     // 17.7a. train.anchor_coef > 0 turns the retention anchor on. The coefficient runs from anchor_coef to
+     // anchor_coef_end in a straight line over the run. 0 builds nothing new.
+     float anchor_coef;
+@@ -385,6 +393,8 @@
+     Float distil_flag;    // (horizon, agents, 1)
+     // 14.3b. 1 on a row whose action was forced. NULL data when reset_share is 0.
+     Float forced;         // (horizon, agents, 1)
++    // 18.2b. 1 on a row whose action the env does not use (a cc draining frame). NULL data when mask_draining_frames is 0.
++    Float actor_forced;   // (horizon, agents, 1)
+ };
+ 
+ // Buffers are initialized as raw structs with only shape information.
+@@ -392,7 +402,7 @@
+ // Memory is only allocated after all buffers are registered.
+ void register_rollout_buffers(RolloutBuf* bufs, Allocator* alloc,
+         int T, int B, int input_size, int num_atns, int mask_size, int distil,
+-        int forced = 0) {
++        int forced = 0, int drain = 0) {
+     memset(bufs, 0, sizeof(*bufs));
+     bufs->observations = {.shape = {T, B, input_size}};
+     bufs->actions      = {.shape = {T, B, num_atns}};
+@@ -424,6 +434,10 @@
+         bufs->forced = {.shape = {T, B, 1}};
+         alloc_register(alloc, &bufs->forced);
+     }
++    if (drain) {
++        bufs->actor_forced = {.shape = {T, B, 1}};
++        alloc_register(alloc, &bufs->actor_forced);
++    }
+ }
+ 
+ // Rank-2 or rank-3 time-major tensor. F==0 means rank-2 (zero-terminated shape);
+@@ -464,6 +478,9 @@
+     if (base->forced.data) {
+         view.forced = puf_time_view(base->forced, start_t, T);
+     }
++    if (base->actor_forced.data) {
++        view.actor_forced = puf_time_view(base->actor_forced, start_t, T);
++    }
+     return view;
+ }
+ 
+@@ -490,6 +507,7 @@
+     float* distil_target;
+     float* distil_flag;
+     float* forced; // 14.3b. Host pin. NULL when reset_share is 0.
++    float* actor_forced; // 18.2b. Host pin. NULL when mask_draining_frames is 0.
+     int* worker_state;
+     int shutdown;
+     // Task 8.6b. Row width from env.obs_spec. 3 is 264, 4 is 516.
+@@ -555,6 +573,7 @@
+     Float distil_target;
+     Float distil_flag;
+     Float forced; // 14.3b. NULL data when reset_share is 0.
++    Float actor_forced; // 18.2b. NULL data when mask_draining_frames is 0.
+ };
+ 
+ // Owned runnable policy instance. policies[0] is trainable; policies[i>0] are
+@@ -702,6 +721,11 @@
+     // 14.3b. 1 / free rows of the minibatch, and epoch sums [free, rows, skipped].
+     float* forced_inv;
+     float* forced_stats;
++    // 18.2b. drain_inv is 1 / (rows the policy loss reads) for the minibatch. v2_stats is [sum of adv std before
++    // normalization, minibatches normalized, policy rows, learner rows] since the last log. Both are allocated only
++    // when norm_adv or the draining mask is on.
++    float* drain_inv;
++    float* v2_stats;
+     // Task 9.2a. Device fp32 EMA of policies[0].master_weights. NULL when
+     // ema_decay is 0, so that path allocates and launches nothing.
+     float* ema_weights;
+@@ -1159,6 +1183,12 @@
+         cudaMemcpyAsync(forced_slice.data, env->forced.data + start,
+             (size_t)block_size * sizeof(float), cudaMemcpyDeviceToDevice, stream);
+     }
++    // 18.2b. The env flags the rows whose action it will not use.
++    if (env->actor_forced.data) {
++        Float drain_slice = puf_slice(rollouts.actor_forced, t, start, block_size);
++        cudaMemcpyAsync(drain_slice.data, env->actor_forced.data + start,
++            (size_t)block_size * sizeof(float), cudaMemcpyDeviceToDevice, stream);
++    }
+ 
+     // Per-policy forward: layout[b]..layout[b+1) within each buffer chunk.
+     long act_cols = env->actions.shape[1];
+@@ -1559,6 +1589,11 @@
+             cudaHostAllocPortable);
+         memset(vec->forced, 0, (size_t)total_agents * sizeof(float));
+     }
++    if (p->hypers.drain_on) {
++        cudaHostAlloc((void**)&vec->actor_forced, (size_t)total_agents * sizeof(float),
++            cudaHostAllocPortable);
++        memset(vec->actor_forced, 0, (size_t)total_agents * sizeof(float));
++    }
+ #endif
+ 
+     float frozen_pct = dict_get(vk, "hist_policy_percent");
+@@ -1738,6 +1773,8 @@
+                 } else {
+                     eptr->forced_flag[s] = vec->forced ? vec->forced + phys : NULL;
+                 }
++                // 18.2b. Only the learner's rows carry the draining flag; the other seats are already forced.
++                eptr->actor_forced_flag[s] = (vec->actor_forced && policy == 0) ? vec->actor_forced + phys : NULL;
+ #endif
+             }
+             eptr->tag = tag;
+@@ -1781,6 +1818,10 @@
+         cudaMemcpyAsync(e->forced.data + start, v->forced + start,
+             (size_t)n * sizeof(float), cudaMemcpyHostToDevice, stream);
+     }
++    if (v->actor_forced && e->actor_forced.data) {
++        cudaMemcpyAsync(e->actor_forced.data + start, v->actor_forced + start,
++            (size_t)n * sizeof(float), cudaMemcpyHostToDevice, stream);
++    }
+ #endif
+ }
+ 
+@@ -2600,10 +2641,15 @@
+         transpose_102<<<grid_size(T * B), BLOCK_SIZE, 0, stream>>>(
+             rollouts->forced.data, src.forced.data, T, B, 1);
+     }
++    if (rollouts->actor_forced.data) {
++        transpose_102<<<grid_size(T * B), BLOCK_SIZE, 0, stream>>>(
++            rollouts->actor_forced.data, src.actor_forced.data, T, B, 1);
++    }
+ 
++    // 18.2b. train.reward_clip. 1.0 (the default) passes the same -1.0f and 1.0f this launch always had.
+     clamp_precision_kernel<<<grid_size(
+         numel(rollouts->rewards.shape)), BLOCK_SIZE, 0, stream>>>(
+-        rollouts->rewards.data, -1.0f, 1.0f, numel(rollouts->rewards.shape));
++        rollouts->rewards.data, -hypers->reward_clip, hypers->reward_clip, numel(rollouts->rewards.shape));
+ 
+     // Task 9.5a. After the clamp, before GAE. Coef 0 does not reach this
+     // launch, so the reward buffer stays the one the clamp wrote.
+@@ -2657,6 +2703,9 @@
+         if (rollouts->forced.data) {
+             graph.mb_forced = slice_rows(rollouts->forced, dest_off, Nmb);
+         }
++        if (rollouts->actor_forced.data) {
++            graph.mb_actor_forced = slice_rows(rollouts->actor_forced, dest_off, Nmb);
++        }
+         graph.mb_state = pufferl->train_state;
+         DecoderWeights* dw_train = (DecoderWeights*)primary->weights.decoder;
+         Prec p_logstd = {};
+@@ -2675,6 +2724,13 @@
+             graph.mb_advantages.data, graph.mb_gae_v.data,
+             hypers->gamma, hypers->gae_lambda,
+             hypers->vtrace_rho_clip, hypers->vtrace_c_clip, Nmb, Tmb);
++        // 18.2b. train.norm_adv. After GAE, before the loss: the returns the value loss trains against are already
++        // written, so only the policy loss sees the normalized advantages.
++        if (hypers->norm_adv) {
++            adv_norm_masked<<<1, FICE_V2_ADV_THREADS, 0, stream>>>(graph.mb_advantages.data,
++                rollouts->forced.data ? graph.mb_forced.data : NULL,
++                rollouts->actor_forced.data ? graph.mb_actor_forced.data : NULL, Nmb * Tmb, pufferl->v2_stats);
++        }
+         graph.mb_returns = graph.mb_gae_v;
+         // Task 5.2a. mb_returns is advantages + values, the buffer the
+         // value loss trains against. Read-only; the loss kernels are next.
+@@ -2696,7 +2752,8 @@
+             rollouts->forced.data ? graph.mb_forced.data : NULL,
+             pufferl->forced_inv, pufferl->forced_stats,
+             (hypers->learner_rows_only && !hypers->learner_rows_value) ? 1 : 0,
+-            hypers->anchor_on ? 1 : 0, pufferl->anchor_coef_dev, pufferl->anchor_inv_dev);
++            hypers->anchor_on ? 1 : 0, pufferl->anchor_coef_dev, pufferl->anchor_inv_dev,
++            rollouts->actor_forced.data ? graph.mb_actor_forced.data : NULL, pufferl->drain_inv, pufferl->v2_stats);
+ 
+         Float grad_logits = pufferl->ppo_bufs.grad_logits;
+         Float grad_logstd = pufferl->is_continuous
+@@ -2774,6 +2831,9 @@
+         if (hypers->learner_rows_value) {
+             printf("learner_rows_only on: %d of %d minibatches per epoch have a learner row and take an optimizer step\n",
+                 steps, total_minibatches);
++            // 18.2b. The count a run's replay_ratio gives, exactly, for the layout of this epoch.
++            printf("learner_steps_per_epoch %d of %d (replay_ratio %g, minibatch_size %d, batch_size %d)\n",
++                steps, total_minibatches, hypers->replay_ratio, hypers->minibatch_size, batch_size);
+         } else {
+             printf("learner_rows_only on (value only on opponent rows): %d of %d minibatches per epoch take an optimizer "
+                 "step; value only on %d\n", steps, total_minibatches, total_minibatches - with_learner);
+@@ -3085,6 +3145,7 @@
+         .num_threads = puf_ini_get(ini, "vec", "num_threads"),
+         .seed = puf_ini_get(ini, "base", "seed"),
+     };
++    hypers.reward_clip = 1.0f;  // 18.2b. The other envs' inis have no train.reward_clip; only the fice branch below reads it.
+ #ifdef FICE_DISTIL
+     // 14.3b. The forced-row mask is built for the plain PPO loss on the CPU env.
+     if (hypers.reset_on) {
+@@ -3097,6 +3158,25 @@
+     }
+     // 17.1a. The row mask is the forced-row mask of 14.3b, so it has the same limits.
+     hypers.row_mask_on = hypers.reset_on || hypers.learner_rows_only;
++    // 18.2b. All three keys are absent or at their legacy value on a run that does not use them.
++    hypers.norm_adv = puf_ini_get(ini, "train", "norm_adv") != 0;
++    hypers.drain_on = puf_ini_get(ini, "train", "mask_draining_frames") != 0;
++    hypers.reward_clip = puf_ini_get(ini, "train", "reward_clip");
++    if (!(hypers.reward_clip > 0.0f)) {
++        fprintf(stderr, "train.reward_clip %g must be above 0\n", hypers.reward_clip);
++        exit(1);
++    }
++    if (hypers.drain_on) {
++        const char* cadence = puf_ini_get_str(ini, "env", "cadence_mode");
++        if (!(cadence && strcmp(cadence, "cc") == 0)) {
++            fprintf(stderr, "train.mask_draining_frames 1 needs env.cadence_mode cc\n");
++            exit(1);
++        }
++        if (!hypers.learner_rows_only) {
++            fprintf(stderr, "train.mask_draining_frames 1 needs train.learner_rows_only 1\n");
++            exit(1);
++        }
++    }
+     // 17.7a. Absent or a start coefficient of 0 is off, and builds and launches nothing. The anchor is a per-row
+     // target from a second net, so it takes the limits of distil_coef and of the carried recurrent state.
+     hypers.anchor_on = hypers.anchor_coef > 0.0f;
+@@ -3279,6 +3359,11 @@
+         cudaMalloc((void**)&pufferl->env.forced.data, (size_t)total_agents * sizeof(float));
+         cudaMemset(pufferl->env.forced.data, 0, (size_t)total_agents * sizeof(float));
+     }
++    if (hypers.drain_on) {
++        pufferl->env.actor_forced = {.shape = {total_agents, 1}};
++        cudaMalloc((void**)&pufferl->env.actor_forced.data, (size_t)total_agents * sizeof(float));
++        cudaMemset(pufferl->env.actor_forced.data, 0, (size_t)total_agents * sizeof(float));
++    }
+ #endif
+ 
+     // Task 6.2a. Only the training self-play setup swaps seats. Match and
+@@ -3565,7 +3650,7 @@
+     int rollout_horizon = async_slots * horizon;
+     register_rollout_buffers(&pufferl->rollouts,
+         acts, rollout_horizon, total_agents, input_size, num_action_heads, act_n,
+-        hypers.distil_coef > 0.0f || hypers.anchor_on, hypers.row_mask_on);
++        hypers.distil_coef > 0.0f || hypers.anchor_on, hypers.row_mask_on, hypers.drain_on);
+     // Carry path: per-slot initial RNN states. reset_every_horizon zeros train_state.
+     if (!hypers.reset_every_horizon) {
+         pufferl->rollouts.initial_states = {
+@@ -3575,7 +3660,7 @@
+     register_train_buffers(pufferl->train_buf, acts, minibatch_segments, horizon);
+     register_rollout_buffers(&pufferl->train_rollouts,
+         acts, total_agents, horizon, input_size, num_action_heads, act_n,
+-        hypers.distil_coef > 0.0f || hypers.anchor_on, hypers.row_mask_on);
++        hypers.distil_coef > 0.0f || hypers.anchor_on, hypers.row_mask_on, hypers.drain_on);
+     register_ppo_buffers(pufferl->ppo_bufs, acts, minibatch_segments,
+         hypers.horizon, decoder_output_size, is_continuous);
+     pufferl->train_state = {.shape = {num_layers, total_agents, hidden_size}};
+@@ -3597,6 +3682,12 @@
+         cudaMalloc((void**)&pufferl->forced_stats, 4 * sizeof(float));
+         cudaMemset(pufferl->forced_stats, 0, 4 * sizeof(float));
+     }
++    if (hypers.norm_adv || hypers.drain_on) {
++        cudaMalloc((void**)&pufferl->drain_inv, sizeof(float));
++        cudaMemset(pufferl->drain_inv, 0, sizeof(float));
++        cudaMalloc((void**)&pufferl->v2_stats, 4 * sizeof(float));
++        cudaMemset(pufferl->v2_stats, 0, 4 * sizeof(float));
++    }
+ 
+     muon_init(&pufferl->muon, &primary->params_alloc, hypers.momentum, acts);
+ 
+@@ -4012,6 +4103,12 @@
+         printf("learner_rows_kept %.0f learner_row_frac %.6f forced_minibatch_skips %.0f free_row_frac %.6f\n",
+             lr_kept->value, lr_frac->value, lr_skips->value, lr_free->value);
+     }
++    // 18.2b. The two counters, in full names, once per log interval; absent when their key is off.
++    DictItem* v2_std = dict_find(log, "loss/adv_std_raw");
++    DictItem* v2_dec = dict_find(log, "loss/decision_row_frac");
++    if (v2_std || v2_dec) {
++        printf("adv_std_raw %.6f decision_row_frac %.6f\n", v2_std ? v2_std->value : 0.0, v2_dec ? v2_dec->value : 1.0);
++    }
+     dash_blank();
+ 
+     int user_rows = PUF_DASH_MAX_USER_ROWS;
+@@ -5160,6 +5257,14 @@
+         }
+         cudaMemset(pufferl->forced_stats, 0, sizeof(st));
+     }
++    // 18.2b. Once per log interval, only when a v2 key is on.
++    if (pufferl->hypers.norm_adv || pufferl->hypers.drain_on) {
++        float v2[4];
++        cudaMemcpy(v2, pufferl->v2_stats, sizeof(v2), cudaMemcpyDeviceToHost);
++        if (pufferl->hypers.norm_adv) dict_set(log, "loss/adv_std_raw", v2[1] > 0.0f ? v2[0] / v2[1] : 0.0f);
++        if (pufferl->hypers.drain_on) dict_set(log, "loss/decision_row_frac", v2[3] > 0.0f ? v2[2] / v2[3] : 1.0f);
++        cudaMemset(pufferl->v2_stats, 0, sizeof(v2));
++    }
+ #ifdef FICE_DISTIL
+     if (pufferl->hypers.distil_coef > 0.0f && pufferl->distil_kl) {
+         float host[2];
+@@ -6800,11 +6905,12 @@
+ struct FstLossOut {
+     std::vector<float> grad_logits, grad_values, losses;
+     float stats[4];
++    float v2[4];  // 18.2b. [adv std sum, minibatches normalized, policy rows, learner rows] from the draining mask's counter.
+ };
+ 
+ // One minibatch of N segments of T rows. forced is per row or empty (NULL path).
+ static int fst_loss(int N, int T, const std::vector<float>& forced, bool use_forced, FstLossOut* out,
+-        int value_all = 0) {
++        int value_all = 0, const std::vector<float>* drain = NULL, bool norm_adv = false) {
+     constexpr int A = FICE_NUM_MACROS;
+     const int rows = N * T;
+     unsigned seed = 12345u;
+@@ -6857,6 +6963,12 @@
+         cudaMalloc((void**)&f_stats, 4 * sizeof(float));
+         cudaMemset(f_stats, 0, 4 * sizeof(float));
+     }
++    float *d_dev = drain ? fst_dev_f(*drain) : NULL, *d_inv = NULL, *d_stats = NULL;
++    if (drain || norm_adv) {
++        cudaMalloc((void**)&d_inv, sizeof(float));
++        cudaMalloc((void**)&d_stats, 4 * sizeof(float));
++        cudaMemset(d_stats, 0, 4 * sizeof(float));
++    }
+     graph.mb_logprobs = mb_logprobs; graph.mb_actions = mb_actions; graph.mb_action_mask = mb_mask;
+     graph.mb_values = mb_values; graph.mb_rewards = mb_rewards; graph.mb_terminals = mb_terminals;
+     cache_imp_and_v<<<grid_size(rows), BLOCK_SIZE>>>(dec, mb_actions.data, mb_logprobs.data,
+@@ -6866,20 +6978,31 @@
+     cudaMemcpy(graph.mb_gae_v.data, mb_values.data, (size_t)rows * sizeof(precision_t), cudaMemcpyDeviceToDevice);
+     puff_advantage<<<(N + 63) / 64, 64>>>(graph.mb_gae_v.data, mb_rewards.data, mb_terminals.data,
+         NULL, graph.mb_advantages.data, graph.mb_gae_v.data, 0.995f, 0.99f, 1.0f, 1.0f, N, T);
++    if (norm_adv) {
++        adv_norm_masked<<<1, FICE_V2_ADV_THREADS>>>(graph.mb_advantages.data, f_dev, d_dev, rows, d_stats);
++    }
+     graph.mb_returns = graph.mb_gae_v;
+     ppo_loss_fwd_bwd(dec, mb_logprobs /* unused logstd */, graph, act_sizes, losses,
+         0.2f, 10.0f, 0.5f, bufs.ent_coef, bufs, false, 0, 0, NULL, NULL, NULL,
+-        0.0f, NULL, NULL, NULL, f_dev, f_inv, f_stats, value_all);
++        0.0f, NULL, NULL, NULL, f_dev, f_inv, f_stats, value_all, 0, NULL, NULL, d_dev, d_inv, d_stats);
+     cudaError_t e = cudaDeviceSynchronize();
+     if (e != cudaSuccess) { fprintf(stderr, "forced-self-test: %s\n", cudaGetErrorString(e)); return 1; }
+     out->grad_logits = fst_get_f(bufs.grad_logits.data, (size_t)rows * A);
+     out->grad_values = fst_get_f(bufs.grad_values.data, rows);
+     out->losses = fst_get_f(losses, NUM_LOSSES);
+     memset(out->stats, 0, sizeof(out->stats));
++    memset(out->v2, 0, sizeof(out->v2));
+     if (use_forced) {
+         std::vector<float> s = fst_get_f(f_stats, 4);
+         for (int i = 0; i < 4; i++) out->stats[i] = s[i];
+     }
++    if (d_stats) {
++        std::vector<float> s = fst_get_f(d_stats, 4);
++        for (int i = 0; i < 4; i++) out->v2[i] = s[i];
++    }
++    if (d_dev) cudaFree(d_dev);
++    if (d_inv) cudaFree(d_inv);
++    if (d_stats) cudaFree(d_stats);
+     cudaFree(act_sizes); cudaFree(bufs.ent_coef); cudaFree(losses);
+     if (f_dev) cudaFree(f_dev);
+     if (f_inv) cudaFree(f_inv);
+@@ -7098,6 +7221,104 @@
+     printf("forced-self-test ok\n");
+     return 0;
+ }
++
++// 18.2b. ./puffer v2-ppo-self-test. The real kernels on small synthetic input: adv_norm_masked against the host replay in
++// engine/fice_v2_ppo_impl.h, and the draining mask in the loss kernel (policy and entropy gradients zero on a draining
++// row, value gradient as without the mask, the policy gradient on every other row scaled by rows / policy rows).
++static int v2_adv_norm_test(void) {
++    const int sizes[] = {2, 3, 255, 256, 257, 1000, 4096};
++    for (int si = 0; si < 7; si++) {
++        int n = sizes[si];
++        unsigned seed = 77u + (unsigned)si;
++        std::vector<float> adv(n), forced(n), drain(n), want;
++        for (int i = 0; i < n; i++) {
++            adv[i] = 3.0f * fst_rand(&seed) + 0.5f;
++            forced[i] = fst_rand(&seed) > 0.25f ? 1.0f : 0.0f;
++            drain[i] = fst_rand(&seed) > 0.2f ? 1.0f : 0.0f;
++        }
++        // The kernel reads the precision_t buffer, so the host replay starts from the values it rounds to.
++        precision_t* d_adv = fst_dev_p(adv);
++        want = fst_get_p(d_adv, (size_t)n);
++        float raw_host = 0.0f;
++        int kept = fice_v2_adv_norm_host(want.data(), forced.data(), drain.data(), n, &raw_host);
++        float* d_forced = fst_dev_f(forced);
++        float* d_drain = fst_dev_f(drain);
++        float* d_stats = NULL;
++        cudaMalloc((void**)&d_stats, 4 * sizeof(float));
++        cudaMemset(d_stats, 0, 4 * sizeof(float));
++        adv_norm_masked<<<1, FICE_V2_ADV_THREADS>>>(d_adv, d_forced, d_drain, n, d_stats);
++        cudaError_t e = cudaDeviceSynchronize();
++        FST_CHECK(e == cudaSuccess);
++        std::vector<float> got = fst_get_p(d_adv, (size_t)n);
++        std::vector<float> st = fst_get_f(d_stats, 4);
++        for (int i = 0; i < n; i++) {
++            float tol = (sizeof(precision_t) == 2 ? 2e-2f : 1e-4f) * (1.0f + fabsf(want[i]));
++            FST_CHECK(fabsf(got[i] - want[i]) <= tol);
++            if (!fice_v2_row_kept(forced.data(), drain.data(), i)) FST_CHECK(got[i] == 0.0f);
++        }
++        if (kept >= 2) {
++            FST_CHECK(st[1] == 1.0f);
++            FST_CHECK(fabsf(st[0] - raw_host) <= 1e-4f * (1.0f + raw_host));
++        } else {
++            FST_CHECK(st[1] == 0.0f);
++        }
++        cudaFree(d_adv); cudaFree(d_forced); cudaFree(d_drain); cudaFree(d_stats);
++    }
++    return 0;
++}
++
++static int v2_drain_loss_test(void) {
++    const int N = 4, T = 16, rows = N * T;
++    std::vector<float> zeros(rows, 0.0f), drain(rows, 0.0f);
++    int n_drain = 0;
++    for (int r = 0; r < rows; r++) if (r % 3 == 1) { drain[r] = 1.0f; n_drain++; }
++    const int n_policy = rows - n_drain;
++    FstLossOut base, masked;
++    // zeros forced: the FORCED instantiation with nothing forced is the plain loss (the 14.3b off proxy).
++    FST_CHECK(fst_loss(N, T, zeros, true, &base) == 0);
++    FST_CHECK(fst_loss(N, T, zeros, true, &masked, 0, &drain) == 0);
++    constexpr int A = FICE_NUM_MACROS;
++    for (int r = 0; r < rows; r++) {
++        if (drain[r] != 0.0f) {
++            for (int j = 0; j < A; j++) FST_CHECK(masked.grad_logits[(size_t)r * A + j] == 0.0f);
++            FST_CHECK(masked.grad_values[r] == base.grad_values[r]);  // the value loss keeps the row
++            FST_CHECK(masked.grad_values[r] != 0.0f);
++        } else {
++            double scale = (double)rows / (double)n_policy;
++            for (int j = 0; j < A; j++) {
++                double want = (double)base.grad_logits[(size_t)r * A + j] * scale;
++                FST_CHECK(fabs((double)masked.grad_logits[(size_t)r * A + j] - want) <= 1e-5 + 1e-4 * fabs(want));
++            }
++            FST_CHECK(masked.grad_values[r] == base.grad_values[r]);
++        }
++    }
++    FST_CHECK(masked.v2[2] == (float)n_policy && masked.v2[3] == (float)rows);
++    // Every learner row draining: no policy gradient anywhere and no NaN; the value gradient is still there.
++    std::vector<float> all(rows, 1.0f);
++    FstLossOut none;
++    FST_CHECK(fst_loss(N, T, zeros, true, &none, 0, &all) == 0);
++    for (int r = 0; r < rows; r++) {
++        for (int j = 0; j < A; j++) FST_CHECK(none.grad_logits[(size_t)r * A + j] == 0.0f);
++        FST_CHECK(none.grad_values[r] == base.grad_values[r]);
++    }
++    // A forced row that is also marked draining is the forced row: nothing but the 14.3b mask applies to it.
++    std::vector<float> f(rows, 0.0f);
++    for (int r = 0; r < rows; r++) if (r % 4 == 0) f[r] = 1.0f;
++    FstLossOut forced_only, both;
++    FST_CHECK(fst_loss(N, T, f, true, &forced_only) == 0);
++    std::vector<float> d_same = f;  // the draining flag only on the forced rows
++    FST_CHECK(fst_loss(N, T, f, true, &both, 0, &d_same) == 0);
++    for (size_t i = 0; i < forced_only.grad_logits.size(); i++) FST_CHECK(forced_only.grad_logits[i] == both.grad_logits[i]);
++    for (int r = 0; r < rows; r++) FST_CHECK(forced_only.grad_values[r] == both.grad_values[r]);
++    return 0;
++}
++
++static int v2_ppo_self_test(void) {
++    if (v2_adv_norm_test() != 0) return 1;
++    if (v2_drain_loss_test() != 0) return 1;
++    printf("v2-ppo-self-test ok\n");
++    return 0;
++}
+ #endif
+ 
+ #ifdef PUFFERLIB_BUILD_MAIN
+@@ -7151,6 +7372,8 @@
+         run_eval(&ini, &ctx, EVAL_MATCH, 1, render);
+     } else if (strcmp(mode, "forced-self-test") == 0) {
+         return forced_self_test();
++    } else if (strcmp(mode, "v2-ppo-self-test") == 0) {
++        return v2_ppo_self_test();
+     } else {
+         assert(0 && "unknown mode (train|eval|match|sweep)");
+     }

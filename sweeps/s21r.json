@@ -1,0 +1,105 @@
+{
+  "note": "Stage 8 Task 8.2: three exploiters of s19-pfsp300m-d8-s76@299892736, the s6 overrides, fast ladder, panel v4. Launch approved by Henry 2026-10-12.",
+  "base_commit": "14522d8e7432d19ae5fa858f860a2980a042e691",
+  "arms": [
+    {
+      "id": "s21-exp-s76-s91",
+      "match": true,
+      "wall_clock_s": 5400,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "base.seed": "91",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_run": "s19-pfsp300m-d8-s76@299892736"
+      },
+      "proposal": {
+        "hypothesis": "A fresh policy trained for 100M steps only against the frozen s19-pfsp300m-d8-s76@299892736 (every env plays it, seats alternating) finds a counter-strategy that beats it head to head, and, being narrow, does worse than it against rung 8.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "decrease",
+          "vs": "s19-pfsp300m-d8-s76"
+        },
+        "parent": "s19-pfsp300m-d8-s76",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Task 8.2",
+        "rationale": "Stage 6 experiment 2 repeated against today's best, pre-registered in ARCHITECTURE_IMPLEMENTATION.md Task 8.2. Primary is each exploiter's head-to-head W against the frozen target in both seat orders (eval_match.py, 500 episodes per order, delay 14, frame cadence), judged across seeds 91-93: exploitable if all three W lower bounds exceed 0.60 in both orders, not exploitable at this budget if all three upper bounds are below 0.55, otherwise inconclusive. Compare with Stage 6 (W 0.62-0.74, M +171 to +318). Secondary: panel v4 M and the 8.0r rung 9 habit (long-range STAND_D_DB_BA). The top two by head-to-head M become 8.5's pool members. Overrides as s6 except the opponent.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "base.seed": "91",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_run": "s19-pfsp300m-d8-s76@299892736"
+        }
+      }
+    },
+    {
+      "id": "s21-exp-s76-s92",
+      "match": true,
+      "wall_clock_s": 5400,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "base.seed": "92",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_run": "s19-pfsp300m-d8-s76@299892736"
+      },
+      "proposal": {
+        "hypothesis": "A fresh policy trained for 100M steps only against the frozen s19-pfsp300m-d8-s76@299892736 (every env plays it, seats alternating) finds a counter-strategy that beats it head to head, and, being narrow, does worse than it against rung 8.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "decrease",
+          "vs": "s19-pfsp300m-d8-s76"
+        },
+        "parent": "s19-pfsp300m-d8-s76",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Task 8.2",
+        "rationale": "Stage 6 experiment 2 repeated against today's best, pre-registered in ARCHITECTURE_IMPLEMENTATION.md Task 8.2. Primary is each exploiter's head-to-head W against the frozen target in both seat orders (eval_match.py, 500 episodes per order, delay 14, frame cadence), judged across seeds 91-93: exploitable if all three W lower bounds exceed 0.60 in both orders, not exploitable at this budget if all three upper bounds are below 0.55, otherwise inconclusive. Compare with Stage 6 (W 0.62-0.74, M +171 to +318). Secondary: panel v4 M and the 8.0r rung 9 habit (long-range STAND_D_DB_BA). The top two by head-to-head M become 8.5's pool members. Overrides as s6 except the opponent.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "base.seed": "92",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_run": "s19-pfsp300m-d8-s76@299892736"
+        }
+      }
+    },
+    {
+      "id": "s21-exp-s76-s93",
+      "match": true,
+      "wall_clock_s": 5400,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "base.seed": "93",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_run": "s19-pfsp300m-d8-s76@299892736"
+      },
+      "proposal": {
+        "hypothesis": "A fresh policy trained for 100M steps only against the frozen s19-pfsp300m-d8-s76@299892736 (every env plays it, seats alternating) finds a counter-strategy that beats it head to head, and, being narrow, does worse than it against rung 8.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "decrease",
+          "vs": "s19-pfsp300m-d8-s76"
+        },
+        "parent": "s19-pfsp300m-d8-s76",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Task 8.2",
+        "rationale": "Stage 6 experiment 2 repeated against today's best, pre-registered in ARCHITECTURE_IMPLEMENTATION.md Task 8.2. Primary is each exploiter's head-to-head W against the frozen target in both seat orders (eval_match.py, 500 episodes per order, delay 14, frame cadence), judged across seeds 91-93: exploitable if all three W lower bounds exceed 0.60 in both orders, not exploitable at this budget if all three upper bounds are below 0.55, otherwise inconclusive. Compare with Stage 6 (W 0.62-0.74, M +171 to +318). Secondary: panel v4 M and the 8.0r rung 9 habit (long-range STAND_D_DB_BA). The top two by head-to-head M become 8.5's pool members. Overrides as s6 except the opponent.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "base.seed": "93",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_run": "s19-pfsp300m-d8-s76@299892736"
+        }
+      }
+    }
+  ]
+}

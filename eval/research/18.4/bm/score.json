@@ -1,0 +1,268 @@
+{
+  "task": "16.7",
+  "groups": {
+    "A input-synced": {
+      "cells": [
+        "A-sync-18400",
+        "A-sync-19400",
+        "A-sync-20400",
+        "A-sync-21400"
+      ],
+      "invalid_cells": [],
+      "games": 400,
+      "wins": 362,
+      "losses": 38,
+      "draws": 0,
+      "win_rate": 0.905,
+      "win_wilson": [
+        0.8722909782843385,
+        0.9300037828299202
+      ],
+      "M": 408.6,
+      "M_ci": [
+        383.6916410986614,
+        433.5083589013386
+      ],
+      "hp_positive": 377,
+      "frame_metrics": {
+        "logs": 400,
+        "control_confirmed": {
+          "replayed": 400
+        },
+        "block_rate": 0.6798381084247523,
+        "blocked": 6383,
+        "hit_free": 3006,
+        "hit_free_hp": 42599,
+        "hit_in_reaction": 5160,
+        "hit_in_reaction_hp": 163878,
+        "hit_committed_hp": 65717,
+        "chip_hp": 3714,
+        "hp_by_move_class": {
+          "jump_normal": 20806,
+          "poke": 37584,
+          "special": 216602,
+          "throw": 19940,
+          "projectile": 4220,
+          "other": 916
+        },
+        "throws": 1993,
+        "jump_ins": 2288,
+        "round_timeouts": 3,
+        "rounds": 1200,
+        "top10_moves_by_hp": [
+          [
+            "STAND_F_D_DFB",
+            131798
+          ],
+          [
+            "STAND_D_DB_BB",
+            72953
+          ],
+          [
+            "THROW_A",
+            19920
+          ],
+          [
+            "CROUCH_FB",
+            12533
+          ],
+          [
+            "AIR_DA",
+            10808
+          ],
+          [
+            "AIR_D_DB_BB",
+            8512
+          ],
+          [
+            "STAND_B",
+            8490
+          ],
+          [
+            "STAND_A",
+            7923
+          ],
+          [
+            "CROUCH_A",
+            4350
+          ],
+          [
+            "AIR_B",
+            4260
+          ]
+        ],
+        "per_game": {
+          "dealt": 1211.855,
+          "taken": 750.18,
+          "hit_free_hp": 106.4975,
+          "hit_in_reaction_hp": 409.695,
+          "throws": 4.9825,
+          "jump_ins": 5.72
+        }
+      }
+    },
+    "A real time": {
+      "cells": [
+        "A-rt-22400",
+        "A-rt-23400",
+        "A-rt-24400",
+        "A-rt-25400"
+      ],
+      "invalid_cells": [],
+      "games": 400,
+      "wins": 352,
+      "losses": 48,
+      "draws": 0,
+      "win_rate": 0.88,
+      "win_wilson": [
+        0.8444853274321313,
+        0.9082850657121113
+      ],
+      "M": 387.0775,
+      "M_ci": [
+        360.76752582443737,
+        413.3874741755626
+      ],
+      "hp_positive": 364,
+      "late_share": 0.0,
+      "frames": 2148828,
+      "p99_ms": 1.156586,
+      "frame_metrics": {
+        "logs": 400,
+        "control_confirmed": {
+          "replayed": 400
+        },
+        "block_rate": 0.680388850312469,
+        "blocked": 6859,
+        "hit_free": 3222,
+        "hit_free_hp": 46248,
+        "hit_in_reaction": 5294,
+        "hit_in_reaction_hp": 167149,
+        "hit_committed_hp": 65537,
+        "chip_hp": 4088,
+        "hp_by_move_class": {
+          "poke": 39319,
+          "throw": 19120,
+          "jump_normal": 20878,
+          "special": 222052,
+          "other": 773,
+          "projectile": 4411
+        },
+        "throws": 1912,
+        "jump_ins": 2304,
+        "round_timeouts": 3,
+        "rounds": 1200,
+        "top10_moves_by_hp": [
+          [
+            "STAND_F_D_DFB",
+            135278
+          ],
+          [
+            "STAND_D_DB_BB",
+            74597
+          ],
+          [
+            "THROW_A",
+            19120
+          ],
+          [
+            "CROUCH_FB",
+            13674
+          ],
+          [
+            "AIR_DA",
+            11112
+          ],
+          [
+            "AIR_D_DB_BB",
+            8768
+          ],
+          [
+            "STAND_A",
+            8323
+          ],
+          [
+            "STAND_B",
+            8300
+          ],
+          [
+            "CROUCH_A",
+            4465
+          ],
+          [
+            "projectile",
+            4411
+          ]
+        ],
+        "per_game": {
+          "dealt": 1204.4625,
+          "taken": 766.3825,
+          "hit_free_hp": 115.62,
+          "hit_in_reaction_hp": 417.8725,
+          "throws": 4.78,
+          "jump_ins": 5.76
+        }
+      }
+    }
+  },
+  "resemblance": {
+    "A input-synced": {
+      "games": 400,
+      "block_rate": 0.6798381084247523,
+      "hit_free_hp_per_game": 106.4975,
+      "hit_in_reaction_hp_per_game": 409.695,
+      "throws_per_game": 4.9825,
+      "M": 408.6
+    },
+    "A real time": {
+      "games": 400,
+      "block_rate": 0.680388850312469,
+      "hit_free_hp_per_game": 115.62,
+      "hit_in_reaction_hp_per_game": 417.8725,
+      "throws_per_game": 4.78,
+      "M": 387.0775
+    }
+  },
+  "part_b_guard_outcomes": {},
+  "partial": [],
+  "verdicts": {
+    "BEATS BLACKMAMBA": true,
+    "AHEAD OF SHIP": true
+  },
+  "verdict_inputs": {
+    "A input-synced": {
+      "M": 408.6,
+      "M_ci": [
+        383.6916410986614,
+        433.5083589013386
+      ],
+      "win_rate": 0.905,
+      "late_share": null,
+      "invalid_cells": [],
+      "beats_bm": true,
+      "minus_ship": 507.3,
+      "minus_ship_ci": [
+        460.34825516386115,
+        554.2517448361389
+      ],
+      "ahead_of_ship": true
+    },
+    "A real time": {
+      "M": 387.0775,
+      "M_ci": [
+        360.76752582443737,
+        413.3874741755626
+      ],
+      "win_rate": 0.88,
+      "late_share": 0.0,
+      "invalid_cells": [],
+      "beats_bm": true,
+      "minus_ship": 564.7774999999999,
+      "minus_ship_ci": [
+        505.60643662339015,
+        623.9485633766097
+      ],
+      "ahead_of_ship": true
+    }
+  }
+}

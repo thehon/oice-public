@@ -1,0 +1,58 @@
+{
+  "note": "Stage 9 Task 9.3 s30b, one arm per box, seed 75. Launch needs Henry's go.",
+  "base_commit": "52df84b874dc884cabb054ab8932df116507a452",
+  "arms": [
+    {
+      "id": "s30b-warm-distil-h32e8o-100m-d8-s75",
+      "wall_clock_s": 5400,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "train.total_timesteps": "100000000",
+        "selfplay.pfsp_p": "2",
+        "base.seed": "75",
+        "train.distil_coef": "0.5",
+        "train.init_run": "s23-gen2-d8-s77@299892736",
+        "vec.num_threads": "auto",
+        "env.distil_every": "8",
+        "train.distil_horizon": "32"
+      },
+      "proposal": {
+        "hypothesis": "Warm-started from the ship s23-gen2-d8-s77, 100M more of the s26c recipe with search distillation (coef 0.5) lifts held-out panel v4 M over the same warm start without distillation (s30c-warm100m-d8-s75), rung 8 holding.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s23-gen2-d8-s77"
+        },
+        "parent": "s23-gen2-d8-s77",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Task 9.3 (two students)",
+        "rationale": "Task 9.3 warm student (Henry 2026-10-20). train.init_run is the ship; 100M because 1B on this recipe failed (8.11). Gate B is paired by seed against s30c; predicts.vs names the ship because s30c does not exist before launch. 9.3j: vec.num_threads auto (box cores) and env.distil_every 32 for throughput; rent with --min-cores 96. 9.3k: train.distil_horizon 32 (VM: 42% of searches separate candidates vs 18% at H 16). 9.3l: fast teacher (VM 486 -> 48 ms a search), so every 8th decision (Henry 2026-10-21), about 33 min of search at 300M.",
+        "overrides": {
+          "env.delay": "8",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "train.total_timesteps": "100000000",
+          "selfplay.pfsp_p": "2",
+          "base.seed": "75",
+          "train.distil_coef": "0.5",
+          "train.init_run": "s23-gen2-d8-s77@299892736",
+          "vec.num_threads": "auto",
+          "env.distil_every": "8",
+          "train.distil_horizon": "32"
+        }
+      }
+    }
+  ]
+}

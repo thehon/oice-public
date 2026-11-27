@@ -1,0 +1,47 @@
+{
+  "version": "v2",
+  "members": [
+    {"id": "bot8", "kind": "bot", "rung": 8},
+    {"id": "bot9", "kind": "bot", "rung": 9},
+    {
+      "id": "ctrlfix-s76",
+      "kind": "policy",
+      "run": "s2-ctrlfix-d8-s76",
+      "step": 99614720,
+      "path": "eval/runs/s2-ctrlfix-d8-s76/checkpoints/0000000099614720.bin",
+      "bin_sha256": "274e2c773a9a86dd7ff906bf5e03979c90dcc428f5ada8be811a3874e968fe5b",
+      "sidecar_sha256": "dfbfb4d7b1eae6d0ae457dc379832ab24172dfbedc75d334eb8092494a31d0b6",
+      "obs_spec": 2
+    },
+    {
+      "id": "strike-s73",
+      "kind": "policy",
+      "run": "s2-strike-d8-s73",
+      "step": 99614720,
+      "path": "eval/runs/s2-strike-d8-s73/checkpoints/0000000099614720.bin",
+      "bin_sha256": "c7df6a895c7ccc720d98a1e0784f52cdc8a98e3ab5bee48b6df01996daece27e",
+      "sidecar_sha256": "7425ee543610bf128063ee2fd5d0b7bc2d90fd244a0d69997c349615c9764c03",
+      "obs_spec": 2
+    },
+    {
+      "id": "v3-g999-s76",
+      "kind": "policy",
+      "run": "s5-g999-d8-s76",
+      "step": 99614720,
+      "path": "eval/runs/s5-g999-d8-s76/checkpoints/0000000099614720.bin",
+      "bin_sha256": "9d6db385b91d596555debadc042bd360a567925f17f0195166dc529afb642397",
+      "sidecar_sha256": "7d9ab96765812a93fb0827f86fe919e09e00c34801d6f26b3deb067c9ff88347",
+      "obs_spec": 3
+    },
+    {
+      "id": "exp-s93",
+      "kind": "policy",
+      "run": "s6-exp-s75-s93",
+      "step": 99614720,
+      "path": "eval/runs/s6-exp-s75-s93/checkpoints/0000000099614720.bin",
+      "bin_sha256": "b15e7cc69f8961f75112c3d7738b8b8da45feb977d629c2a19625ce7b4c2798b",
+      "sidecar_sha256": "ee34412cb3402e1497e2e964e37d7222b5be090e98bf22c8ac61ed71a325d451",
+      "obs_spec": 3
+    }
+  ]
+}

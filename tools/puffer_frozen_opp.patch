@@ -1,0 +1,547 @@
+--- a/src/pufferl.cu
++++ b/src/pufferl.cu
+@@ -440,6 +440,21 @@
+     int num_workers;
+     // GPU log reduce scratch (unused on CPU)
+     float* log_scratch;
++    // Task 6.2a. Set when a frozen opponent fills the self-play pool.
++    // Odd hist envs then trade seats so the learner is not stuck on seat 0.
++    // Task 6.3b. frozen_opponents is N. Slot counts are per opponent, and
++    // the arrays are SELFPLAY_MAX_HIST (8), defined further down.
++    int swap_hist_seats;
++    int learner_seat0;
++    int learner_seat1;
++    int hist_envs;
++    int frozen_opponents;
++    int slot_envs[8];
++    int slot_seat0[8];
++    int slot_seat1[8];
++    // Task 6.6a. -1 is a policy slot. A bot id means those hist envs play
++    // the scripted bot on the seat the learner is not sitting.
++    int slot_bot[8];
+ };
+ 
+ struct EnvBuf {
+@@ -995,6 +1010,81 @@
+ }
+ #endif
+ 
++// Task 6.2a. Mirror envs put every agent on policy 0. A hist env's own
++// tag is the seat index, so policy 0 sits on seat 0. swap_this trades
++// seats 0 and 1: the learner plays seat 1 on that env.
++static int hist_agent_policy(int mirror, int seat_policy, int swap_this) {
++    if (mirror) {
++        return 0;
++    }
++    if (swap_this) {
++        if (seat_policy == 0) {
++            return 1;
++        }
++        if (seat_policy == 1) {
++            return 0;
++        }
++    }
++    return seat_policy;
++}
++
++// Task 6.3b. Hist env j faces opponent 1 + (j / 2) % N. The learner sits
++// on seat j % 2, so each opponent sees both seats.
++static int frozen_agent_policy(int seat, int learner_seat, int opponent) {
++    if (seat == learner_seat) {
++        return 0;
++    }
++    if (seat == 0 || seat == 1) {
++        return opponent;
++    }
++    return seat;
++}
++
++// Task 6.6a. A frozen_path entry bot:<id> is a scripted slot, not a file.
++// 1 writes the id. 0 is a policy path. A bot token with a bad id exits.
++static int frozen_token_bot(const char* start, size_t len, int* bot_id) {
++    if (len < 4 || start[0] != 'b' || start[1] != 'o' || start[2] != 't' || start[3] != ':') {
++        return 0;
++    }
++    if (len == 4) {
++        fprintf(stderr, "selfplay.frozen_path: bot id missing\n");
++        exit(1);
++    }
++    int id = 0;
++    for (size_t i = 4; i < len; i++) {
++        if (start[i] < '0' || start[i] > '9' || id > (FICE_NUM_BOTS - 1) / 10) {
++            fprintf(stderr, "selfplay.frozen_path: bot id is not 0..%d\n", FICE_NUM_BOTS - 1);
++            exit(1);
++        }
++        id = id * 10 + (start[i] - '0');
++        if (id >= FICE_NUM_BOTS) {
++            fprintf(stderr, "selfplay.frozen_path: bot id is not 0..%d\n", FICE_NUM_BOTS - 1);
++            exit(1);
++        }
++    }
++    *bot_id = id;
++    return 1;
++}
++
++static int count_frozen_paths(const char* raw) {
++    if (!raw || raw[0] == '\0') {
++        return 0;
++    }
++    if (raw[0] == ',') {
++        return -1;
++    }
++    int n = 1;
++    for (const char* p = raw; *p; p++) {
++        if (*p == ',') {
++            if (p[1] == '\0' || p[1] == ',') {
++                return -1;
++            }
++            n++;
++        }
++    }
++    return n;
++}
++
+ static void env_setup(PuffeRL* p, VecEnv* vec, Dict* vk, Dict* ek) {
+     if (PUF_BACKEND == PUF_GPU) {
+         assert(vec->buffers == 1 && "GPU env: num_buffers must be 1");
+@@ -1057,6 +1147,21 @@
+     memset(vec->action_mask, 1, mask_bytes);
+ 
+     float frozen_pct = dict_get(vk, "hist_policy_percent");
++    // Task 6.2a. Hist-env ordinal across buffers, so two buffers of one
++    // env each still put the learner on both seats. Recorded here and
++    // read by the placement pass; a swap does not change per-policy counts.
++    int* swap_env = (int*)calloc((size_t)vec->size, sizeof(int));
++    int* opp_env = (int*)calloc((size_t)vec->size, sizeof(int));
++    int* learn_env = (int*)calloc((size_t)vec->size, sizeof(int));
++    int hist_ordinal = 0;
++    int frozen_n = vec->frozen_opponents;
++    if (frozen_n > 8) {
++        fprintf(stderr, "selfplay.frozen_path: more than 8 opponents\n");
++        exit(1);
++    }
++    vec->learner_seat0 = 0;
++    vec->learner_seat1 = 0;
++    vec->hist_envs = 0;
+     for (int buf = 0; buf < num_buffers; buf++) {
+         int buf_start = buf * apb;
+         int env_start = vec->env_starts[buf];
+@@ -1065,11 +1170,36 @@
+         if (vec->num_policies > 1 && frozen_pct > 0.0f) {
+             frozen_start = env_count - (int)(frozen_pct * env_count);
+         }
++        int hist_count = env_count - frozen_start;
++        if (frozen_n > 0 && (hist_count % (2 * frozen_n)) != 0) {
++            fprintf(stderr,
++                "selfplay.frozen_path: a buffer has %d hist envs, not a multiple of %d\n",
++                hist_count, 2 * frozen_n);
++            exit(1);
++        }
+         int* counts = (int*)calloc(vec->num_policies, sizeof(int));
++        int j = 0;
+         for (int e = 0; e < env_count; e++) {
+             Env* eptr = &vec->envs[env_start + e];
++            int hist = e >= frozen_start;
++            int swap_this = 0;
++            int opponent = 0;
++            int learner_seat = 0;
++            if (hist && frozen_n > 0) {
++                opponent = 1 + (j / 2) % frozen_n;
++                learner_seat = j % 2;
++                j++;
++            } else if (hist) {
++                swap_this = vec->swap_hist_seats && (hist_ordinal & 1);
++                hist_ordinal++;
++            }
++            swap_env[env_start + e] = swap_this;
++            opp_env[env_start + e] = opponent;
++            learn_env[env_start + e] = learner_seat;
+             for (int s = 0; s < eptr->num_agents; s++) {
+-                int policy = e < frozen_start ? 0 : eptr->agents[s].policy;
++                int policy = (hist && frozen_n > 0)
++                    ? frozen_agent_policy(s, learner_seat, opponent)
++                    : hist_agent_policy(!hist, eptr->agents[s].policy, swap_this);
+                 assert(policy >= 0 && policy < vec->num_policies);
+                 counts[policy]++;
+             }
+@@ -1093,8 +1223,39 @@
+         for (int e = 0; e < env_count; e++) {
+             Env* eptr = &vec->envs[env_start + e];
+             int tag = 0;
++            int hist = e >= frozen_start;
++            int swap_this = swap_env[env_start + e];
++            int opponent = opp_env[env_start + e];
++            int learner_seat = learn_env[env_start + e];
++            if (hist) {
++                vec->hist_envs++;
++                if (frozen_n > 0 && opponent > 0) {
++                    vec->slot_envs[opponent - 1]++;
++                }
++            }
++            // Task 6.6a. On a bot slot the env plays the scripted bot on
++            // the seat the learner is not on. Inference still runs; the
++            // action buffer of that seat is ignored.
++            if (hist && frozen_n > 0 && opponent > 0 && vec->slot_bot[opponent - 1] >= 0) {
++                puf_set_bot_seat(eptr, 1 - learner_seat, vec->slot_bot[opponent - 1]);
++            }
+             for (int s = 0; s < eptr->num_agents; s++) {
+-                int policy = e < frozen_start ? 0 : eptr->agents[s].policy;
++                int policy = (hist && frozen_n > 0)
++                    ? frozen_agent_policy(s, learner_seat, opponent)
++                    : hist_agent_policy(!hist, eptr->agents[s].policy, swap_this);
++                if (policy == 0 && hist) {
++                    if (s == 0) {
++                        vec->learner_seat0++;
++                        if (frozen_n > 0 && opponent > 0) {
++                            vec->slot_seat0[opponent - 1]++;
++                        }
++                    } else if (s == 1) {
++                        vec->learner_seat1++;
++                        if (frozen_n > 0 && opponent > 0) {
++                            vec->slot_seat1[opponent - 1]++;
++                        }
++                    }
++                }
+                 if (policy > tag) {
+                     tag = policy;
+                 }
+@@ -1112,6 +1273,9 @@
+         free(cursors);
+         free(counts);
+     }
++    free(swap_env);
++    free(opp_env);
++    free(learn_env);
+ }
+ 
+ static void cpu_upload(PuffeRL* p, int start, int n, cudaStream_t stream) {
+@@ -1983,6 +2147,39 @@
+     cudaMemset(env->terminals.data, 0, total_agents * sizeof(float));
+     cudaMemset(env->action_mask.data, 1, mask_bytes);
+ 
++    // Task 6.2a. Only the training self-play setup swaps seats. Match and
++    // the bot ladder turn self-play off before they build a vec, and must
++    // keep policy 0 on seat 0. Task 6.3b counts opponents the same way
++    // run_train splits the list: one path is N = 1.
++    {
++        const char* frozen_path = puf_ini_get_str(ini, "selfplay", "frozen_path");
++        int frozen_n = count_frozen_paths(frozen_path);
++        if (frozen_n < 0) {
++            fprintf(stderr, "selfplay.frozen_path: empty path\n");
++            exit(1);
++        }
++        int enabled = puf_ini_get(ini, "selfplay", "enabled") != 0;
++        vec->frozen_opponents = enabled ? frozen_n : 0;
++        vec->swap_hist_seats = vec->frozen_opponents > 0;
++        for (int i = 0; i < 8; i++) {
++            vec->slot_bot[i] = -1;
++        }
++        if (vec->frozen_opponents > 0 && vec->frozen_opponents <= 8 && frozen_path) {
++            const char* p = frozen_path;
++            for (int i = 0; i < vec->frozen_opponents; i++) {
++                const char* comma = strchr(p, ',');
++                size_t len = comma ? (size_t)(comma - p) : strlen(p);
++                int bot_id = -1;
++                if (frozen_token_bot(p, len, &bot_id)) {
++                    vec->slot_bot[i] = bot_id;
++                }
++                if (!comma) {
++                    break;
++                }
++                p = comma + 1;
++            }
++        }
++    }
+     env_setup(pufferl, vec, &vec_kwargs, env_kwargs);
+     pufferl->vec = vec;
+ 
+@@ -3130,8 +3327,202 @@
+     fclose(fp);
+ }
+ 
++// Task 6.2a. A frozen opponent's sidecar must be this learner's spec.
++// v2 checkpoints are not adapted.
++static int sidecar_long(const char* text, const char* key, long* out) {
++    char pat[80];
++    snprintf(pat, sizeof(pat), "\"%s\"", key);
++    size_t n = strlen(pat);
++    const char* p = text;
++    while ((p = strstr(p, pat)) != NULL) {
++        const char* q = p + n;
++        while (*q == ' ' || *q == '\t' || *q == '\n' || *q == '\r') {
++            q++;
++        }
++        if (*q == ':') {
++            q++;
++            while (*q == ' ' || *q == '\t' || *q == '\n' || *q == '\r') {
++                q++;
++            }
++            char* end = NULL;
++            long v = strtol(q, &end, 10);
++            if (end != q) {
++                *out = v;
++                return 1;
++            }
++        }
++        p += n;
++    }
++    return 0;
++}
++
++static char* read_sidecar(const char* path) {
++    FILE* fp = fopen(path, "rb");
++    if (!fp) {
++        return NULL;
++    }
++    if (fseek(fp, 0, SEEK_END) != 0) {
++        fclose(fp);
++        return NULL;
++    }
++    long n = ftell(fp);
++    if (n < 0 || n > 1024 * 1024) {
++        fclose(fp);
++        return NULL;
++    }
++    if (fseek(fp, 0, SEEK_SET) != 0) {
++        fclose(fp);
++        return NULL;
++    }
++    char* buf = (char*)malloc((size_t)n + 1);
++    if (!buf) {
++        fclose(fp);
++        return NULL;
++    }
++    if (n && fread(buf, 1, (size_t)n, fp) != (size_t)n) {
++        free(buf);
++        fclose(fp);
++        return NULL;
++    }
++    buf[n] = 0;
++    fclose(fp);
++    return buf;
++}
++
++static void frozen_opponent_check(Ini* ini, const char* path) {
++    struct stat st;
++    if (stat(path, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size <= 0) {
++        fprintf(stderr, "selfplay.frozen_path: missing %s\n", path);
++        exit(1);
++    }
++    char side[SELFPLAY_PATH_MAX];
++    size_t len = strlen(path);
++    if (len >= 4 && strcmp(path + len - 4, ".bin") == 0) {
++        snprintf(side, sizeof(side), "%.*s.json", (int)(len - 4), path);
++    } else {
++        snprintf(side, sizeof(side), "%s.json", path);
++    }
++    if (stat(side, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size <= 0) {
++        fprintf(stderr, "selfplay.frozen_path: missing sidecar %s\n", side);
++        exit(1);
++    }
++    char* text = read_sidecar(side);
++    if (!text) {
++        fprintf(stderr, "selfplay.frozen_path: could not read sidecar %s\n", side);
++        exit(1);
++    }
++    long obs_spec = -1, obs_size = -1, hidden = -1, layers = -1;
++    int ok = sidecar_long(text, "obs_spec", &obs_spec)
++        && sidecar_long(text, "obs_size", &obs_size)
++        && sidecar_long(text, "hidden_size", &hidden)
++        && sidecar_long(text, "num_layers", &layers);
++    free(text);
++    if (!ok) {
++        fprintf(stderr,
++            "selfplay.frozen_path: %s is missing obs_spec, obs_size, hidden_size, or num_layers\n",
++            side);
++        exit(1);
++    }
++    int learner_spec = FICE_OBS_SPEC_VERSION;
++    int learner_obs = OBS_SIZE;
++    int learner_hidden = (int)puf_ini_get(ini, "policy", "hidden_size");
++    int learner_layers = (int)puf_ini_get(ini, "policy", "num_layers");
++    if (obs_spec != learner_spec || obs_size != learner_obs
++            || hidden != learner_hidden || layers != learner_layers) {
++        fprintf(stderr,
++            "selfplay.frozen_path: sidecar obs_spec %ld obs_size %ld hidden_size %ld num_layers %ld,"
++            " learner is %d %d %d %d\n",
++            obs_spec, obs_size, hidden, layers,
++            learner_spec, learner_obs, learner_hidden, learner_layers);
++        exit(1);
++    }
++}
++
++static int split_frozen_paths(const char* raw, char paths[][SELFPLAY_PATH_MAX], int max_n) {
++    if (!raw || raw[0] == '\0') {
++        return 0;
++    }
++    int n = 0;
++    const char* p = raw;
++    while (*p) {
++        if (*p == ',') {
++            fprintf(stderr, "selfplay.frozen_path: empty path\n");
++            exit(1);
++        }
++        const char* comma = strchr(p, ',');
++        size_t len = comma ? (size_t)(comma - p) : strlen(p);
++        if (len == 0) {
++            fprintf(stderr, "selfplay.frozen_path: empty path\n");
++            exit(1);
++        }
++        if (len >= SELFPLAY_PATH_MAX) {
++            fprintf(stderr, "selfplay.frozen_path is longer than %d\n", SELFPLAY_PATH_MAX - 1);
++            exit(1);
++        }
++        if (n >= max_n) {
++            fprintf(stderr, "selfplay.frozen_path: more than %d opponents\n", max_n);
++            exit(1);
++        }
++        memcpy(paths[n], p, len);
++        paths[n][len] = '\0';
++        n++;
++        if (!comma) {
++            break;
++        }
++        p = comma + 1;
++        if (*p == '\0') {
++            fprintf(stderr, "selfplay.frozen_path: empty path\n");
++            exit(1);
++        }
++    }
++    return n;
++}
++
+ TrainResult run_train(Ini* ini, TrainContext* ctx) {
+     int use_selfplay = puf_ini_get(ini, "selfplay", "enabled");
++    char frozen_paths[SELFPLAY_MAX_HIST][SELFPLAY_PATH_MAX];
++    const char* frozen_raw = puf_ini_get_str(ini, "selfplay", "frozen_path");
++    int frozen_count = split_frozen_paths(frozen_raw, frozen_paths, SELFPLAY_MAX_HIST);
++    int frozen = frozen_count > 0;
++    int frozen_is_bot[SELFPLAY_MAX_HIST];
++    const char* frozen_weight = NULL;
++    memset(frozen_is_bot, 0, sizeof(frozen_is_bot));
++    if (frozen && !use_selfplay) {
++        fprintf(stderr, "selfplay.frozen_path is set while selfplay.enabled is 0\n");
++        exit(1);
++    }
++    if (frozen) {
++        // Task 6.6a. bot:<id> counts toward N and loads no file. Its
++        // network slot copies the first policy entry. An all-bot list
++        // has nothing to copy.
++        int policies = 0;
++        for (int i = 0; i < frozen_count; i++) {
++            int bot_id = -1;
++            if (frozen_token_bot(frozen_paths[i], strlen(frozen_paths[i]), &bot_id)) {
++                frozen_is_bot[i] = 1;
++                (void)bot_id;
++                continue;
++            }
++            policies++;
++            if (!frozen_weight) {
++                frozen_weight = frozen_paths[i];
++            }
++            frozen_opponent_check(ini, frozen_paths[i]);
++        }
++        if (policies == 0) {
++            fprintf(stderr, "selfplay.frozen_path: all-bot list\n");
++            exit(1);
++        }
++    }
++    if (frozen_count > 1) {
++        int npol = (int)puf_ini_get(ini, "vec", "num_policies");
++        if (npol != frozen_count + 1) {
++            fprintf(stderr,
++                "selfplay.frozen_path: %d opponents require vec.num_policies %d, not %d\n",
++                frozen_count, frozen_count + 1, npol);
++            exit(1);
++        }
++    }
+     if (!use_selfplay) {
+         puf_ini_put(ini, "vec.num_policies", "1");
+         puf_ini_put(ini, "vec.hist_policy_percent", "0");
+@@ -3141,7 +3532,8 @@
+             && "selfplay requires vec.num_policies in 2..SELFPLAY_MAX_HIST+1");
+         assert(puf_ini_get(ini, "vec", "hist_policy_percent") > 0
+             && "selfplay requires vec.hist_policy_percent > 0");
+-        // Pool opps are this run's checkpoints; hist arch must match policy.
++        // Pool opps are this run's checkpoints, unless frozen_path names one
++        // opponent. Hist arch must match policy either way.
+         char hb[32], lb[32];
+         snprintf(hb, sizeof(hb), "%d",
+             (int)puf_ini_get(ini, "policy", "hidden_size"));
+@@ -3191,11 +3583,43 @@
+         selfplay.rng = puf_ini_get(ini, "selfplay", "seed") + pufferl->hypers.rank;
+         long current_step = pufferl->global_step * pufferl->hypers.world_size;
+ 
+-        selfplay_add_checkpoint(&selfplay, initial_checkpoint);
++        // Task 6.2a. The pool is the frozen checkpoint list. This run's
++        // own saves stay on disk and never enter the pool. N = 1 keeps
++        // the single-path line. N > 1 prints one line per slot.
++        if (frozen) {
++            if (pufferl->vec->hist_envs < 2
++                    || pufferl->vec->learner_seat0 < 1
++                    || pufferl->vec->learner_seat1 < 1) {
++                fprintf(stderr,
++                    "selfplay.frozen_path: learner plays seat 0 in %d hist envs and seat 1 in %d"
++                    " (%d hist envs); the learner must play both seats\n",
++                    pufferl->vec->learner_seat0, pufferl->vec->learner_seat1,
++                    pufferl->vec->hist_envs);
++                exit(1);
++            }
++            if (frozen_count == 1) {
++                selfplay_add_checkpoint(&selfplay, frozen_paths[0]);
++                printf("selfplay frozen_path %s pool=1 learner_seat0=%d learner_seat1=%d\n",
++                    frozen_paths[0], pufferl->vec->learner_seat0, pufferl->vec->learner_seat1);
++            } else {
++                for (int i = 0; i < frozen_count; i++) {
++                    selfplay_add_checkpoint(&selfplay, frozen_paths[i]);
++                    printf("selfplay frozen_path %s envs=%d learner_seat0=%d learner_seat1=%d\n",
++                        frozen_paths[i], pufferl->vec->slot_envs[i],
++                        pufferl->vec->slot_seat0[i], pufferl->vec->slot_seat1[i]);
++                }
++            }
++            fflush(stdout);
++        } else {
++            selfplay_add_checkpoint(&selfplay, initial_checkpoint);
++        }
+         for (int s = 0; s < selfplay.num_hist; s++) {
+             SelfplayHist* hist = &selfplay.hist[s];
+             hist->policy_idx = s + 1;
+-            pufferl_load_policy(pufferl, hist->policy_idx, selfplay_sample(&selfplay));
++            const char* opp_path = (frozen_count > 1)
++                ? (frozen_is_bot[s] ? frozen_weight : frozen_paths[s])
++                : selfplay_sample(&selfplay);
++            pufferl_load_policy(pufferl, hist->policy_idx, opp_path);
+             hist->opp_started_step = current_step;
+         }
+     }
+@@ -3264,12 +3688,13 @@
+                     "%s", saved_checkpoint);
+             }
+         }
+-        if (use_selfplay && saved_checkpoint[0]) {
++        if (use_selfplay && saved_checkpoint[0] && !frozen) {
+             selfplay_add_checkpoint(&selfplay, saved_checkpoint);
+         }
+ 
+         // Opponent swap mid-episode: treat as truncate + reset (not boundary wait).
+-        if (use_selfplay && selfplay.opp_timeout_steps > 0) {
++        // Task 6.2a. A frozen opponent stays loaded for the whole run.
++        if (use_selfplay && !frozen && selfplay.opp_timeout_steps > 0) {
+             long step = pufferl->global_step * pufferl->hypers.world_size;
+             for (int s = 0; s < selfplay.num_hist; s++) {
+                 SelfplayHist* hist = &selfplay.hist[s];
+@@ -3397,6 +3822,14 @@
+     if (final_checkpoint[0]) {
+         snprintf(eval_ckpt, sizeof(eval_ckpt), "%s", final_checkpoint);
+     }
++    if (frozen) {
++        if (selfplay.pool_size != frozen_count) {
++            fprintf(stderr, "selfplay.frozen_path: pool grew to %d\n", selfplay.pool_size);
++            exit(1);
++        }
++        printf("selfplay pool_size %d\n", selfplay.pool_size);
++        fflush(stdout);
++    }
+     // Close every rank before rank-0 eval. Eval on the live DP trainer leaves
+     // child vec workers in BUF_RUNNING/BUF_WAITING while rank 0 waitpid()s
+     // (and previously poisoned rank-0 CUDA graphs if children exited early).

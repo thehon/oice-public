@@ -1,0 +1,94 @@
+{
+  "note": "ARCHITECTURE_IMPLEMENTATION.md 12.11. Defender of the pick + search: the pick (s39d-gen2-d14-s77@299892736) continued 100M on its own recipe at delay 14, with EXP2 added to the pool (s41a), against a matched control without EXP2 (s41c). One box per arm. Henry's go 2026-11-03.",
+  "base_commit": "2d63d406785055ee85aa91796e0c7a1813c5cc02",
+  "arms": [
+    {
+      "id": "s41a-def-exp2-d14-s101",
+      "wall_clock_s": 7200,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "14",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s40b2-exp-picksearch-fromexp1-s99@99614720",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "base.seed": "101",
+        "train.total_timesteps": "100000000",
+        "selfplay.pfsp_p": "2",
+        "train.init_run": "s39d-gen2-d14-s77@299892736"
+      },
+      "proposal": {
+        "hypothesis": "12.11 s41a: the pick continued 100M (seed 101, delay 14) on its own recipe (grow pool, PFSP p 2, ent 0.0003) with s39d's members minus the two s3-obsv3 base policies (the 8-opponent cap), the pick and EXP2 (s40b2) in the pool; PFSP pushes toward EXP2, and the result with the shipped search beats the pick + search against EXP2 by >= +150 without losing the bots or the head to head.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s39d-gen2-d14-s77"
+        },
+        "parent": "s39d-gen2-d14-s77",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md 12.11 (defender, option b), Henry's go 2026-11-03",
+        "rationale": "Pre-registered in ARCHITECTURE_IMPLEMENTATION 12.11 before any run. Screen with the shipped search (3,4,16, honest 4, lead 1) vs the pick + search rerun in the same batch: (1) vs EXP2 lockstep 200/order seed 10, candidate - reference >= +150 pooled, lower bound > 0; (2) bots ERHEA_PI and Thunder2021 100 each seed 11, >= -50 pooled, neither below -100; (3) head to head vs pick + search 200/order seed 10, pooled M >= 0; (4) plain panel v4 mean within -50 of the pick's, bot8 within -100, each seat. At most one by screen-1 M (tie: s41a); s41a - s41c reported. Early abort: EXP2 on line in s41a's pool and SPS projecting 100M within the box deadline, in the first 15 minutes.",
+        "overrides": {
+          "env.delay": "14",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s40b2-exp-picksearch-fromexp1-s99@99614720",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "base.seed": "101",
+          "train.total_timesteps": "100000000",
+          "selfplay.pfsp_p": "2",
+          "train.init_run": "s39d-gen2-d14-s77@299892736"
+        }
+      }
+    },
+    {
+      "id": "s41c-ctl-d14-s101",
+      "wall_clock_s": 7200,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "14",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "base.seed": "101",
+        "train.total_timesteps": "100000000",
+        "selfplay.pfsp_p": "2",
+        "train.init_run": "s39d-gen2-d14-s77@299892736"
+      },
+      "proposal": {
+        "hypothesis": "12.11 s41c (matched control): identical to s41a with s3-obsv3-d8-s75 (old, easy) in EXP2's slot (the 8-opponent shape); separates EXP2's effect from continuation drift (12.4's lesson).",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s39d-gen2-d14-s77"
+        },
+        "parent": "s39d-gen2-d14-s77",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md 12.11 (defender, option b), Henry's go 2026-11-03",
+        "rationale": "Pre-registered in ARCHITECTURE_IMPLEMENTATION 12.11 before any run. Screen with the shipped search (3,4,16, honest 4, lead 1) vs the pick + search rerun in the same batch: (1) vs EXP2 lockstep 200/order seed 10, candidate - reference >= +150 pooled, lower bound > 0; (2) bots ERHEA_PI and Thunder2021 100 each seed 11, >= -50 pooled, neither below -100; (3) head to head vs pick + search 200/order seed 10, pooled M >= 0; (4) plain panel v4 mean within -50 of the pick's, bot8 within -100, each seat. At most one by screen-1 M (tie: s41a); s41a - s41c reported. Early abort: EXP2 on line in s41a's pool and SPS projecting 100M within the box deadline, in the first 15 minutes.",
+        "overrides": {
+          "env.delay": "14",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "base.seed": "101",
+          "train.total_timesteps": "100000000",
+          "selfplay.pfsp_p": "2",
+          "train.init_run": "s39d-gen2-d14-s77@299892736"
+        }
+      }
+    }
+  ]
+}

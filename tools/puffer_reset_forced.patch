@@ -1,0 +1,853 @@
+--- a/src/pufferl.cu
++++ b/src/pufferl.cu
+@@ -12,6 +12,7 @@
+ // C standard
+ #include <cassert>
+ #include <cmath>
++#include <vector>
+ #include <cstdint>
+ #include <errno.h>
+ #include <stdarg.h>
+@@ -331,6 +332,7 @@
+     float vtrace_c_clip;
+     bool async;
+     bool reset_every_horizon;
++    bool reset_on; // 14.3b. env.reset_share > 0. 0 builds nothing new.
+     bool cudagraphs;
+     bool profile;
+     int rank;
+@@ -370,13 +372,16 @@
+     // NULL when distil_coef is 0, and those bytes are not allocated.
+     Float distil_target; // (horizon, agents, issuable)
+     Float distil_flag;    // (horizon, agents, 1)
++    // 14.3b. 1 on a row whose action was forced. NULL data when reset_share is 0.
++    Float forced;         // (horizon, agents, 1)
+ };
+ 
+ // Buffers are initialized as raw structs with only shape information.
+ // alloc_register stores the shape and data pointer.
+ // Memory is only allocated after all buffers are registered.
+ void register_rollout_buffers(RolloutBuf* bufs, Allocator* alloc,
+-        int T, int B, int input_size, int num_atns, int mask_size, int distil) {
++        int T, int B, int input_size, int num_atns, int mask_size, int distil,
++        int forced = 0) {
+     memset(bufs, 0, sizeof(*bufs));
+     bufs->observations = {.shape = {T, B, input_size}};
+     bufs->actions      = {.shape = {T, B, num_atns}};
+@@ -404,6 +409,10 @@
+         alloc_register(alloc, &bufs->distil_target);
+         alloc_register(alloc, &bufs->distil_flag);
+     }
++    if (forced) {
++        bufs->forced = {.shape = {T, B, 1}};
++        alloc_register(alloc, &bufs->forced);
++    }
+ }
+ 
+ // Rank-2 or rank-3 time-major tensor. F==0 means rank-2 (zero-terminated shape);
+@@ -441,6 +450,9 @@
+         view.distil_target = puf_time_view(base->distil_target, start_t, T);
+         view.distil_flag = puf_time_view(base->distil_flag, start_t, T);
+     }
++    if (base->forced.data) {
++        view.forced = puf_time_view(base->forced, start_t, T);
++    }
+     return view;
+ }
+ 
+@@ -466,6 +478,7 @@
+     // Task 9.3. Host pins. NULL when distil_coef is 0.
+     float* distil_target;
+     float* distil_flag;
++    float* forced; // 14.3b. Host pin. NULL when reset_share is 0.
+     int* worker_state;
+     int shutdown;
+     // Task 8.6b. Row width from env.obs_spec. 3 is 264, 4 is 516.
+@@ -517,6 +530,7 @@
+     // Task 9.3. NULL when distil_coef is 0.
+     Float distil_target;
+     Float distil_flag;
++    Float forced; // 14.3b. NULL data when reset_share is 0.
+ };
+ 
+ // Owned runnable policy instance. policies[0] is trainable; policies[i>0] are
+@@ -658,6 +672,9 @@
+     int* decision_nd;
+     float* decision_inv;
+     float* decision_stats;
++    // 14.3b. 1 / free rows of the minibatch, and epoch sums [free, rows, skipped].
++    float* forced_inv;
++    float* forced_stats;
+     // Task 9.2a. Device fp32 EMA of policies[0].master_weights. NULL when
+     // ema_decay is 0, so that path allocates and launches nothing.
+     float* ema_weights;
+@@ -994,6 +1011,12 @@
+             cudaMemcpyDeviceToDevice, stream);
+     }
+ #endif
++    // 14.3b. The env flags the rows whose action it forces. Both seats.
++    if (env->forced.data) {
++        Float forced_slice = puf_slice(rollouts.forced, t, start, block_size);
++        cudaMemcpyAsync(forced_slice.data, env->forced.data + start,
++            (size_t)block_size * sizeof(float), cudaMemcpyDeviceToDevice, stream);
++    }
+ 
+     // Per-policy forward: layout[b]..layout[b+1) within each buffer chunk.
+     long act_cols = env->actions.shape[1];
+@@ -1112,7 +1135,7 @@
+ 
+ // Shared host/device: fold Log into float acc; optionally clear the source.
+ __host__ __device__ static inline void log_accum(float* acc, Log* log, int clear) {
+-    if (log->n != 0.0f) {
++    if (log->n != 0.0f || log->reset_n != 0.0f) {
+         const float* el = (const float*)log;
+         for (int j = 0; j < LOG_NF; j++) {
+             acc[j] += el[j];
+@@ -1345,6 +1368,11 @@
+         memset(vec->distil_target, 0, rows * sizeof(float));
+         memset(vec->distil_flag, 0, (size_t)total_agents * sizeof(float));
+     }
++    if (p->hypers.reset_on) {
++        cudaHostAlloc((void**)&vec->forced, (size_t)total_agents * sizeof(float),
++            cudaHostAllocPortable);
++        memset(vec->forced, 0, (size_t)total_agents * sizeof(float));
++    }
+ #endif
+ 
+     float frozen_pct = dict_get(vk, "hist_policy_percent");
+@@ -1478,6 +1506,9 @@
+                     eptr->distil_target[s] = NULL;
+                     eptr->distil_flag[s] = NULL;
+                 }
++                // 14.3b. Every seat's row is flagged, the frozen seat's too,
++                // because every row reaches the loss (PHASE6 E.9).
++                eptr->forced_flag[s] = vec->forced ? vec->forced + phys : NULL;
+ #endif
+             }
+             eptr->tag = tag;
+@@ -1516,6 +1547,10 @@
+         cudaMemcpyAsync(e->distil_flag.data + start, v->distil_flag + start,
+             (size_t)n * sizeof(float), cudaMemcpyHostToDevice, stream);
+     }
++    if (v->forced && e->forced.data) {
++        cudaMemcpyAsync(e->forced.data + start, v->forced + start,
++            (size_t)n * sizeof(float), cudaMemcpyHostToDevice, stream);
++    }
+ #endif
+ }
+ 
+@@ -2072,6 +2107,10 @@
+             rollouts->distil_flag.data, src.distil_flag.data, T, B, 1);
+     }
+ #endif
++    if (rollouts->forced.data) {
++        transpose_102<<<grid_size(T * B), BLOCK_SIZE, 0, stream>>>(
++            rollouts->forced.data, src.forced.data, T, B, 1);
++    }
+ 
+     clamp_precision_kernel<<<grid_size(
+         numel(rollouts->rewards.shape)), BLOCK_SIZE, 0, stream>>>(
+@@ -2122,6 +2161,9 @@
+             graph.mb_distil_flag = slice_rows(rollouts->distil_flag, dest_off, Nmb);
+         }
+ #endif
++        if (rollouts->forced.data) {
++            graph.mb_forced = slice_rows(rollouts->forced, dest_off, Nmb);
++        }
+         graph.mb_state = pufferl->train_state;
+         DecoderWeights* dw_train = (DecoderWeights*)primary->weights.decoder;
+         Prec p_logstd = {};
+@@ -2144,7 +2186,8 @@
+         // Task 5.2a. mb_returns is advantages + values, the buffer the
+         // value loss trains against. Read-only; the loss kernels are next.
+         trainstat_returns(pufferl->train_stats, pufferl->train_stat_partials,
+-            graph.mb_returns.data, Nmb * Tmb, stream);
++            graph.mb_returns.data, Nmb * Tmb, stream,
++            rollouts->forced.data ? graph.mb_forced.data : NULL);
+ 
+         ppo_loss_fwd_bwd(dec, p_logstd, graph,
+             pufferl->act_sizes, pufferl->losses,
+@@ -2156,7 +2199,9 @@
+             hypers->distil_coef,
+             rollouts->distil_target.data ? graph.mb_distil_target.data : NULL,
+             rollouts->distil_flag.data ? graph.mb_distil_flag.data : NULL,
+-            pufferl->distil_kl);
++            pufferl->distil_kl,
++            rollouts->forced.data ? graph.mb_forced.data : NULL,
++            pufferl->forced_inv, pufferl->forced_stats);
+ 
+         Float grad_logits = pufferl->ppo_bufs.grad_logits;
+         Float grad_logstd = pufferl->is_continuous
+@@ -2499,6 +2544,11 @@
+         .vtrace_c_clip = puf_ini_get(ini, "train", "vtrace_c_clip"),
+         .async = puf_ini_get(ini, "base", "async") != 0,
+         .reset_every_horizon = puf_ini_get(ini, "base", "reset_every_horizon") != 0,
++#ifdef FICE_DISTIL
++        .reset_on = puf_ini_get(ini, "env", "reset_share") > 0.0f,
++#else
++        .reset_on = false,
++#endif
+         .cudagraphs = puf_ini_get(ini, "base", "cudagraphs") >= 0,
+         .profile = puf_ini_get(ini, "base", "profile") != 0,
+         .rank = ctx->rank,
+@@ -2508,6 +2558,15 @@
+         .seed = puf_ini_get(ini, "base", "seed"),
+     };
+ #ifdef FICE_DISTIL
++    // 14.3b. The forced-row mask is built for the plain PPO loss on the CPU env.
++    if (hypers.reset_on) {
++        if (PUF_BACKEND == PUF_GPU || hypers.minimax_coef > 0.0f || hypers.reset_every_horizon
++            || hypers.decision_loss || hypers.distil_coef > 0.0f) {
++            fprintf(stderr, "env.reset_share > 0 is refused with the GPU env, selfplay.minimax_coef,"
++                " base.reset_every_horizon, train.decision_loss or train.distil_coef\n");
++            exit(1);
++        }
++    }
+     if (hypers.distil_coef < 0.0f) {
+         fprintf(stderr, "train.distil_coef %g is negative\n", hypers.distil_coef);
+         exit(1);
+@@ -2641,6 +2700,11 @@
+         pufferl->distil_mlp = ini_encoder_kind(ini, "policy", "encoder", 0);
+         pufferl->distil_obs_spec = (int)puf_ini_get(ini, "env", "obs_spec");
+     }
++    if (hypers.reset_on) {
++        pufferl->env.forced = {.shape = {total_agents, 1}};
++        cudaMalloc((void**)&pufferl->env.forced.data, (size_t)total_agents * sizeof(float));
++        cudaMemset(pufferl->env.forced.data, 0, (size_t)total_agents * sizeof(float));
++    }
+ #endif
+ 
+     // Task 6.2a. Only the training self-play setup swaps seats. Match and
+@@ -2785,7 +2849,7 @@
+     int rollout_horizon = async_slots * horizon;
+     register_rollout_buffers(&pufferl->rollouts,
+         acts, rollout_horizon, total_agents, input_size, num_action_heads, act_n,
+-        hypers.distil_coef > 0.0f);
++        hypers.distil_coef > 0.0f, hypers.reset_on);
+     // Carry path: per-slot initial RNN states. reset_every_horizon zeros train_state.
+     if (!hypers.reset_every_horizon) {
+         pufferl->rollouts.initial_states = {
+@@ -2795,7 +2859,7 @@
+     register_train_buffers(pufferl->train_buf, acts, minibatch_segments, horizon);
+     register_rollout_buffers(&pufferl->train_rollouts,
+         acts, total_agents, horizon, input_size, num_action_heads, act_n,
+-        hypers.distil_coef > 0.0f);
++        hypers.distil_coef > 0.0f, hypers.reset_on);
+     register_ppo_buffers(pufferl->ppo_bufs, acts, minibatch_segments,
+         hypers.horizon, decoder_output_size, is_continuous);
+     pufferl->train_state = {.shape = {num_layers, total_agents, hidden_size}};
+@@ -2807,11 +2871,16 @@
+     cudaMalloc((void**)&pufferl->losses, NUM_LOSSES * sizeof(float));
+     cudaMalloc((void**)&pufferl->train_stats, TSTAT_N * sizeof(float));
+     cudaMalloc((void**)&pufferl->train_stat_partials,
+-        TSTAT_BLOCKS * 2 * sizeof(float));
++        TSTAT_BLOCKS * (hypers.reset_on ? 3 : 2) * sizeof(float));
+     // Task 7.3. decision_loss reads these. Off leaves them unused.
+     cudaMalloc((void**)&pufferl->decision_nd, sizeof(int));
+     cudaMalloc((void**)&pufferl->decision_inv, sizeof(float));
+     cudaMalloc((void**)&pufferl->decision_stats, 4 * sizeof(float));
++    if (hypers.reset_on) {
++        cudaMalloc((void**)&pufferl->forced_inv, sizeof(float));
++        cudaMalloc((void**)&pufferl->forced_stats, 4 * sizeof(float));
++        cudaMemset(pufferl->forced_stats, 0, 4 * sizeof(float));
++    }
+ 
+     muon_init(&pufferl->muon, &primary->params_alloc, hypers.momentum, acts);
+ 
+@@ -4320,6 +4389,13 @@
+         dict_set(log, "loss/decision_fallback", dec[3]);
+         cudaMemset(pufferl->decision_stats, 0, sizeof(dec));
+     }
++    if (pufferl->hypers.reset_on) {
++        float st[4];
++        cudaMemcpy(st, pufferl->forced_stats, sizeof(st), cudaMemcpyDeviceToHost);
++        dict_set(log, "loss/free_row_frac", st[1] > 0.0f ? st[0] / st[1] : 1.0f);
++        dict_set(log, "loss/forced_minibatch_skips", st[2]);
++        cudaMemset(pufferl->forced_stats, 0, sizeof(st));
++    }
+ #ifdef FICE_DISTIL
+     if (pufferl->hypers.distil_coef > 0.0f && pufferl->distil_kl) {
+         float host[2];
+@@ -5644,6 +5720,290 @@
+     return result;
+ }
+ 
++// 14.3b. ./puffer forced-self-test. The real kernels on small synthetic input:
++// the loss mask, the scale, the all-forced minibatch, runs spanning segments,
++// GAE independence from forced rows, and the gradient cut in both scan kernels.
++// Returns 0 on success. Built and run on the box with the trainer's own flags.
++#ifdef PUFFERLIB_BUILD_MAIN
++#define FST_CHECK(c) do { if (!(c)) { fprintf(stderr, \
++    "forced-self-test: %s:%d: %s\n", __FILE__, __LINE__, #c); return 1; } } while (0)
++
++static float fst_h2f(precision_t v) {
++    if constexpr (sizeof(precision_t) == 2) return __bfloat162float(v);
++    else return (float)v;
++}
++static precision_t fst_f2h(float v) {
++    if constexpr (sizeof(precision_t) == 2) return __float2bfloat16(v);
++    else return (precision_t)v;
++}
++static precision_t* fst_dev_p(const std::vector<float>& v) {
++    std::vector<precision_t> h(v.size());
++    for (size_t i = 0; i < v.size(); i++) h[i] = fst_f2h(v[i]);
++    precision_t* d = NULL;
++    cudaMalloc((void**)&d, h.size() * sizeof(precision_t));
++    cudaMemcpy(d, h.data(), h.size() * sizeof(precision_t), cudaMemcpyHostToDevice);
++    return d;
++}
++static float* fst_dev_f(const std::vector<float>& v) {
++    float* d = NULL;
++    cudaMalloc((void**)&d, v.size() * sizeof(float));
++    cudaMemcpy(d, v.data(), v.size() * sizeof(float), cudaMemcpyHostToDevice);
++    return d;
++}
++static std::vector<float> fst_get_p(const precision_t* d, size_t n) {
++    std::vector<precision_t> h(n);
++    cudaMemcpy(h.data(), d, n * sizeof(precision_t), cudaMemcpyDeviceToHost);
++    std::vector<float> o(n);
++    for (size_t i = 0; i < n; i++) o[i] = fst_h2f(h[i]);
++    return o;
++}
++static std::vector<float> fst_get_f(const float* d, size_t n) {
++    std::vector<float> h(n);
++    cudaMemcpy(h.data(), d, n * sizeof(float), cudaMemcpyDeviceToHost);
++    return h;
++}
++static float fst_rand(unsigned* s) {
++    *s = *s * 1664525u + 1013904223u;
++    return (float)(*s >> 8) / 16777216.0f - 0.5f;
++}
++
++struct FstLossOut {
++    std::vector<float> grad_logits, grad_values, losses;
++    float stats[4];
++};
++
++// One minibatch of N segments of T rows. forced is per row or empty (NULL path).
++static int fst_loss(int N, int T, const std::vector<float>& forced, bool use_forced, FstLossOut* out) {
++    constexpr int A = FICE_NUM_ISSUABLE;
++    const int rows = N * T;
++    unsigned seed = 12345u;
++    std::vector<float> logits((size_t)rows * (A + 1)), actions(rows), oldlp(rows), mask((size_t)rows * A, 1.0f),
++        rew(rows), done(rows, 0.0f), val(rows);
++    for (auto& x : logits) x = 2.0f * fst_rand(&seed);
++    for (int i = 0; i < rows; i++) {
++        actions[i] = (float)(int)((fst_rand(&seed) + 0.5f) * (A - 1));
++        oldlp[i] = -3.5f + 0.2f * fst_rand(&seed);
++        rew[i] = 0.1f * fst_rand(&seed);
++        val[i] = 0.5f * fst_rand(&seed);
++        if (i % T == 0 && (i / T) % 2 == 1) done[i] = 1.0f;
++    }
++    Allocator alloc = {};
++    TrainGraph graph = {};
++    register_train_buffers(graph, &alloc, N, T);
++    PPOBufs bufs = {};
++    register_ppo_buffers(bufs, &alloc, N, T, A, false);
++    Prec dec = {.shape = {N, T, A + 1}};
++    Prec mb_logprobs = {.shape = {N, T}}, mb_rewards = {.shape = {N, T}}, mb_terminals = {.shape = {N, T}};
++    Prec mb_values = {.shape = {N, T}}, mb_mask = {.shape = {N, T, A}};
++    Float mb_actions = {.shape = {N, T, 1}};
++    alloc_register(&alloc, &dec);
++    alloc_register(&alloc, &mb_logprobs); alloc_register(&alloc, &mb_rewards);
++    alloc_register(&alloc, &mb_terminals); alloc_register(&alloc, &mb_values);
++    alloc_register(&alloc, &mb_mask); alloc_register(&alloc, &mb_actions);
++    alloc_create(&alloc);
++    auto up_p = [](Prec& p, const std::vector<float>& v) {
++        precision_t* t = fst_dev_p(v);
++        cudaMemcpy(p.data, t, v.size() * sizeof(precision_t), cudaMemcpyDeviceToDevice);
++        cudaFree(t);
++    };
++    up_p(dec, logits); up_p(mb_logprobs, oldlp); up_p(mb_rewards, rew); up_p(mb_terminals, done);
++    up_p(mb_values, val); up_p(mb_mask, mask);
++    cudaMemcpy(mb_actions.data, actions.data(), actions.size() * sizeof(float), cudaMemcpyHostToDevice);
++    int act_h[1] = {A};
++    int* act_sizes = NULL;
++    cudaMalloc((void**)&act_sizes, sizeof(int));
++    cudaMemcpy(act_sizes, act_h, sizeof(int), cudaMemcpyHostToDevice);
++    float ent_h = 0.01f;
++    cudaMalloc((void**)&bufs.ent_coef, sizeof(float));
++    cudaMemcpy(bufs.ent_coef, &ent_h, sizeof(float), cudaMemcpyHostToDevice);
++    float* losses = NULL;
++    cudaMalloc((void**)&losses, NUM_LOSSES * sizeof(float));
++    cudaMemset(losses, 0, NUM_LOSSES * sizeof(float));
++    float* f_dev = use_forced ? fst_dev_f(forced) : NULL;
++    float *f_inv = NULL, *f_stats = NULL;
++    if (use_forced) {
++        cudaMalloc((void**)&f_inv, sizeof(float));
++        cudaMalloc((void**)&f_stats, 4 * sizeof(float));
++        cudaMemset(f_stats, 0, 4 * sizeof(float));
++    }
++    graph.mb_logprobs = mb_logprobs; graph.mb_actions = mb_actions; graph.mb_action_mask = mb_mask;
++    graph.mb_values = mb_values; graph.mb_rewards = mb_rewards; graph.mb_terminals = mb_terminals;
++    cache_imp_and_v<<<grid_size(rows), BLOCK_SIZE>>>(dec, mb_actions.data, mb_logprobs.data,
++        mb_mask.data, Prec{}, act_sizes, graph.mb_imp.data, graph.mb_gae_v.data,
++        bufs.grad_logits.data, bufs.grad_values.data);
++    // GAE reads live values: use the stored ones so the check is on the loss, not the net.
++    cudaMemcpy(graph.mb_gae_v.data, mb_values.data, (size_t)rows * sizeof(precision_t), cudaMemcpyDeviceToDevice);
++    puff_advantage<<<(N + 63) / 64, 64>>>(graph.mb_gae_v.data, mb_rewards.data, mb_terminals.data,
++        NULL, graph.mb_advantages.data, graph.mb_gae_v.data, 0.995f, 0.99f, 1.0f, 1.0f, N, T);
++    graph.mb_returns = graph.mb_gae_v;
++    ppo_loss_fwd_bwd(dec, mb_logprobs /* unused logstd */, graph, act_sizes, losses,
++        0.2f, 10.0f, 0.5f, bufs.ent_coef, bufs, false, 0, 0, NULL, NULL, NULL,
++        0.0f, NULL, NULL, NULL, f_dev, f_inv, f_stats);
++    cudaError_t e = cudaDeviceSynchronize();
++    if (e != cudaSuccess) { fprintf(stderr, "forced-self-test: %s\n", cudaGetErrorString(e)); return 1; }
++    out->grad_logits = fst_get_f(bufs.grad_logits.data, (size_t)rows * A);
++    out->grad_values = fst_get_f(bufs.grad_values.data, rows);
++    out->losses = fst_get_f(losses, NUM_LOSSES);
++    memset(out->stats, 0, sizeof(out->stats));
++    if (use_forced) {
++        std::vector<float> s = fst_get_f(f_stats, 4);
++        for (int i = 0; i < 4; i++) out->stats[i] = s[i];
++    }
++    cudaFree(act_sizes); cudaFree(bufs.ent_coef); cudaFree(losses);
++    if (f_dev) cudaFree(f_dev);
++    if (f_inv) cudaFree(f_inv);
++    if (f_stats) cudaFree(f_stats);
++    return 0;
++}
++
++static int fst_row_zero(const FstLossOut& o, int row) {
++    constexpr int A = FICE_NUM_ISSUABLE;
++    for (int j = 0; j < A; j++) if (o.grad_logits[(size_t)row * A + j] != 0.0f) return 0;
++    return o.grad_values[row] == 0.0f;
++}
++
++static int fst_loss_tests(void) {
++    constexpr int A = FICE_NUM_ISSUABLE;
++    const int N = 4, T = 64, rows = N * T;
++    FstLossOut base, none, masked, all;
++    FST_CHECK(fst_loss(N, T, {}, false, &base) == 0);
++    // Off proxy: the FORCED instantiation with no forced row is bit-equal to the plain kernel.
++    std::vector<float> zeros(rows, 0.0f);
++    FST_CHECK(fst_loss(N, T, zeros, true, &none) == 0);
++    FST_CHECK(memcmp(base.grad_logits.data(), none.grad_logits.data(), base.grad_logits.size() * sizeof(float)) == 0);
++    FST_CHECK(memcmp(base.grad_values.data(), none.grad_values.data(), base.grad_values.size() * sizeof(float)) == 0);
++    FST_CHECK(memcmp(base.losses.data(), none.losses.data(), 8 * sizeof(float)) == 0);
++    // Runs spanning segments: lengths 63, 64, 65, 200 from row offsets 0, 1, 63 of the stream.
++    const int lens[4] = {63, 64, 65, 200};
++    const int starts[3] = {0, 1, 63};
++    for (int li = 0; li < 4; li++) for (int si = 0; si < 3; si++) {
++        std::vector<float> f(rows, 0.0f);
++        int n_forced = 0;
++        for (int r = starts[si]; r < starts[si] + lens[li] && r < rows; r++) { f[r] = 1.0f; n_forced++; }
++        FST_CHECK(fst_loss(N, T, f, true, &masked) == 0);
++        int n_free = rows - n_forced;
++        int free_nonzero = 0;
++        for (int r = 0; r < rows; r++) {
++            if (f[r] != 0.0f) FST_CHECK(fst_row_zero(masked, r));
++            else {
++                // Same row, scaled by rows / n_free relative to the unmasked run.
++                float want_scale = (float)rows / (float)n_free;
++                for (int j = 0; j < A; j++) {
++                    float b = base.grad_logits[(size_t)r * A + j] * want_scale;
++                    float m = masked.grad_logits[(size_t)r * A + j];
++                    FST_CHECK(fabsf(b - m) <= 1e-5f * fmaxf(1.0f, fabsf(b)));
++                    if (m != 0.0f) free_nonzero = 1;
++                }
++            }
++        }
++        FST_CHECK(free_nonzero);
++        FST_CHECK(masked.stats[0] == (float)n_free && masked.stats[1] == (float)rows && masked.stats[2] == 0.0f);
++        for (float x : masked.losses) FST_CHECK(isfinite(x));
++    }
++    // Every row forced: no gradient, no NaN, one skipped minibatch.
++    std::vector<float> ones(rows, 1.0f);
++    FST_CHECK(fst_loss(N, T, ones, true, &all) == 0);
++    for (int r = 0; r < rows; r++) FST_CHECK(fst_row_zero(all, r));
++    for (int i = 0; i < 8; i++) FST_CHECK(all.losses[i] == 0.0f);
++    FST_CHECK(all.stats[2] == 1.0f && all.stats[0] == 0.0f);
++    return 0;
++}
++
++// GAE looks forward only, so a forced run at an episode start cannot reach a free row.
++static int fst_gae_test(void) {
++    const int N = 1, T = 64;
++    std::vector<float> v(T), r(T), d(T, 0.0f);
++    unsigned s = 9u;
++    for (int i = 0; i < T; i++) { v[i] = fst_rand(&s); r[i] = 0.1f * fst_rand(&s); }
++    d[0] = 1.0f;
++    std::vector<float> out[2];
++    for (int pass = 0; pass < 2; pass++) {
++        std::vector<float> vv = v, rr = r;
++        if (pass == 1) for (int i = 0; i < 20; i++) { vv[i] = 7.0f * fst_rand(&s); rr[i] = 3.0f; }
++        // Row 0 keeps the previous episode's terminal and reward, as the env gives it.
++        rr[0] = r[0];
++        precision_t* dv = fst_dev_p(vv); precision_t* dr = fst_dev_p(rr); precision_t* dd = fst_dev_p(d);
++        precision_t *adv = NULL, *ret = NULL;
++        cudaMalloc((void**)&adv, T * sizeof(precision_t)); cudaMalloc((void**)&ret, T * sizeof(precision_t));
++        puff_advantage<<<1, 64>>>(dv, dr, dd, NULL, adv, ret, 0.995f, 0.99f, 1.0f, 1.0f, N, T);
++        if (cudaDeviceSynchronize() != cudaSuccess) return 1;
++        out[pass] = fst_get_p(adv, T);
++        cudaFree(dv); cudaFree(dr); cudaFree(dd); cudaFree(adv); cudaFree(ret);
++    }
++    // Free rows (20 and later) must not move. Rows before 20 are forced and unconstrained.
++    for (int i = 20; i < T; i++) FST_CHECK(out[0][i] == out[1][i]);
++    return 0;
++}
++
++// The gradient cut. Both backward kernels, with and without the forced pointer.
++static int fst_scan_test(void) {
++    const int B = 2, T = 16, H = 8, cut = 6;
++    unsigned s = 3u;
++    std::vector<float> comb((size_t)B * T * 3 * H), in((size_t)B * T * H), go((size_t)B * T * H, 0.0f),
++        zeros_bh((size_t)B * H, 0.0f), forced((size_t)B * T, 0.0f);
++    for (auto& x : comb) x = fst_rand(&s);
++    for (auto& x : in) x = fst_rand(&s);
++    for (int b = 0; b < B; b++) for (int t = cut; t < T; t++) for (int h = 0; h < H; h++)
++        go[((size_t)b * T + t) * H + h] = fst_rand(&s);
++    for (int b = 0; b < B; b++) for (int t = 0; t < cut; t++) forced[(size_t)b * T + t] = 1.0f;
++    float* d_forced = fst_dev_f(forced);
++    std::vector<float> res[2][2];  // [kernel][with cut]
++    std::vector<float> fwd[2];
++    for (int kernel = 0; kernel < 2; kernel++) for (int cutting = 0; cutting < 2; cutting++) {
++        PrefixScan scan;
++        scan.B = B; scan.T = T; scan.H = H;
++        precision_t* d_comb = fst_dev_p(comb); precision_t* d_in = fst_dev_p(in);
++        precision_t* d_state = fst_dev_p(zeros_bh); precision_t* d_go = fst_dev_p(go);
++        precision_t* d_gns = fst_dev_p(zeros_bh);
++        scan.combined_ptr = d_comb; scan.input_ptr = d_in; scan.state_ptr = d_state;
++        scan.terminals_ptr = NULL;
++        scan.forced_ptr = cutting ? d_forced : NULL;
++        auto mk = [&](Prec& p, size_t n) { cudaMalloc((void**)&p.data, n * sizeof(precision_t)); };
++        mk(scan.scan_h, (size_t)B * T * H); mk(scan.out, (size_t)B * T * H); mk(scan.next_state, (size_t)B * H);
++        mk(scan.grad_combined, (size_t)B * T * 3 * H); mk(scan.grad_state, (size_t)B * H);
++        mk(scan.grad_input, (size_t)B * T * H);
++        mingru_scan_forward<<<grid_size(B * H), BLOCK_SIZE>>>(scan);
++        if (kernel == 0) {
++            mingru_scan_backward<<<grid_size(B * H), BLOCK_SIZE>>>(scan, d_go, d_gns);
++        } else {
++            dim3 block(MINGRU_TILE, MINGRU_TILE);
++            dim3 grid(B, (H + MINGRU_TILE - 1) / MINGRU_TILE);
++            mingru_scan_backward_row<<<grid, block>>>(scan, d_go, d_gns);
++        }
++        if (cudaDeviceSynchronize() != cudaSuccess) return 1;
++        res[kernel][cutting] = fst_get_p(scan.grad_combined.data, (size_t)B * T * 3 * H);
++        if (kernel == 0) fwd[cutting] = fst_get_p(scan.out.data, (size_t)B * T * H);
++        cudaFree(d_comb); cudaFree(d_in); cudaFree(d_state); cudaFree(d_go); cudaFree(d_gns);
++        cudaFree(scan.scan_h.data); cudaFree(scan.out.data); cudaFree(scan.next_state.data);
++        cudaFree(scan.grad_combined.data); cudaFree(scan.grad_state.data); cudaFree(scan.grad_input.data);
++    }
++    FST_CHECK(fwd[0] == fwd[1]);  // the cut touches the gradient only
++    for (int kernel = 0; kernel < 2; kernel++) {
++        int uncut_forced_nonzero = 0;
++        for (int b = 0; b < B; b++) for (int t = 0; t < T; t++) for (int c = 0; c < 3 * H; c++) {
++            size_t i = ((size_t)b * T + t) * 3 * H + c;
++            if (t < cut) {
++                FST_CHECK(res[kernel][1][i] == 0.0f);
++                if (res[kernel][0][i] != 0.0f) uncut_forced_nonzero = 1;
++            } else {
++                FST_CHECK(res[kernel][1][i] == res[kernel][0][i]);
++            }
++        }
++        FST_CHECK(uncut_forced_nonzero);  // without the cut the forced steps do get gradient
++    }
++    cudaFree(d_forced);
++    return 0;
++}
++
++static int forced_self_test(void) {
++    if (fst_loss_tests() != 0) return 1;
++    if (fst_gae_test() != 0) return 1;
++    if (fst_scan_test() != 0) return 1;
++    printf("forced-self-test ok\n");
++    return 0;
++}
++#endif
++
+ #ifdef PUFFERLIB_BUILD_MAIN
+ int main(int argc, char** argv) {
+     setbuf(stdout, NULL);
+@@ -5693,6 +6053,8 @@
+         run_eval(&ini, &ctx, EVAL_SCORE, 1, render);
+     } else if (strcmp(mode, "match") == 0) {
+         run_eval(&ini, &ctx, EVAL_MATCH, 1, render);
++    } else if (strcmp(mode, "forced-self-test") == 0) {
++        return forced_self_test();
+     } else {
+         assert(0 && "unknown mode (train|eval|match|sweep)");
+     }
+--- a/src/algo.cu
++++ b/src/algo.cu
+@@ -231,6 +231,7 @@
+     precision_t* state_ptr = NULL;
+     precision_t* input_ptr = NULL;  // (B, T, H) pre-projection input (highway)
+     precision_t* terminals_ptr = NULL;  // (B, T), reset before step t if terminal[t]
++    const float* forced_ptr = NULL;     // 14.3b. (B, T), 1 on a forced row. NULL is off.
+     int B = 0, T = 0, H = 0;
+     Prec scan_h;  // (B, T, H), recurrent input to each step
+     Prec out, next_state;
+@@ -391,6 +392,13 @@
+                 to_float(terminals[b * T_seq + t0]) != 0.0f) {
+             dh = 0.0f;
+         }
++        // 14.3b. The first free row after a forced run: the state it reads is a
++        // burn-in state. Keep the forward value and cut the gradient into it.
++        if (scan.forced_ptr != NULL && t0 > 0 &&
++                scan.forced_ptr[b * T_seq + t0 - 1] != 0.0f &&
++                scan.forced_ptr[b * T_seq + t0] == 0.0f) {
++            dh = 0.0f;
++        }
+     }
+ 
+     grad_state[state_idx] = from_float(dh);
+@@ -489,6 +497,12 @@
+             s = sigmoid(proj);
+             term = scan.terminals_ptr != NULL &&
+                 to_float(scan.terminals_ptr[b * T_seq + t]) != 0.0f;
++            // 14.3b. Same cut as a terminal for the gradient only (see the plain kernel).
++            if (scan.forced_ptr != NULL && t > 0 &&
++                    scan.forced_ptr[b * T_seq + t - 1] != 0.0f &&
++                    scan.forced_ptr[b * T_seq + t] == 0.0f) {
++                term = 1.0f;
++            }
+         }
+         sm_z[t_local][hx] = z;
+         sm_ht[t_local][hx] = h_tilde;
+@@ -828,6 +842,9 @@
+     return x;
+ }
+ 
++// 14.3b. Set by arch_forward_train for the minibatch about to run, NULL when off.
++static const float* g_scan_forced = NULL;
++
+ Prec mingru_forward_train(void* w, Prec x, Prec state, Prec terminals,
+         void* activations, int agent_off, cudaStream_t stream) {
+     MinGRUWeights* m = (MinGRUWeights*)w;
+@@ -842,6 +859,7 @@
+         scan.state_ptr = state_i.data;
+         scan.input_ptr = a->saved_inputs[i].data;
+         scan.terminals_ptr = terminals.data;
++        scan.forced_ptr = g_scan_forced;
+         if (scan.T >= 256 && scan.B * scan.H <= 32768
+                 || scan.T >= 128 && scan.H <= 32) {
+             dim3 block(MINGRU_TILE, MINGRU_TILE);
+@@ -1485,11 +1503,53 @@
+     stats[TSTAT_RET_N] += (float)n;
+ }
+ 
++// 14.3b. Same statistic over the rows that are not forced. Three floats a block.
++__global__ void trainstat_ret_partials_masked(float* partials, const precision_t* src,
++        const float* forced, int n) {
++    __shared__ float smem[3 * TSTAT_BLOCKS];
++    int tid = threadIdx.x;
++    float sum = 0.0f;
++    float sumsq = 0.0f;
++    float count = 0.0f;
++    for (int i = blockIdx.x * blockDim.x + tid; i < n; i += blockDim.x * gridDim.x) {
++        if (forced[i] != 0.0f) continue;
++        float v = to_float(src[i]);
++        sum += v;
++        sumsq += v * v;
++        count += 1.0f;
++    }
++    smem[tid] = sum;
++    smem[TSTAT_BLOCKS + tid] = sumsq;
++    smem[2 * TSTAT_BLOCKS + tid] = count;
++    block_reduce_sum(smem, partials + blockIdx.x * 3, tid, blockDim.x, 3);
++}
++
++__global__ void trainstat_ret_reduce_masked(float* stats, const float* partials, int num_blocks) {
++    float sum = 0.0f;
++    float sumsq = 0.0f;
++    float count = 0.0f;
++    for (int i = 0; i < num_blocks; i++) {
++        sum += partials[i * 3];
++        sumsq += partials[i * 3 + 1];
++        count += partials[i * 3 + 2];
++    }
++    stats[TSTAT_RET_SUM] += sum;
++    stats[TSTAT_RET_SUMSQ] += sumsq;
++    stats[TSTAT_RET_N] += count;
++}
++
+ static void trainstat_returns(float* stats, float* partials,
+-        const precision_t* src, int n, cudaStream_t stream) {
++        const precision_t* src, int n, cudaStream_t stream,
++        const float* forced = NULL) {
+     if (!stats || n <= 0) {
+         return;
+     }
++    if (forced != NULL) {
++        int blocks = min((int)grid_size(n), TSTAT_BLOCKS);
++        trainstat_ret_partials_masked<<<blocks, TSTAT_BLOCKS, 0, stream>>>(partials, src, forced, n);
++        trainstat_ret_reduce_masked<<<1, 1, 0, stream>>>(stats, partials, blocks);
++        return;
++    }
+     int blocks = min((int)grid_size(n), TSTAT_BLOCKS);
+     trainstat_ret_partials<<<blocks, TSTAT_BLOCKS, 0, stream>>>(partials, src, n);
+     trainstat_ret_reduce<<<1, 1, 0, stream>>>(stats, partials, blocks, n);
+@@ -1585,6 +1645,7 @@
+     // Task 9.3. Views, allocated only when train.distil_coef > 0.
+     Float mb_distil_target;
+     Float mb_distil_flag;
++    Float mb_forced;     // 14.3b. View (B, T). NULL data when off.
+     Prec mb_imp;         // scratch
+     Prec mb_gae_v;       // scratch: live V in, overwritten with returns
+ };
+@@ -1685,6 +1746,9 @@
+     float distil_coef;
+     float* distil_kl_sum;
+     float* distil_kl_n;
++    // 14.3b. NULL unless the FORCED instantiation runs.
++    const float* forced;
++    const float* inv_free;
+ };
+ 
+ struct PPOBufs {
+@@ -1835,6 +1899,7 @@
+         TrainGraph& g, Prec logstd, int* act_sizes,
+         float* logps, float* new_lp, cudaStream_t stream) {
+     int B = x.shape[0], TT = x.shape[1];
++    g_scan_forced = g.mb_forced.data;
+     Prec h = p->encoder.forward(w.encoder,
+         activations.encoder, *puf_squeeze(&x, 0), stream);
+     h = p->network.forward_train(w.network, *puf_unsqueeze(&h, 0, B, TT),
+@@ -1907,9 +1972,34 @@
+     stats[1] += (float)n_rows;
+ }
+ 
++// 14.3b. Free rows of the minibatch. One block-partial per block, then one
++// thread writes 1/n_free (0 when every row is forced) and the epoch sums.
++__global__ void forced_count_partial(const float* __restrict__ forced, int n_rows, int* partials) {
++    int idx = blockIdx.x * blockDim.x + threadIdx.x;
++    __shared__ int buf[PPO_THREADS];
++    buf[threadIdx.x] = (idx < n_rows && forced[idx] != 0.0f) ? 1 : 0;
++    __syncthreads();
++    for (int stride = blockDim.x / 2; stride > 0; stride >>= 1) {
++        if (threadIdx.x < stride) buf[threadIdx.x] += buf[threadIdx.x + stride];
++        __syncthreads();
++    }
++    if (threadIdx.x == 0) partials[blockIdx.x] = buf[0];
++}
++
++__global__ void forced_count_reduce(const int* partials, int n_blocks, int n_rows,
++        float* inv_free, float* stats) {
++    int nf = 0;
++    for (int i = 0; i < n_blocks; ++i) nf += partials[i];
++    int n_free = n_rows - nf;
++    *inv_free = n_free > 0 ? 1.0f / float(n_free) : 0.0f;
++    stats[0] += (float)n_free;
++    stats[1] += (float)n_rows;
++    if (n_free == 0) stats[2] += 1.0f;
++}
++
+ // DECISION 0 compiles to today's expressions. DISTIL 0 does not read the
+ // target. Both flags are run constants, so the graph captures one instantiation.
+-template<int DECISION, int DISTIL>
++template<int DECISION, int DISTIL, int FORCED = 0>
+ __global__ void ppo_loss_compute(
+         float* __restrict__ ppo_partials,
+         PPOKernelArgs a, PPOGraphArgs g) {
+@@ -1917,6 +2007,10 @@
+     int tid = threadIdx.x;
+     int total_elements = a.N * a.T_seq;
+     float inv_NT = 1.0f / float(total_elements);
++    // 14.3b. The scale counts free rows only. 0 when every row is forced.
++    if constexpr (FORCED) {
++        inv_NT = *a.inv_free;
++    }
+ 
+     __shared__ float block_losses[LOSS_N][PPO_THREADS];
+     for (int c = 0; c < LOSS_N; c++) {
+@@ -1931,6 +2025,10 @@
+         int logits_base = nt * (a.A_total + 1);
+         int at_base = nt * a.A_total;  // logits-grad + mask base (A_total cols)
+ 
++        int row_forced = 0;
++        if constexpr (FORCED) {
++            row_forced = a.forced[nt] != 0.0f;
++        }
+         float adv_for_pg = to_float(g.advantages[nt]);
+         float val = to_float(g.values[nt]);
+         float ret = to_float(g.returns[nt]);
+@@ -1947,9 +2045,19 @@
+                 policy_scale = *a.inv_nd;
+             }
+         }
++        if constexpr (FORCED) {
++            if (row_forced) {
++                policy_scale = 0.0f;
++                adv_for_pg = 0.0f;
++            }
++        }
+         float d_entropy_term = policy_scale * (-ent_coef);
+         float distil_kl_row = 0.0f;
+         float logratio = a.grad_values_pred[nt] - to_float(g.old_logprobs[nt]);
++        if constexpr (FORCED) {
++            // A forced row's logprob is of a sampled action that was not played.
++            if (row_forced) logratio = 0.0f;
++        }
+         float ratio = __expf(logratio);
+ 
+         // Value loss + gradient: 0.5 * max((v-r)^2, (v_clip-r)^2).
+@@ -1961,6 +2069,9 @@
+         float v_loss = 0.5f * fmaxf(v_loss_unclipped, v_loss_clipped);
+         float d_val_pred = (v_loss_clipped > v_loss_unclipped) ? 0.0f : (val_pred - ret);
+         a.grad_values_pred[nt] = inv_NT * a.vf_coef * d_val_pred;
++        if constexpr (FORCED) {
++            if (row_forced) a.grad_values_pred[nt] = 0.0f;
++        }
+         float clip_lo = 1.0f - a.clip_coef;
+         float clip_hi = 1.0f + a.clip_coef;
+         float ratio_clipped = fmaxf(clip_lo, fminf(clip_hi, ratio));
+@@ -2083,6 +2194,13 @@
+         }
+         (void)row_decision;
+ 
++        if constexpr (FORCED) {
++            // Select, not multiply: a forced row's terms are dropped even if non-finite.
++            if (row_forced) {
++                pg_loss = 0.0f; v_loss = 0.0f; total_entropy = 0.0f; thread_loss = 0.0f;
++                logratio = 0.0f; ratio = 1.0f;
++            }
++        }
+         block_losses[LOSS_PG][tid] = pg_loss * inv_NT;
+         block_losses[LOSS_VF][tid] = v_loss * inv_NT;
+         block_losses[LOSS_ENT][tid] = total_entropy * inv_NT;
+@@ -2092,6 +2210,12 @@
+         block_losses[LOSS_CLIPFRAC][tid] =
+             (fabsf(ratio - 1.0f) > a.clip_coef ? 1.0f : 0.0f) * inv_NT;
+         block_losses[LOSS_IMP][tid] = ratio * inv_NT;
++        if constexpr (FORCED) {
++            if (row_forced) {
++                block_losses[LOSS_CLIPFRAC][tid] = 0.0f;
++                block_losses[LOSS_IMP][tid] = 0.0f;
++            }
++        }
+     }
+ 
+     block_reduce_sum(&block_losses[0][0], &ppo_partials[blockIdx.x * LOSS_N],
+@@ -2130,7 +2254,8 @@
+         int decision_loss, int* decision_nd, float* decision_inv,
+         float* decision_stats,
+         float distil_coef, const float* distil_target, const float* distil_flag,
+-        float* distil_kl) {
++        float* distil_kl,
++        const float* forced = NULL, float* forced_inv = NULL, float* forced_stats = NULL) {
+     int N = dec_out.shape[0], T = dec_out.shape[1], fused_cols = dec_out.shape[2];
+     int A_total = fused_cols - 1;  // last column is value
+     int total = N * T;
+@@ -2168,7 +2293,21 @@
+         .distil_coef = distil_coef,
+         .distil_kl_sum = distil_kl,
+         .distil_kl_n = distil_kl ? distil_kl + 1 : NULL,
++        .forced = forced,
++        .inv_free = forced_inv,
+     };
++    // 14.3b. Plain PPO only (the trainer refuses the other loss options).
++    if (forced != NULL) {
++        forced_count_partial<<<ppo_grid, PPO_THREADS, 0, stream>>>(
++            forced, total, (int*)bufs.ppo_partials.data);
++        forced_count_reduce<<<1, 1, 0, stream>>>(
++            (int*)bufs.ppo_partials.data, ppo_grid, total, forced_inv, forced_stats);
++        ppo_loss_compute<0, 0, 1><<<ppo_grid, PPO_THREADS, 0, stream>>>(
++                bufs.ppo_partials.data, args, graph_args);
++        ppo_loss_reduce<<<1, LOSS_N, 0, stream>>>(
++            losses_acc, bufs.ppo_partials.data, ppo_grid);
++        return;
++    }
+     // Task 7.3. Count decision rows before the loss kernel. Off keeps the
+     // original instantiation, which does not read the mask for the scale.
+     if (decision_loss) {

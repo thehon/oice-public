@@ -1,0 +1,1716 @@
+--- a/src/algo.cu
++++ b/src/algo.cu
+@@ -74,6 +74,8 @@
+     reg_rollout_fn reg_rollout;
+     create_weights_fn create_weights;
+     int hidden, num_layers, horizon;
++    // 18.2c3. sizeof of the network's activation struct. 0 is MinGRUActivations, so every vtable before it is unchanged.
++    size_t activation_size;
+ };
+ 
+ thread_local cublasHandle_t g_cublas_handle = NULL;
+@@ -926,6 +928,14 @@
+     void* network;
+ };
+ 
++// 18.2c3. Training-only hooks, NULL unless train.priv_critic or train.aux_pred_coef is on. The value hook runs after the decoder's
++// forward in arch_forward_train (the critic's V replaces the fused value; the aux head's loss and gradient); the aux hook runs after
++// the decoder's backward (the aux gradient joins the trunk's). Both read g_hook_ctx.
++typedef void (*arch_hook_fn)(void* ctx, Prec* x, cudaStream_t stream);
++static arch_hook_fn g_value_hook = NULL;
++static arch_hook_fn g_aux_hook = NULL;
++static void* g_hook_ctx = NULL;
++
+ Prec arch_forward(Arch* p, Weights& w, Activations& activations,
+         Prec obs, Prec state, cudaStream_t stream) {
+     Prec enc_out = p->encoder.forward(
+@@ -942,6 +952,7 @@
+     Prec grad_h = p->decoder.backward(w.decoder,
+         activations.decoder, *puf_squeeze(&grad_logits, 0),
+         grad_logstd, *puf_squeeze(&grad_value, 0), stream);
++    if (g_aux_hook) g_aux_hook(g_hook_ctx, &grad_h, stream);
+     grad_h = p->network.backward(w.network,
+         *puf_unsqueeze(&grad_h, 0, B, TT), activations.network, stream);
+     p->encoder.backward(w.encoder, activations.encoder, grad_h, stream);
+@@ -953,7 +964,7 @@
+     Activations a;
+     a.encoder = calloc(1, p->encoder.activation_size);
+     a.decoder = calloc(1, p->decoder.activation_size);
+-    a.network = calloc(1, sizeof(MinGRUActivations));
++    a.network = calloc(1, p->network.activation_size ? p->network.activation_size : sizeof(MinGRUActivations));
+     p->encoder.reg_train(w.encoder, a.encoder, acts, grads, B_TT);
+     p->decoder.reg_train(w.decoder, a.decoder, acts, grads, B_TT);
+     p->network.reg_train(w.network, a.network, acts, grads, B_TT);
+@@ -965,7 +976,7 @@
+     Activations a;
+     a.encoder = calloc(1, p->encoder.activation_size);
+     a.decoder = calloc(1, p->decoder.activation_size);
+-    a.network = calloc(1, sizeof(MinGRUActivations));
++    a.network = calloc(1, p->network.activation_size ? p->network.activation_size : sizeof(MinGRUActivations));
+     p->encoder.reg_rollout(w.encoder, a.encoder, acts, B_inf);
+     p->decoder.reg_rollout(w.decoder, a.decoder, acts, B_inf);
+     p->network.reg_rollout(w.network, a.network, acts, B_inf);
+@@ -1337,6 +1348,566 @@
+     };
+ }
+ 
++// 18.2c3. eval/research/18.2/DESIGN_RESMLP.md section 2. The network between the mlp encoder (the stem) and the fused decoder is L
++// pre-LN residual blocks, x += fc2 . GELU(fc1 . LN(x)), then an output LayerNorm; every Linear is bias-free. It is a feedforward
++// Network vtable: the state argument is accepted and never read or written, so the trainer's recurrent buffers stay as they are.
++// Tensor order is the file's: per block LN gamma, LN beta, fc1 (H x H), fc2 (H x H); then the output LayerNorm's gamma and beta.
++// The flat gradient buffer follows the same order. A backward keeps every operand an async dW GEMM reads (the gradient on each
++// block's output, the GELU's input gradient) in its own buffer, so no later kernel on the main stream overwrites it.
++__global__ void resmlp_add_kernel(precision_t* dst, const precision_t* a, const precision_t* b, int n) {
++    int i = blockIdx.x * blockDim.x + threadIdx.x;
++    if (i < n) {
++        dst[i] = from_float(to_float(a[i]) + to_float(b[i]));
++    }
++}
++
++struct ResMlpWeights {
++    int hidden, num_layers;
++    Prec* ln_w;
++    Prec* ln_b;
++    Prec* fc1;
++    Prec* fc2;
++    Prec out_ln_w, out_ln_b;
++};
++
++struct ResMlpActivations {
++    int rows;
++    Prec* x;      // [L + 1] (R, H): x[0] is the input, x[l + 1] the output of block l
++    Prec* t;      // [L] the block's LayerNorm output
++    Prec* h;      // [L] fc1's pre-activation
++    Prec* g;      // [L] GELU(h)
++    Prec* mean;   // [L] (R)
++    Prec* rstd;   // [L] (R)
++    Prec bt;      // fc2's output before it joins the stream
++    Prec out, out_mean, out_rstd;
++    // Training only.
++    Prec* gx;     // [L + 1] the gradient on x[l]
++    Prec* gh;     // [L] the gradient on h
++    Prec grad_g, grad_t, grad_ln;
++    Prec* ln_wgrad;
++    Prec* ln_bgrad;
++    Prec* fc1_wgrad;
++    Prec* fc2_wgrad;
++    Prec out_ln_wgrad, out_ln_bgrad;
++};
++
++void* resmlp_create_weights(void* self) {
++    Network* n = (Network*)self;
++    ResMlpWeights* w = (ResMlpWeights*)calloc(1, sizeof(ResMlpWeights));
++    w->hidden = n->hidden;
++    w->num_layers = n->num_layers;
++    w->ln_w = (Prec*)calloc(n->num_layers, sizeof(Prec));
++    w->ln_b = (Prec*)calloc(n->num_layers, sizeof(Prec));
++    w->fc1 = (Prec*)calloc(n->num_layers, sizeof(Prec));
++    w->fc2 = (Prec*)calloc(n->num_layers, sizeof(Prec));
++    return w;
++}
++
++void resmlp_reg_params(void* wp, Allocator* alloc) {
++    ResMlpWeights* w = (ResMlpWeights*)wp;
++    int H = w->hidden;
++    for (int l = 0; l < w->num_layers; l++) {
++        w->ln_w[l] = {.shape = {H}};
++        w->ln_b[l] = {.shape = {H}};
++        w->fc1[l] = {.shape = {H, H}};
++        w->fc2[l] = {.shape = {H, H}};
++        alloc_register(alloc, &w->ln_w[l]);
++        alloc_register(alloc, &w->ln_b[l]);
++        alloc_register(alloc, &w->fc1[l]);
++        alloc_register(alloc, &w->fc2[l]);
++    }
++    w->out_ln_w = {.shape = {H}};
++    w->out_ln_b = {.shape = {H}};
++    alloc_register(alloc, &w->out_ln_w);
++    alloc_register(alloc, &w->out_ln_b);
++}
++
++// Blocks: LN gamma 1, beta 0, fc1 Kaiming with gain sqrt(2), fc2 ALL ZERO, so every block starts as the identity.
++void resmlp_init_weights(void* wp, ulong* seed, cudaStream_t stream) {
++    ResMlpWeights* w = (ResMlpWeights*)wp;
++    int H = w->hidden;
++    for (int l = 0; l < w->num_layers; l++) {
++        mlp_fill_kernel<<<grid_size(H), BLOCK_SIZE, 0, stream>>>(w->ln_w[l].data, 1.0f, H);
++        mlp_fill_kernel<<<grid_size(H), BLOCK_SIZE, 0, stream>>>(w->ln_b[l].data, 0.0f, H);
++        Prec fc1 = {.data = w->fc1[l].data, .shape = {H, H}};
++        puf_kaiming_init(&fc1, sqrtf(2.0f), (*seed)++, stream);
++        mlp_fill_kernel<<<grid_size(H * H), BLOCK_SIZE, 0, stream>>>(w->fc2[l].data, 0.0f, H * H);
++    }
++    mlp_fill_kernel<<<grid_size(H), BLOCK_SIZE, 0, stream>>>(w->out_ln_w.data, 1.0f, H);
++    mlp_fill_kernel<<<grid_size(H), BLOCK_SIZE, 0, stream>>>(w->out_ln_b.data, 0.0f, H);
++}
++
++static void resmlp_reg_forward(ResMlpWeights* w, ResMlpActivations* a, Allocator* acts, int R) {
++    int H = w->hidden, L = w->num_layers;
++    *a = {};
++    a->rows = R;
++    a->x = (Prec*)calloc(L + 1, sizeof(Prec));
++    a->t = (Prec*)calloc(L, sizeof(Prec));
++    a->h = (Prec*)calloc(L, sizeof(Prec));
++    a->g = (Prec*)calloc(L, sizeof(Prec));
++    a->mean = (Prec*)calloc(L, sizeof(Prec));
++    a->rstd = (Prec*)calloc(L, sizeof(Prec));
++    for (int l = 0; l <= L; l++) {
++        a->x[l] = {.shape = {R, H}};
++        alloc_register(acts, &a->x[l]);
++    }
++    for (int l = 0; l < L; l++) {
++        a->t[l] = {.shape = {R, H}};
++        a->h[l] = {.shape = {R, H}};
++        a->g[l] = {.shape = {R, H}};
++        a->mean[l] = {.shape = {R}};
++        a->rstd[l] = {.shape = {R}};
++        alloc_register(acts, &a->t[l]);
++        alloc_register(acts, &a->h[l]);
++        alloc_register(acts, &a->g[l]);
++        alloc_register(acts, &a->mean[l]);
++        alloc_register(acts, &a->rstd[l]);
++    }
++    a->bt = {.shape = {R, H}};
++    a->out = {.shape = {R, H}};
++    a->out_mean = {.shape = {R}};
++    a->out_rstd = {.shape = {R}};
++    alloc_register(acts, &a->bt);
++    alloc_register(acts, &a->out);
++    alloc_register(acts, &a->out_mean);
++    alloc_register(acts, &a->out_rstd);
++}
++
++void resmlp_reg_rollout(void* wp, void* ap, Allocator* alloc, int B) {
++    resmlp_reg_forward((ResMlpWeights*)wp, (ResMlpActivations*)ap, alloc, B);
++}
++
++void resmlp_reg_train(void* wp, void* ap, Allocator* acts, Allocator* grads, int B_TT) {
++    ResMlpWeights* w = (ResMlpWeights*)wp;
++    ResMlpActivations* a = (ResMlpActivations*)ap;
++    int H = w->hidden, L = w->num_layers;
++    resmlp_reg_forward(w, a, acts, B_TT);
++    a->gx = (Prec*)calloc(L + 1, sizeof(Prec));
++    a->gh = (Prec*)calloc(L, sizeof(Prec));
++    a->ln_wgrad = (Prec*)calloc(L, sizeof(Prec));
++    a->ln_bgrad = (Prec*)calloc(L, sizeof(Prec));
++    a->fc1_wgrad = (Prec*)calloc(L, sizeof(Prec));
++    a->fc2_wgrad = (Prec*)calloc(L, sizeof(Prec));
++    for (int l = 0; l <= L; l++) {
++        a->gx[l] = {.shape = {B_TT, H}};
++        alloc_register(acts, &a->gx[l]);
++    }
++    for (int l = 0; l < L; l++) {
++        a->gh[l] = {.shape = {B_TT, H}};
++        alloc_register(acts, &a->gh[l]);
++    }
++    a->grad_g = {.shape = {B_TT, H}};
++    a->grad_t = {.shape = {B_TT, H}};
++    a->grad_ln = {.shape = {B_TT, H}};
++    alloc_register(acts, &a->grad_g);
++    alloc_register(acts, &a->grad_t);
++    alloc_register(acts, &a->grad_ln);
++    // Same order as resmlp_reg_params: the flat grad buffer is this list.
++    for (int l = 0; l < L; l++) {
++        a->ln_wgrad[l] = {.shape = {H}};
++        a->ln_bgrad[l] = {.shape = {H}};
++        a->fc1_wgrad[l] = {.shape = {H, H}};
++        a->fc2_wgrad[l] = {.shape = {H, H}};
++        alloc_register(grads, &a->ln_wgrad[l]);
++        alloc_register(grads, &a->ln_bgrad[l]);
++        alloc_register(grads, &a->fc1_wgrad[l]);
++        alloc_register(grads, &a->fc2_wgrad[l]);
++    }
++    a->out_ln_wgrad = {.shape = {H}};
++    a->out_ln_bgrad = {.shape = {H}};
++    alloc_register(grads, &a->out_ln_wgrad);
++    alloc_register(grads, &a->out_ln_bgrad);
++}
++
++// The forward pass over R rows of x_in (R * H values). Views are cut to R rows, so a rollout call may be smaller than what was
++// registered. Returns the output LayerNorm's buffer (R, H).
++static Prec resmlp_forward_core(ResMlpWeights* w, ResMlpActivations* a, const precision_t* x_in, int R, cudaStream_t stream) {
++    int H = w->hidden, L = w->num_layers;
++    int n = R * H;
++    cudaMemcpyAsync(a->x[0].data, x_in, (size_t)n * sizeof(precision_t), cudaMemcpyDeviceToDevice, stream);
++    for (int l = 0; l < L; l++) {
++        Prec t = a->t[l], h = a->h[l], g = a->g[l], bt = a->bt;
++        t.shape[0] = R; h.shape[0] = R; g.shape[0] = R; bt.shape[0] = R;
++        mlp_ln_forward_kernel<<<R, 256, 0, stream>>>(
++            a->t[l].data, a->x[l].data, w->ln_w[l].data, w->ln_b[l].data, a->mean[l].data, a->rstd[l].data, H);
++        puf_mm(&t, &w->fc1[l], &h, stream);
++        mlp_gelu_kernel<<<grid_size(n), BLOCK_SIZE, 0, stream>>>(a->g[l].data, a->h[l].data, n);
++        puf_mm(&g, &w->fc2[l], &bt, stream);
++        resmlp_add_kernel<<<grid_size(n), BLOCK_SIZE, 0, stream>>>(a->x[l + 1].data, a->x[l].data, a->bt.data, n);
++    }
++    mlp_ln_forward_kernel<<<R, 256, 0, stream>>>(
++        a->out.data, a->x[L].data, w->out_ln_w.data, w->out_ln_b.data, a->out_mean.data, a->out_rstd.data, H);
++    Prec out = a->out;
++    out.shape[0] = R;
++    return out;
++}
++
++Prec resmlp_forward(void* wp, Prec x, Prec state, void* ap, cudaStream_t stream) {
++    (void)state;
++    ResMlpWeights* w = (ResMlpWeights*)wp;
++    int R = (int)(numel(x.shape) / w->hidden);
++    return resmlp_forward_core(w, (ResMlpActivations*)ap, x.data, R, stream);
++}
++
++Prec resmlp_forward_train(void* wp, Prec x, Prec state, Prec terminals, void* ap, int agent_off, cudaStream_t stream) {
++    (void)state; (void)terminals; (void)agent_off;
++    ResMlpWeights* w = (ResMlpWeights*)wp;
++    int R = (int)(numel(x.shape) / w->hidden);
++    Prec out = resmlp_forward_core(w, (ResMlpActivations*)ap, x.data, R, stream);
++    // The caller (arch_forward_train) squeezes the leading pair of a (B, TT, H) result back to (B * TT, H).
++    out.shape[0] = x.shape[0];
++    out.shape[1] = x.shape[1];
++    out.shape[2] = w->hidden;
++    return out;
++}
++
++Prec resmlp_backward(void* wp, Prec grad, void* ap, cudaStream_t stream) {
++    ResMlpWeights* w = (ResMlpWeights*)wp;
++    ResMlpActivations* a = (ResMlpActivations*)ap;
++    int H = w->hidden, L = w->num_layers, R = a->rows;
++    int n = R * H;
++    mlp_ln_param_grad_kernel<<<H, 256, 0, stream>>>(
++        a->out_ln_wgrad.data, a->out_ln_bgrad.data, grad.data, a->x[L].data, a->out_mean.data, a->out_rstd.data, R, H);
++    mlp_ln_dx_kernel<<<R, 256, 0, stream>>>(
++        a->gx[L].data, grad.data, a->x[L].data, w->out_ln_w.data, a->out_mean.data, a->out_rstd.data, H);
++    for (int l = L - 1; l >= 0; l--) {
++        // x[l + 1] = x[l] + fc2 . g, so the gradient on fc2's output is the gradient on x[l + 1].
++        puf_mm_tn_async_after(&a->gx[l + 1], &a->g[l], &a->fc2_wgrad[l], stream);
++        puf_mm_nn(&a->gx[l + 1], &w->fc2[l], &a->grad_g, stream);
++        mlp_gelu_bwd_kernel<<<grid_size(n), BLOCK_SIZE, 0, stream>>>(a->gh[l].data, a->grad_g.data, a->h[l].data, n);
++        puf_mm_tn_async_after(&a->gh[l], &a->t[l], &a->fc1_wgrad[l], stream);
++        puf_mm_nn(&a->gh[l], &w->fc1[l], &a->grad_t, stream);
++        mlp_ln_param_grad_kernel<<<H, 256, 0, stream>>>(
++            a->ln_wgrad[l].data, a->ln_bgrad[l].data, a->grad_t.data, a->x[l].data, a->mean[l].data, a->rstd[l].data, R, H);
++        mlp_ln_dx_kernel<<<R, 256, 0, stream>>>(
++            a->grad_ln.data, a->grad_t.data, a->x[l].data, w->ln_w[l].data, a->mean[l].data, a->rstd[l].data, H);
++        resmlp_add_kernel<<<grid_size(n), BLOCK_SIZE, 0, stream>>>(a->gx[l].data, a->gx[l + 1].data, a->grad_ln.data, n);
++    }
++    return a->gx[0];
++}
++
++// 18.2c3. Replaces the MinGRU vtable. hidden, num_layers and horizon carry over; call before weights_create.
++void arch_set_network_resmlp(Arch* arch) {
++    Network old = arch->network;
++    arch->network = Network{
++        .forward = resmlp_forward,
++        .forward_train = resmlp_forward_train,
++        .backward = resmlp_backward,
++        .init_weights = resmlp_init_weights,
++        .reg_params = resmlp_reg_params,
++        .reg_train = resmlp_reg_train,
++        .reg_rollout = resmlp_reg_rollout,
++        .create_weights = resmlp_create_weights,
++        .hidden = old.hidden,
++        .num_layers = old.num_layers,
++        .horizon = old.horizon,
++        .activation_size = sizeof(ResMlpActivations),
++    };
++}
++
++// 18.2c3. eval/research/18.2/DESIGN_RESMLP.md sections 3 and 4: the training-only block. Never in a deployed file.
++//   critic  z0 = [obs row, priv_obs (213, or zeros under priv_critic_legal_only)]; z1 = GELU(LN(c1 . z0)) (512 x 965);
++//           z2 = GELU(LN(c2 . z1)) (512 x 512); V = c_out . z2 (c_out is registered 1-D, 512, so Muon takes a plain
++//           momentum step on it). It is off the rollout path: one batched no-grad forward per epoch fills the old values,
++//           and each minibatch's forward writes V into the decoder's value column the loss reads.
++//   aux     aux_logits = aux_w (32 x H) . h, h the actor's output LayerNorm. Masked mean over learner rows whose target[31] is 1.
++// Every reduction is a fixed-order block reduction: no float atomicAdd, so two runs of the same build agree.
++constexpr int CRITIC_H = 512;
++constexpr int AUX_N = 32;
++
++struct PrivCritic {
++    int obs_dim, priv_dim, actor_h, rows;
++    int critic_on, legal_only, aux_on;
++    float aux_coef;
++    Prec c1, ln1_w, ln1_b, c2, ln2_w, ln2_b, c_out, aux_w;
++    Prec c1_g, ln1_wg, ln1_bg, c2_g, ln2_wg, ln2_bg, c_out_g, aux_wg;
++    Prec z0, p1, n1, a1, m1, r1, p2, n2, a2, m2, r2, v;
++    Prec da2, dn2, dp2, da1, dn1, dp1;
++    Prec aux_logits, aux_grad, aux_dh;
++    Float aux_rowloss, aux_inv;
++    float* stats;           // [aux loss sum, aux minibatches, 0, 0] since the last log
++    void* net_act;          // the actor's ResMlpActivations for training (its .out is h)
++    // Views of the minibatch about to run, set by the trainer before arch_forward_train.
++    Prec obs_view, priv_view, aux_view;
++    const float* forced_view;
++};
++
++void critic_reg_params(PrivCritic* c, Allocator* alloc) {
++    if (c->critic_on) {
++        c->c1 = {.shape = {CRITIC_H, c->obs_dim + c->priv_dim}};
++        c->ln1_w = {.shape = {CRITIC_H}};
++        c->ln1_b = {.shape = {CRITIC_H}};
++        c->c2 = {.shape = {CRITIC_H, CRITIC_H}};
++        c->ln2_w = {.shape = {CRITIC_H}};
++        c->ln2_b = {.shape = {CRITIC_H}};
++        c->c_out = {.shape = {CRITIC_H}};
++        alloc_register(alloc, &c->c1);
++        alloc_register(alloc, &c->ln1_w);
++        alloc_register(alloc, &c->ln1_b);
++        alloc_register(alloc, &c->c2);
++        alloc_register(alloc, &c->ln2_w);
++        alloc_register(alloc, &c->ln2_b);
++        alloc_register(alloc, &c->c_out);
++    }
++    c->aux_w = {.shape = {AUX_N, c->actor_h}};
++    alloc_register(alloc, &c->aux_w);
++}
++
++// Same order as critic_reg_params. R is the minibatch's row count (B * TT).
++void critic_reg_train(PrivCritic* c, Allocator* acts, Allocator* grads, int R) {
++    int Z = c->obs_dim + c->priv_dim;
++    c->rows = R;
++    if (c->critic_on) {
++        c->z0 = {.shape = {R, Z}};
++        c->p1 = {.shape = {R, CRITIC_H}};
++        c->n1 = {.shape = {R, CRITIC_H}};
++        c->a1 = {.shape = {R, CRITIC_H}};
++        c->m1 = {.shape = {R}};
++        c->r1 = {.shape = {R}};
++        c->p2 = {.shape = {R, CRITIC_H}};
++        c->n2 = {.shape = {R, CRITIC_H}};
++        c->a2 = {.shape = {R, CRITIC_H}};
++        c->m2 = {.shape = {R}};
++        c->r2 = {.shape = {R}};
++        c->v = {.shape = {R}};
++        c->da2 = {.shape = {R, CRITIC_H}};
++        c->dn2 = {.shape = {R, CRITIC_H}};
++        c->dp2 = {.shape = {R, CRITIC_H}};
++        c->da1 = {.shape = {R, CRITIC_H}};
++        c->dn1 = {.shape = {R, CRITIC_H}};
++        c->dp1 = {.shape = {R, CRITIC_H}};
++        Prec* all[] = {&c->z0, &c->p1, &c->n1, &c->a1, &c->m1, &c->r1, &c->p2, &c->n2, &c->a2, &c->m2, &c->r2, &c->v,
++                       &c->da2, &c->dn2, &c->dp2, &c->da1, &c->dn1, &c->dp1};
++        for (Prec* t : all) alloc_register(acts, t);
++        c->c1_g = {.shape = {CRITIC_H, Z}};
++        c->ln1_wg = {.shape = {CRITIC_H}};
++        c->ln1_bg = {.shape = {CRITIC_H}};
++        c->c2_g = {.shape = {CRITIC_H, CRITIC_H}};
++        c->ln2_wg = {.shape = {CRITIC_H}};
++        c->ln2_bg = {.shape = {CRITIC_H}};
++        c->c_out_g = {.shape = {CRITIC_H}};
++        alloc_register(grads, &c->c1_g);
++        alloc_register(grads, &c->ln1_wg);
++        alloc_register(grads, &c->ln1_bg);
++        alloc_register(grads, &c->c2_g);
++        alloc_register(grads, &c->ln2_wg);
++        alloc_register(grads, &c->ln2_bg);
++        alloc_register(grads, &c->c_out_g);
++    }
++    if (c->aux_on) {
++        c->aux_logits = {.shape = {R, AUX_N}};
++        c->aux_grad = {.shape = {R, AUX_N}};
++        c->aux_dh = {.shape = {R, c->actor_h}};
++        c->aux_rowloss = {.shape = {R}};
++        c->aux_inv = {.shape = {1}};
++        alloc_register(acts, &c->aux_logits);
++        alloc_register(acts, &c->aux_grad);
++        alloc_register(acts, &c->aux_dh);
++        alloc_register(acts, &c->aux_rowloss);
++        alloc_register(acts, &c->aux_inv);
++    }
++    c->aux_wg = {.shape = {AUX_N, c->actor_h}};
++    alloc_register(grads, &c->aux_wg);
++}
++
++// c_out and aux_w start at zero (V starts at 0; the head starts silent); c1 and c2 Kaiming with gain sqrt(2); LayerNorms 1 and 0.
++void critic_init(PrivCritic* c, ulong* seed, cudaStream_t stream) {
++    if (c->critic_on) {
++        puf_kaiming_init(&c->c1, sqrtf(2.0f), (*seed)++, stream);
++        puf_kaiming_init(&c->c2, sqrtf(2.0f), (*seed)++, stream);
++        mlp_fill_kernel<<<grid_size(CRITIC_H), BLOCK_SIZE, 0, stream>>>(c->ln1_w.data, 1.0f, CRITIC_H);
++        mlp_fill_kernel<<<grid_size(CRITIC_H), BLOCK_SIZE, 0, stream>>>(c->ln1_b.data, 0.0f, CRITIC_H);
++        mlp_fill_kernel<<<grid_size(CRITIC_H), BLOCK_SIZE, 0, stream>>>(c->ln2_w.data, 1.0f, CRITIC_H);
++        mlp_fill_kernel<<<grid_size(CRITIC_H), BLOCK_SIZE, 0, stream>>>(c->ln2_b.data, 0.0f, CRITIC_H);
++        mlp_fill_kernel<<<grid_size(CRITIC_H), BLOCK_SIZE, 0, stream>>>(c->c_out.data, 0.0f, CRITIC_H);
++    }
++    mlp_fill_kernel<<<grid_size(AUX_N * c->actor_h), BLOCK_SIZE, 0, stream>>>(c->aux_w.data, 0.0f, AUX_N * c->actor_h);
++}
++
++__global__ void critic_concat_kernel(precision_t* z, const precision_t* obs, const precision_t* priv, int R, int O, int P,
++        int legal_only) {
++    long idx = (long)blockIdx.x * blockDim.x + threadIdx.x;
++    long total = (long)R * (O + P);
++    if (idx >= total) return;
++    int row = (int)(idx / (O + P));
++    int col = (int)(idx % (O + P));
++    if (col < O) {
++        z[idx] = obs[(long)row * O + col];
++    } else if (legal_only) {
++        z[idx] = from_float(0.0f);
++    } else {
++        z[idx] = priv[(long)row * P + (col - O)];
++    }
++}
++
++// V[r] = c_out . a2[r]. One thread a row, a fixed order.
++__global__ void critic_vout_kernel(precision_t* v, const precision_t* a2, const precision_t* w, int R, int H) {
++    int r = blockIdx.x * blockDim.x + threadIdx.x;
++    if (r >= R) return;
++    float sum = 0.0f;
++    for (int h = 0; h < H; h++) sum += to_float(a2[(long)r * H + h]) * to_float(w[h]);
++    v[r] = from_float(sum);
++}
++
++// The decoder's output is (R, cols); the value is the last column.
++__global__ void critic_scatter_kernel(precision_t* dec, const precision_t* v, int R, int cols) {
++    int r = blockIdx.x * blockDim.x + threadIdx.x;
++    if (r < R) dec[(long)r * cols + (cols - 1)] = v[r];
++}
++
++__global__ void critic_dz_kernel(precision_t* da2, const float* gv, const precision_t* w, int R, int H) {
++    long idx = (long)blockIdx.x * blockDim.x + threadIdx.x;
++    if (idx >= (long)R * H) return;
++    da2[idx] = from_float(gv[idx / H] * to_float(w[idx % H]));
++}
++
++// dc_out[h] = sum_r gv[r] * a2[r][h]. One block a column, a fixed tree.
++__global__ void critic_wout_grad_kernel(precision_t* dw, const float* gv, const precision_t* a2, int R, int H) {
++    constexpr int NT = 256;
++    int h = blockIdx.x;
++    if (h >= H) return;
++    int tid = threadIdx.x;
++    float s = 0.0f;
++    for (int r = tid; r < R; r += NT) s += gv[r] * to_float(a2[(long)r * H + h]);
++    __shared__ float red[NT];
++    __shared__ float outv[1];
++    red[tid] = s;
++    block_reduce_sum(red, outv, tid, NT, 1);
++    if (tid == 0) dw[h] = from_float(outv[0]);
++}
++
++// The critic's forward on R rows of obs (R, O) and priv (R, P): V lands in c->v.
++void critic_forward_rows(PrivCritic* c, Prec obs, Prec priv, cudaStream_t stream) {
++    int R = c->rows, O = c->obs_dim, P = c->priv_dim, Z = O + P;
++    assert((int)(numel(obs.shape) / O) == R && "critic: the minibatch's rows are not the registered rows");
++    critic_concat_kernel<<<grid_size(R * Z), BLOCK_SIZE, 0, stream>>>(
++        c->z0.data, obs.data, priv.data, R, O, P, c->legal_only);
++    puf_mm(&c->z0, &c->c1, &c->p1, stream);
++    mlp_ln_forward_kernel<<<R, 256, 0, stream>>>(c->n1.data, c->p1.data, c->ln1_w.data, c->ln1_b.data, c->m1.data, c->r1.data, CRITIC_H);
++    mlp_gelu_kernel<<<grid_size(R * CRITIC_H), BLOCK_SIZE, 0, stream>>>(c->a1.data, c->n1.data, R * CRITIC_H);
++    puf_mm(&c->a1, &c->c2, &c->p2, stream);
++    mlp_ln_forward_kernel<<<R, 256, 0, stream>>>(c->n2.data, c->p2.data, c->ln2_w.data, c->ln2_b.data, c->m2.data, c->r2.data, CRITIC_H);
++    mlp_gelu_kernel<<<grid_size(R * CRITIC_H), BLOCK_SIZE, 0, stream>>>(c->a2.data, c->n2.data, R * CRITIC_H);
++    critic_vout_kernel<<<grid_size(R), BLOCK_SIZE, 0, stream>>>(c->v.data, c->a2.data, c->c_out.data, R, CRITIC_H);
++}
++
++// The loss kernel's value gradient (per row, float) back through the critic. Fills the c1..c_out gradient tensors.
++void critic_backward(PrivCritic* c, const float* gv, cudaStream_t stream) {
++    int R = c->rows, H = CRITIC_H, n = R * H;
++    critic_wout_grad_kernel<<<H, 256, 0, stream>>>(c->c_out_g.data, gv, c->a2.data, R, H);
++    critic_dz_kernel<<<grid_size(n), BLOCK_SIZE, 0, stream>>>(c->da2.data, gv, c->c_out.data, R, H);
++    mlp_gelu_bwd_kernel<<<grid_size(n), BLOCK_SIZE, 0, stream>>>(c->dn2.data, c->da2.data, c->n2.data, n);
++    mlp_ln_param_grad_kernel<<<H, 256, 0, stream>>>(c->ln2_wg.data, c->ln2_bg.data, c->dn2.data, c->p2.data, c->m2.data, c->r2.data, R, H);
++    mlp_ln_dx_kernel<<<R, 256, 0, stream>>>(c->dp2.data, c->dn2.data, c->p2.data, c->ln2_w.data, c->m2.data, c->r2.data, H);
++    puf_mm_tn(&c->dp2, &c->a1, &c->c2_g, stream);
++    puf_mm_nn(&c->dp2, &c->c2, &c->da1, stream);
++    mlp_gelu_bwd_kernel<<<grid_size(n), BLOCK_SIZE, 0, stream>>>(c->dn1.data, c->da1.data, c->n1.data, n);
++    mlp_ln_param_grad_kernel<<<H, 256, 0, stream>>>(c->ln1_wg.data, c->ln1_bg.data, c->dn1.data, c->p1.data, c->m1.data, c->r1.data, R, H);
++    mlp_ln_dx_kernel<<<R, 256, 0, stream>>>(c->dp1.data, c->dn1.data, c->p1.data, c->ln1_w.data, c->m1.data, c->r1.data, H);
++    puf_mm_tn(&c->dp1, &c->z0, &c->c1_g, stream);
++}
++
++// Targets 0-3, 8, 23 and 30 are continuous (squared error); the other 25 are binary (BCE with logits).
++__device__ __forceinline__ bool aux_is_continuous(int j) {
++    return j <= 3 || j == 8 || j == 23 || j == 30;
++}
++
++__device__ __forceinline__ bool aux_row_counts(const precision_t* tgt, const float* forced, int r) {
++    if (forced != NULL && forced[r] != 0.0f) return false;
++    return to_float(tgt[(long)r * AUX_N + (AUX_N - 1)]) > 0.5f;
++}
++
++// One block: the number of rows the aux loss averages over, and 1 / that (0 with none).
++__global__ void aux_count_kernel(const precision_t* tgt, const float* forced, int R, float* inv) {
++    constexpr int NT = 256;
++    int tid = threadIdx.x;
++    float n = 0.0f;
++    for (int r = tid; r < R; r += NT) n += aux_row_counts(tgt, forced, r) ? 1.0f : 0.0f;
++    __shared__ float red[NT];
++    __shared__ float outv[1];
++    red[tid] = n;
++    block_reduce_sum(red, outv, tid, NT, 1);
++    if (tid == 0) inv[0] = outv[0] > 0.0f ? 1.0f / outv[0] : 0.0f;
++}
++
++// One thread a row. rowloss is the row's mean over the 32 entries, before the coefficient; grad is d(coef * mean loss) / d logit.
++__global__ void aux_loss_kernel(precision_t* grad, float* rowloss, const precision_t* logits, const precision_t* tgt,
++        const float* forced, const float* inv, float coef, int R) {
++    int r = blockIdx.x * blockDim.x + threadIdx.x;
++    if (r >= R) return;
++    bool on = aux_row_counts(tgt, forced, r);
++    float scale = coef * inv[0] / (float)AUX_N;
++    float loss = 0.0f;
++    for (int j = 0; j < AUX_N; j++) {
++        long at = (long)r * AUX_N + j;
++        if (!on) {
++            grad[at] = from_float(0.0f);
++            continue;
++        }
++        float p = to_float(logits[at]);
++        float y = to_float(tgt[at]);
++        float g;
++        if (aux_is_continuous(j)) {
++            float d = p - y;
++            loss += d * d;
++            g = 2.0f * d;
++        } else {
++            loss += fmaxf(p, 0.0f) - p * y + log1pf(expf(-fabsf(p)));
++            g = 1.0f / (1.0f + expf(-p)) - y;
++        }
++        grad[at] = from_float(g * scale);
++    }
++    rowloss[r] = on ? loss / (float)AUX_N : 0.0f;
++}
++
++// One block, a fixed tree: stats[0] += coef * inv * sum(rowloss), stats[1] += 1.
++__global__ void aux_loss_reduce_kernel(const float* rowloss, int R, const float* inv, float coef, float* stats) {
++    constexpr int NT = 256;
++    int tid = threadIdx.x;
++    float s = 0.0f;
++    for (int r = tid; r < R; r += NT) s += rowloss[r];
++    __shared__ float red[NT];
++    __shared__ float outv[1];
++    red[tid] = s;
++    block_reduce_sum(red, outv, tid, NT, 1);
++    if (tid == 0) {
++        stats[0] += coef * inv[0] * outv[0];
++        stats[1] += 1.0f;
++    }
++}
++
++// Runs after the decoder's forward (arch_forward_train): writes the critic's V into the value column, and runs the aux head
++// forward, loss and backward (dW into aux_wg, dh kept in aux_dh for critic_aux_hook).
++static void critic_value_hook(void* ctx, Prec* dec_out, cudaStream_t stream) {
++    PrivCritic* c = (PrivCritic*)ctx;
++    int R = c->rows;
++    if (c->critic_on) {
++        critic_forward_rows(c, c->obs_view, c->priv_view, stream);
++        critic_scatter_kernel<<<grid_size(R), BLOCK_SIZE, 0, stream>>>(
++            dec_out->data, c->v.data, R, (int)dec_out->shape[1]);
++    }
++    if (c->aux_on) {
++        ResMlpActivations* na = (ResMlpActivations*)c->net_act;
++        Prec h = na->out;
++        puf_mm(&h, &c->aux_w, &c->aux_logits, stream);
++        aux_count_kernel<<<1, 256, 0, stream>>>(c->aux_view.data, c->forced_view, R, c->aux_inv.data);
++        aux_loss_kernel<<<grid_size(R), BLOCK_SIZE, 0, stream>>>(
++            c->aux_grad.data, c->aux_rowloss.data, c->aux_logits.data, c->aux_view.data, c->forced_view,
++            c->aux_inv.data, c->aux_coef, R);
++        aux_loss_reduce_kernel<<<1, 256, 0, stream>>>(c->aux_rowloss.data, R, c->aux_inv.data, c->aux_coef, c->stats);
++        puf_mm_tn(&c->aux_grad, &h, &c->aux_wg, stream);
++        puf_mm_nn(&c->aux_grad, &c->aux_w, &c->aux_dh, stream);
++    }
++}
++
++// Runs after the decoder's backward: the aux head's gradient joins the trunk's.
++static void critic_aux_hook(void* ctx, Prec* grad_h, cudaStream_t stream) {
++    PrivCritic* c = (PrivCritic*)ctx;
++    if (!c->aux_on) return;
++    int n = c->rows * c->actor_h;
++    resmlp_add_kernel<<<grid_size(n), BLOCK_SIZE, 0, stream>>>(grad_h->data, grad_h->data, c->aux_dh.data, n);
++}
++
+ __global__ void muon_sum_sq_partials(float* __restrict__ partials,
+         const precision_t* __restrict__ src, int n) {
+     __shared__ float sdata[256];
+@@ -1918,6 +2489,7 @@
+         state, terminals, activations.network, agent_off, stream);
+     Prec dec_out = p->decoder.forward(
+         w.decoder, activations.decoder, *puf_squeeze(&h, 0), stream);
++    if (g_value_hook) g_value_hook(g_hook_ctx, &dec_out, stream);
+     Prec dec = *puf_unsqueeze(&dec_out, 0, B, TT);
+     cache_imp_and_v<<<grid_size(B * TT), BLOCK_SIZE, 0, stream>>>(
+         dec, g.mb_actions.data, g.mb_logprobs.data, g.mb_action_mask.data,
+--- a/src/pufferl.cu
++++ b/src/pufferl.cu
+@@ -23,6 +23,13 @@
+ #include "frame_pool.h"
+ #include "population.h"
+ #include "fice_v2_ppo_impl.h"
++// 18.2c3. The engine's widths (engine/fice.h pins them at 213 and 32); the env header redefines them identically.
++#ifndef FICE_PRIV_SIZE
++#define FICE_PRIV_SIZE 213
++#endif
++#ifndef FICE_AUX_SIZE
++#define FICE_AUX_SIZE 32
++#endif
+ 
+ // POSIX / threading
+ #include <dirent.h>
+@@ -347,6 +354,14 @@
+     bool drain_on;
+     // 18.2b. train.reward_clip: the symmetric clamp on the per-step reward. 1.0 is the legacy clamp.
+     float reward_clip;
++    // 18.2c3. policy.arch resmlp; train.priv_critic (a separate critic fed [obs, priv_obs]); train.priv_critic_legal_only (priv_obs
++    // zeroed in it); train.aux_pred_coef (the aux head's weight). priv_rows and aux_rows say which rollout buffers exist.
++    bool arch_resmlp;
++    bool priv_critic;
++    bool priv_critic_legal_only;
++    float aux_pred_coef;
++    bool priv_rows;
++    bool aux_rows;
+     // 17.7a. train.anchor_coef > 0 turns the retention anchor on. The coefficient runs from anchor_coef to
+     // anchor_coef_end in a straight line over the run. 0 builds nothing new.
+     float anchor_coef;
+@@ -395,6 +410,9 @@
+     Float forced;         // (horizon, agents, 1)
+     // 18.2b. 1 on a row whose action the env does not use (a cc draining frame). NULL data when mask_draining_frames is 0.
+     Float actor_forced;   // (horizon, agents, 1)
++    // 18.2c3. The env's training-only targets, in the trainer's precision. NULL data when their key is off.
++    Prec priv_obs;        // (horizon, agents, FICE_PRIV_SIZE)
++    Prec aux_target;      // (horizon, agents, FICE_AUX_SIZE)
+ };
+ 
+ // Buffers are initialized as raw structs with only shape information.
+@@ -402,7 +420,7 @@
+ // Memory is only allocated after all buffers are registered.
+ void register_rollout_buffers(RolloutBuf* bufs, Allocator* alloc,
+         int T, int B, int input_size, int num_atns, int mask_size, int distil,
+-        int forced = 0, int drain = 0) {
++        int forced = 0, int drain = 0, int priv = 0, int aux = 0) {
+     memset(bufs, 0, sizeof(*bufs));
+     bufs->observations = {.shape = {T, B, input_size}};
+     bufs->actions      = {.shape = {T, B, num_atns}};
+@@ -438,6 +456,14 @@
+         bufs->actor_forced = {.shape = {T, B, 1}};
+         alloc_register(alloc, &bufs->actor_forced);
+     }
++    if (priv) {
++        bufs->priv_obs = {.shape = {T, B, FICE_PRIV_SIZE}};
++        alloc_register(alloc, &bufs->priv_obs);
++    }
++    if (aux) {
++        bufs->aux_target = {.shape = {T, B, FICE_AUX_SIZE}};
++        alloc_register(alloc, &bufs->aux_target);
++    }
+ }
+ 
+ // Rank-2 or rank-3 time-major tensor. F==0 means rank-2 (zero-terminated shape);
+@@ -481,6 +507,12 @@
+     if (base->actor_forced.data) {
+         view.actor_forced = puf_time_view(base->actor_forced, start_t, T);
+     }
++    if (base->priv_obs.data) {
++        view.priv_obs = puf_time_view(base->priv_obs, start_t, T);
++    }
++    if (base->aux_target.data) {
++        view.aux_target = puf_time_view(base->aux_target, start_t, T);
++    }
+     return view;
+ }
+ 
+@@ -508,6 +540,8 @@
+     float* distil_flag;
+     float* forced; // 14.3b. Host pin. NULL when reset_share is 0.
+     float* actor_forced; // 18.2b. Host pin. NULL when mask_draining_frames is 0.
++    float* priv_obs;     // 18.2c3. Host pins, one row a seat. NULL when the critic does not read them.
++    float* aux_target;
+     int* worker_state;
+     int shutdown;
+     // Task 8.6b. Row width from env.obs_spec. 3 is 264, 4 is 516.
+@@ -574,6 +608,8 @@
+     Float distil_flag;
+     Float forced; // 14.3b. NULL data when reset_share is 0.
+     Float actor_forced; // 18.2b. NULL data when mask_draining_frames is 0.
++    Float priv_obs;     // 18.2c3. (agents, FICE_PRIV_SIZE). NULL data when off.
++    Float aux_target;   // (agents, FICE_AUX_SIZE)
+ };
+ 
+ // Owned runnable policy instance. policies[0] is trainable; policies[i>0] are
+@@ -726,6 +762,15 @@
+     // when norm_adv or the draining mask is on.
+     float* drain_inv;
+     float* v2_stats;
++    // 18.2c3. The training-only block (separate critic, aux head): its own parameters, gradients, fp32 master copy and Muon.
++    // NULL critic when neither train.priv_critic nor train.aux_pred_coef is on.
++    PrivCritic* critic;
++    Allocator critic_params_alloc;
++    Allocator critic_grads_alloc;
++    Prec critic_param;
++    Prec critic_grad;
++    Float critic_master;
++    Muon muon_c;
+     // Task 9.2a. Device fp32 EMA of policies[0].master_weights. NULL when
+     // ema_decay is 0, so that path allocates and launches nothing.
+     float* ema_weights;
+@@ -1189,6 +1234,17 @@
+         cudaMemcpyAsync(drain_slice.data, env->actor_forced.data + start,
+             (size_t)block_size * sizeof(float), cudaMemcpyDeviceToDevice, stream);
+     }
++    // 18.2c3. The targets are float on the env side and the trainer's precision in the rollout.
++    if (env->priv_obs.data) {
++        Prec priv_slice = puf_slice(rollouts.priv_obs, t, start, block_size);
++        int pn = block_size * FICE_PRIV_SIZE;
++        cast<<<grid_size(pn), BLOCK_SIZE, 0, stream>>>(priv_slice.data, env->priv_obs.data + (long)start * FICE_PRIV_SIZE, pn);
++    }
++    if (env->aux_target.data) {
++        Prec aux_slice = puf_slice(rollouts.aux_target, t, start, block_size);
++        int an = block_size * FICE_AUX_SIZE;
++        cast<<<grid_size(an), BLOCK_SIZE, 0, stream>>>(aux_slice.data, env->aux_target.data + (long)start * FICE_AUX_SIZE, an);
++    }
+ 
+     // Per-policy forward: layout[b]..layout[b+1) within each buffer chunk.
+     long act_cols = env->actions.shape[1];
+@@ -1594,6 +1650,14 @@
+             cudaHostAllocPortable);
+         memset(vec->actor_forced, 0, (size_t)total_agents * sizeof(float));
+     }
++    if (p->hypers.priv_rows) {
++        cudaHostAlloc((void**)&vec->priv_obs, (size_t)total_agents * FICE_PRIV_SIZE * sizeof(float), cudaHostAllocPortable);
++        memset(vec->priv_obs, 0, (size_t)total_agents * FICE_PRIV_SIZE * sizeof(float));
++    }
++    if (p->hypers.aux_rows) {
++        cudaHostAlloc((void**)&vec->aux_target, (size_t)total_agents * FICE_AUX_SIZE * sizeof(float), cudaHostAllocPortable);
++        memset(vec->aux_target, 0, (size_t)total_agents * FICE_AUX_SIZE * sizeof(float));
++    }
+ #endif
+ 
+     float frozen_pct = dict_get(vk, "hist_policy_percent");
+@@ -1775,6 +1839,9 @@
+                 }
+                 // 18.2b. Only the learner's rows carry the draining flag; the other seats are already forced.
+                 eptr->actor_forced_flag[s] = (vec->actor_forced && policy == 0) ? vec->actor_forced + phys : NULL;
++                // 18.2c3. The env writes the training-only targets for the learner's rows; every other seat stays NULL (zeros).
++                eptr->priv_obs[s] = (vec->priv_obs && policy == 0) ? vec->priv_obs + (size_t)phys * FICE_PRIV_SIZE : NULL;
++                eptr->aux_target[s] = (vec->aux_target && policy == 0) ? vec->aux_target + (size_t)phys * FICE_AUX_SIZE : NULL;
+ #endif
+             }
+             eptr->tag = tag;
+@@ -1822,6 +1889,14 @@
+         cudaMemcpyAsync(e->actor_forced.data + start, v->actor_forced + start,
+             (size_t)n * sizeof(float), cudaMemcpyHostToDevice, stream);
+     }
++    if (v->priv_obs && e->priv_obs.data) {
++        cudaMemcpyAsync(e->priv_obs.data + (size_t)start * FICE_PRIV_SIZE, v->priv_obs + (size_t)start * FICE_PRIV_SIZE,
++            (size_t)n * FICE_PRIV_SIZE * sizeof(float), cudaMemcpyHostToDevice, stream);
++    }
++    if (v->aux_target && e->aux_target.data) {
++        cudaMemcpyAsync(e->aux_target.data + (size_t)start * FICE_AUX_SIZE, v->aux_target + (size_t)start * FICE_AUX_SIZE,
++            (size_t)n * FICE_AUX_SIZE * sizeof(float), cudaMemcpyHostToDevice, stream);
++    }
+ #endif
+ }
+ 
+@@ -2645,6 +2720,14 @@
+         transpose_102<<<grid_size(T * B), BLOCK_SIZE, 0, stream>>>(
+             rollouts->actor_forced.data, src.actor_forced.data, T, B, 1);
+     }
++    if (rollouts->priv_obs.data) {
++        transpose_102<<<grid_size(T * B * FICE_PRIV_SIZE), BLOCK_SIZE, 0, stream>>>(
++            rollouts->priv_obs.data, src.priv_obs.data, T, B, FICE_PRIV_SIZE);
++    }
++    if (rollouts->aux_target.data) {
++        transpose_102<<<grid_size(T * B * FICE_AUX_SIZE), BLOCK_SIZE, 0, stream>>>(
++            rollouts->aux_target.data, src.aux_target.data, T, B, FICE_AUX_SIZE);
++    }
+ 
+     // 18.2b. train.reward_clip. 1.0 (the default) passes the same -1.0f and 1.0f this launch always had.
+     clamp_precision_kernel<<<grid_size(
+@@ -2660,6 +2743,22 @@
+             pufferl->minimax_opp, T, B, hypers->minimax_coef, hypers->gamma);
+     }
+ 
++    // 18.2c3. The separate critic is off the rollout path: the rollout's value column is the fused row (zero), so one no-grad
++    // pass over every row, a minibatch of rows at a time, fills the old values GAE and the value clip read.
++    if (pufferl->critic != NULL && hypers->priv_critic) {
++        PrivCritic* c = pufferl->critic;
++        int segs = (int)rollouts->observations.shape[0];
++        int per = hypers->minibatch_size / hypers->horizon;
++        assert(per > 0 && segs % per == 0 && "priv_critic: the agents are not a whole number of minibatches");
++        for (int off = 0; off < segs; off += per) {
++            Prec obs = slice_rows(rollouts->observations, off, per);
++            Prec priv = rollouts->priv_obs.data ? slice_rows(rollouts->priv_obs, off, per) : obs;
++            critic_forward_rows(c, obs, priv, stream);
++            cudaMemcpyAsync(rollouts->values.data + (size_t)off * hypers->horizon, c->v.data,
++                (size_t)per * hypers->horizon * sizeof(precision_t), cudaMemcpyDeviceToDevice, stream);
++        }
++    }
++
+     if (hypers->reset_every_horizon || src.initial_states.data == NULL) {
+         cudaMemsetAsync(pufferl->train_state.data, 0,
+             numel(pufferl->train_state.shape) * sizeof(precision_t), stream);
+@@ -2712,6 +2811,14 @@
+         if (dw_train->continuous) {
+             p_logstd = dw_train->logstd;
+         }
++        // 18.2c3. The views the hooks read for this minibatch.
++        if (pufferl->critic != NULL) {
++            PrivCritic* c = pufferl->critic;
++            c->obs_view = graph.mb_obs;
++            c->priv_view = rollouts->priv_obs.data ? slice_rows(rollouts->priv_obs, dest_off, Nmb) : graph.mb_obs;
++            if (rollouts->aux_target.data) c->aux_view = slice_rows(rollouts->aux_target, dest_off, Nmb);
++            c->forced_view = rollouts->forced.data ? graph.mb_forced.data : NULL;
++        }
+         Prec dec = arch_forward_train(&primary->arch, primary->weights,
+             pufferl->train_activs, graph.mb_obs, graph.mb_state,
+             graph.mb_terminals, dest_off, graph, p_logstd,
+@@ -2759,6 +2866,11 @@
+         Float grad_logstd = pufferl->is_continuous
+             ? pufferl->ppo_bufs.grad_logstd : Float();
+         Float grad_values = pufferl->ppo_bufs.grad_values;
++        // 18.2c3. The loss's value gradient goes to the critic; the decoder's value row gets none, so it stays zero.
++        if (pufferl->critic != NULL && hypers->priv_critic) {
++            critic_backward(pufferl->critic, grad_values.data, stream);
++            cudaMemsetAsync(grad_values.data, 0, (size_t)numel(grad_values.shape) * sizeof(float), stream);
++        }
+         arch_backward(&primary->arch, primary->weights, pufferl->train_activs,
+             grad_logits, grad_logstd, grad_values, stream);
+ 
+@@ -2774,6 +2886,16 @@
+             cast<<<grid_size(n), BLOCK_SIZE, 0, stream>>>(
+                 primary->param.data, primary->master_weights.data, n);
+         }
++        // 18.2c3. The training-only block takes its own step: its own gradient norm, its own momentum, the same learning rate.
++        if (pufferl->critic != NULL) {
++            muon_step(&pufferl->muon_c, pufferl->critic_master, pufferl->critic_grad,
++                hypers->max_grad_norm, stream, NULL);
++            if (USE_BF16) {
++                int cn = numel(pufferl->critic_param.shape);
++                cast<<<grid_size(cn), BLOCK_SIZE, 0, stream>>>(
++                    pufferl->critic_param.data, pufferl->critic_master.data, cn);
++            }
++        }
+     }
+     puf_stamp<<<1, 1, 0, stream>>>(st + TE_E);
+ }
+@@ -2796,6 +2918,7 @@
+         float lr_min = hypers->min_lr_ratio * hypers->lr;
+         float lr = cosine_annealing(hypers->lr, lr_min, current_epoch, total_epochs);
+         cudaMemcpy(muon->lr, &lr, sizeof(float), cudaMemcpyHostToDevice);
++        if (pufferl->critic != NULL) cudaMemcpy(pufferl->muon_c.lr, &lr, sizeof(float), cudaMemcpyHostToDevice);
+     }
+ 
+     // Annealed entropy coefficient — same cosine shape as lr. With PG signal
+@@ -2925,6 +3048,8 @@
+             size_t plen = strlen(path);
+             // Task 9.2a. An EMA file ends in .bin too. It is not a resume point.
+             if (plen >= 8 && strcmp(path + plen - 8, ".ema.bin") == 0) continue;
++            // 18.2c3. The training-only block beside a checkpoint is not a policy and not a resume point.
++            if (plen >= 10 && strcmp(path + plen - 10, ".train.bin") == 0) continue;
+             if (plen < 4 || strcmp(path + plen - 4, ".bin") != 0) continue;
+             if (st.st_ctime < *best_time) continue;
+             *best_time = st.st_ctime;
+@@ -3041,6 +3166,19 @@
+         puf_ema_bias_scale(p->hypers.ema_decay, p->ema_updates));
+ }
+ 
++// 18.2c3. %016d.train.bin beside each checkpoint: the training-only block's fp32 master weights in registration order, 8-aligned.
++// A resume aid, never a policy. Written only when the run has the block.
++static void puf_save_train_beside(PuffeRL* p, const char* live_path) {
++    char path[4096];
++    size_t nlen;
++    if (p->critic == NULL) return;
++    nlen = strlen(live_path);
++    if (nlen < 4 || nlen + 8 >= sizeof(path)) return;
++    memcpy(path, live_path, nlen - 4);
++    memcpy(path + (nlen - 4), ".train.bin", 11);
++    puf_save_device_fp32(p->critic_master.data, numel(p->critic_master.shape) * (int64_t)sizeof(float), path, 1.0f);
++}
++
+ void puf_load_weights_into(Float dst, Prec params,
+         cudaStream_t stream, const char* path) {
+     int64_t nbytes = numel(dst.shape) * sizeof(float);
+@@ -3083,8 +3221,22 @@
+     }
+ }
+ 
++// 18.2c3.1. train.priv_critic: the decoder's value row (row output_dim, H values) is zero in the parameters and in the fp32 master
++// copy. decoder_init_weights Kaiming-inits every row and a fused checkpoint carries a trained one; the value gradient is zero, and
++// Muon keeps a zero gradient row at zero (Newton-Schulz multiplies by a polynomial in X X^T, and there is no weight decay), so
++// this runs at create and after the init load, never per step. master_weights is the flat copy of param, element for element, so
++// one offset serves both.
++static void zero_decoder_value_row(Weights* w, Prec* param, Float* master, cudaStream_t stream) {
++    DecoderWeights* dw = (DecoderWeights*)w->decoder;
++    long off = (long)(dw->weight.data - param->data) + (long)dw->output_dim * (long)dw->hidden_dim;
++    cudaMemsetAsync(param->data + off, 0, (size_t)dw->hidden_dim * sizeof(precision_t), stream);
++    cudaMemsetAsync(master->data + off, 0, (size_t)dw->hidden_dim * sizeof(float), stream);
++}
++
+ // Task 8.4. Defined beside frozen_opponent_check; create_pufferl reads it.
+ static int ini_encoder_kind(Ini* ini, const char* section, const char* key, int fallback);
++// 18.2c3. 1 when [policy] arch is resmlp. An absent key is mingru. Defined beside ini_encoder_kind.
++static int ini_arch_resmlp(Ini* ini);
+ // 17.7a. Defined beside init_model_check. Returns the observation columns the anchor net reads.
+ static int anchor_check(Ini* ini, const char* path);
+ 
+@@ -3209,6 +3361,48 @@
+         fprintf(stderr, "train.learner_rows_value 0 needs train.learner_rows_only 1\n");
+         exit(1);
+     }
++    // 18.2c3. DESIGN_RESMLP.md section 7. The same messages are in tools/sweep.py.
++    hypers.arch_resmlp = ini_arch_resmlp(ini) != 0;
++    hypers.priv_critic = puf_ini_get(ini, "train", "priv_critic") != 0;
++    hypers.priv_critic_legal_only = puf_ini_get(ini, "train", "priv_critic_legal_only") != 0;
++    hypers.aux_pred_coef = puf_ini_get(ini, "train", "aux_pred_coef");
++    if (hypers.aux_pred_coef < 0.0f) {
++        fprintf(stderr, "train.aux_pred_coef %g is negative\n", hypers.aux_pred_coef);
++        exit(1);
++    }
++    if (hypers.arch_resmlp) {
++        if ((int)puf_ini_get(ini, "env", "obs_spec") != 9) {
++            fprintf(stderr, "policy.arch resmlp needs env.obs_spec 9\n");
++            exit(1);
++        }
++        if (puf_ini_get(ini, "env", "hold_actions") != 0.0f) {
++            fprintf(stderr, "policy.arch resmlp needs env.hold_actions 0\n");
++            exit(1);
++        }
++        if (hypers.distil_coef > 0.0f || hypers.anchor_coef > 0.0f || hypers.decision_loss || hypers.minimax_coef > 0.0f) {
++            fprintf(stderr, "policy.arch resmlp is refused with train.distil_coef > 0, train.anchor_coef > 0, "
++                "train.decision_loss 1 and selfplay.minimax_coef > 0\n");
++            exit(1);
++        }
++    }
++    if (hypers.priv_critic && !(hypers.arch_resmlp && hypers.learner_rows_only && hypers.learner_rows_value)) {
++        fprintf(stderr, "train.priv_critic 1 needs policy.arch resmlp, train.learner_rows_only 1 and train.learner_rows_value 1\n");
++        exit(1);
++    }
++    if (hypers.priv_critic_legal_only && !hypers.priv_critic) {
++        fprintf(stderr, "train.priv_critic_legal_only 1 needs train.priv_critic 1\n");
++        exit(1);
++    }
++    if (hypers.aux_pred_coef > 0.0f && !(hypers.arch_resmlp && hypers.learner_rows_only)) {
++        fprintf(stderr, "train.aux_pred_coef above 0 needs policy.arch resmlp and train.learner_rows_only 1\n");
++        exit(1);
++    }
++    if ((hypers.priv_critic || hypers.aux_pred_coef > 0.0f) && (hypers.async || hypers.world_size > 1)) {
++        fprintf(stderr, "train.priv_critic and train.aux_pred_coef are refused with base.async 1 and with more than one GPU\n");
++        exit(1);
++    }
++    hypers.priv_rows = hypers.priv_critic && !hypers.priv_critic_legal_only;
++    hypers.aux_rows = hypers.aux_pred_coef > 0.0f;
+     if (hypers.distil_coef < 0.0f) {
+         fprintf(stderr, "train.distil_coef %g is negative\n", hypers.distil_coef);
+         exit(1);
+@@ -3364,6 +3558,16 @@
+         cudaMalloc((void**)&pufferl->env.actor_forced.data, (size_t)total_agents * sizeof(float));
+         cudaMemset(pufferl->env.actor_forced.data, 0, (size_t)total_agents * sizeof(float));
+     }
++    if (hypers.priv_rows) {
++        pufferl->env.priv_obs = {.shape = {total_agents, FICE_PRIV_SIZE}};
++        cudaMalloc((void**)&pufferl->env.priv_obs.data, (size_t)total_agents * FICE_PRIV_SIZE * sizeof(float));
++        cudaMemset(pufferl->env.priv_obs.data, 0, (size_t)total_agents * FICE_PRIV_SIZE * sizeof(float));
++    }
++    if (hypers.aux_rows) {
++        pufferl->env.aux_target = {.shape = {total_agents, FICE_AUX_SIZE}};
++        cudaMalloc((void**)&pufferl->env.aux_target.data, (size_t)total_agents * FICE_AUX_SIZE * sizeof(float));
++        cudaMemset(pufferl->env.aux_target.data, 0, (size_t)total_agents * FICE_AUX_SIZE * sizeof(float));
++    }
+ #endif
+ 
+     // Task 6.2a. Only the training self-play setup swaps seats. Match and
+@@ -3501,6 +3705,16 @@
+         if (enc) {
+             arch_set_encoder(&pol->arch, enc);
+         }
++        // 18.2c3. policy.arch resmlp: every slot of the run is the same shape (DESIGN_RESMLP.md section 7).
++        if (hypers.arch_resmlp) {
++            if (pol->frozen && (h != hidden_size || L != num_layers || in_dim != input_size)) {
++                fprintf(stderr, "policy.arch resmlp: frozen slot %d is hidden_size %d num_layers %d obs %d, the learner's is %d %d %d "
++                    "(a resmlp learner takes only resmlp members of its own shape)\n", b, h, L, in_dim, hidden_size, num_layers,
++                    input_size);
++                exit(1);
++            }
++            arch_set_network_resmlp(&pol->arch);
++        }
+         pol->weights = weights_create(&pol->arch, &pol->params_alloc);
+         Allocator* aalloc = pol->frozen ? &pol->activ_alloc : acts;
+         pol->buf_acts = (Activations*)calloc(
+@@ -3650,7 +3864,8 @@
+     int rollout_horizon = async_slots * horizon;
+     register_rollout_buffers(&pufferl->rollouts,
+         acts, rollout_horizon, total_agents, input_size, num_action_heads, act_n,
+-        hypers.distil_coef > 0.0f || hypers.anchor_on, hypers.row_mask_on, hypers.drain_on);
++        hypers.distil_coef > 0.0f || hypers.anchor_on, hypers.row_mask_on, hypers.drain_on,
++        hypers.priv_rows, hypers.aux_rows);
+     // Carry path: per-slot initial RNN states. reset_every_horizon zeros train_state.
+     if (!hypers.reset_every_horizon) {
+         pufferl->rollouts.initial_states = {
+@@ -3660,7 +3875,8 @@
+     register_train_buffers(pufferl->train_buf, acts, minibatch_segments, horizon);
+     register_rollout_buffers(&pufferl->train_rollouts,
+         acts, total_agents, horizon, input_size, num_action_heads, act_n,
+-        hypers.distil_coef > 0.0f || hypers.anchor_on, hypers.row_mask_on, hypers.drain_on);
++        hypers.distil_coef > 0.0f || hypers.anchor_on, hypers.row_mask_on, hypers.drain_on,
++        hypers.priv_rows, hypers.aux_rows);
+     register_ppo_buffers(pufferl->ppo_bufs, acts, minibatch_segments,
+         hypers.horizon, decoder_output_size, is_continuous);
+     pufferl->train_state = {.shape = {num_layers, total_agents, hidden_size}};
+@@ -3690,6 +3906,27 @@
+     }
+ 
+     muon_init(&pufferl->muon, &primary->params_alloc, hypers.momentum, acts);
++    // 18.2c3. The training-only block. Registered before the allocators are created, like the actor's.
++    if (hypers.priv_critic || hypers.aux_pred_coef > 0.0f) {
++        PrivCritic* c = (PrivCritic*)calloc(1, sizeof(PrivCritic));
++        c->obs_dim = input_size;
++        c->priv_dim = FICE_PRIV_SIZE;
++        c->actor_h = hidden_size;
++        c->critic_on = hypers.priv_critic ? 1 : 0;
++        c->legal_only = hypers.priv_critic_legal_only ? 1 : 0;
++        c->aux_on = hypers.aux_pred_coef > 0.0f ? 1 : 0;
++        c->aux_coef = hypers.aux_pred_coef;
++        critic_reg_params(c, &pufferl->critic_params_alloc);
++        critic_reg_train(c, acts, &pufferl->critic_grads_alloc, B_TT);
++        cudaMalloc((void**)&c->stats, 4 * sizeof(float));
++        cudaMemset(c->stats, 0, 4 * sizeof(float));
++        c->net_act = pufferl->train_activs.network;
++        pufferl->critic = c;
++        muon_init(&pufferl->muon_c, &pufferl->critic_params_alloc, hypers.momentum, acts);
++        g_value_hook = critic_value_hook;
++        g_aux_hook = critic_aux_hook;
++        g_hook_ctx = c;
++    }
+ 
+     // Allocate all policy param/activ pools, then train grads + shared acts.
+     for (int b = 0; b < pufferl->num_policies; b++) {
+@@ -3707,6 +3944,10 @@
+         alloc_create(&pufferl->weight_alloc);
+     }
+     alloc_create(grads);
++    if (pufferl->critic != NULL) {
++        alloc_create(&pufferl->critic_params_alloc);
++        alloc_create(&pufferl->critic_grads_alloc);
++    }
+     alloc_create(acts);
+     // 17.7a. The flag is written for policy 0's rows only, so every other row has to start at 0 and stay there.
+     if (hypers.anchor_on) {
+@@ -3718,6 +3959,12 @@
+     }
+ 
+     pufferl->grad = {.data = (precision_t*)grads->mem, .shape = {grads->total_elems}};
++    if (pufferl->critic != NULL) {
++        pufferl->critic_param = {.data = (precision_t*)pufferl->critic_params_alloc.mem,
++            .shape = {pufferl->critic_params_alloc.total_elems}};
++        pufferl->critic_grad = {.data = (precision_t*)pufferl->critic_grads_alloc.mem,
++            .shape = {pufferl->critic_grads_alloc.total_elems}};
++    }
+     if (hypers.async) {
+         pufferl->actor_param = {
+             .data = (precision_t*)pufferl->weight_alloc.mem,
+@@ -3728,12 +3975,22 @@
+     ulong init_seed = hypers.seed;
+     weights_init(&primary->arch,
+         primary->weights, &init_seed, pufferl->default_stream);
++    if (pufferl->critic != NULL) {
++        critic_init(pufferl->critic, &init_seed, pufferl->default_stream);
++    }
+     // Primary: cast param→master now. Frozen: load later via pufferl_load_policy.
+     for (int b = 0; b < pufferl->num_policies; b++) {
+         Policy* pol = &pufferl->policies[b];
+         master_weights_setup(&pol->master_weights, &pol->param,
+             !pol->frozen, pufferl->default_stream);
+     }
++    if (pufferl->critic != NULL) {
++        master_weights_setup(&pufferl->critic_master, &pufferl->critic_param, true, pufferl->default_stream);
++    }
++    // 18.2c3.1. The separate critic owns the value; the decoder's row must be zero from the start.
++    if (hypers.priv_critic) {
++        zero_decoder_value_row(&primary->weights, &primary->param, &primary->master_weights, pufferl->default_stream);
++    }
+     // Task 9.2g. Start at zero. Decay 0 allocates nothing. t = 0 has no
+     // correction, so the step-0 save writes no EMA file.
+     if (hypers.ema_decay > 0.0f) {
+@@ -3768,6 +4025,10 @@
+     cudaMemset(pufferl->decision_stats, 0, 4 * sizeof(float));
+     cudaMemcpy(pufferl->muon.lr, &hypers.lr, sizeof(float), cudaMemcpyHostToDevice);
+     cudaMemset(pufferl->muon.mb.data, 0, numel(pufferl->muon.mb.shape) * sizeof(float));
++    if (pufferl->critic != NULL) {
++        cudaMemcpy(pufferl->muon_c.lr, &hypers.lr, sizeof(float), cudaMemcpyHostToDevice);
++        cudaMemset(pufferl->muon_c.mb.data, 0, numel(pufferl->muon_c.mb.shape) * sizeof(float));
++    }
+ 
+ #ifdef PUFFER_NETHACK
+     nethack_policy_init(ini);
+@@ -4103,6 +4364,14 @@
+         printf("learner_rows_kept %.0f learner_row_frac %.6f forced_minibatch_skips %.0f free_row_frac %.6f\n",
+             lr_kept->value, lr_frac->value, lr_skips->value, lr_free->value);
+     }
++    // 18.2c3. The three the ticket names, in full names: the critic's value loss, the aux loss, the policy's entropy.
++    DictItem* c_aux = dict_find(log, "loss/aux_loss");
++    DictItem* c_val = dict_find(log, "loss/value");
++    DictItem* c_ent = dict_find(log, "loss/entropy");
++    DictItem* c_on = dict_find(log, "loss/priv_critic_on");
++    if ((c_aux || c_on) && c_val && c_ent) {
++        printf("aux_loss %.6f vf_loss_priv %.6f actor_ent %.6f\n", c_aux ? c_aux->value : 0.0, c_val->value, c_ent->value);
++    }
+     // 18.2b. The two counters, in full names, once per log interval; absent when their key is off.
+     DictItem* v2_std = dict_find(log, "loss/adv_std_raw");
+     DictItem* v2_dec = dict_find(log, "loss/decision_row_frac");
+@@ -5257,6 +5526,14 @@
+         }
+         cudaMemset(pufferl->forced_stats, 0, sizeof(st));
+     }
++    // 18.2c3. The aux loss, once per log interval: the sum of the minibatches' coefficient-weighted loss over their count.
++    if (pufferl->critic != NULL) {
++        float cs[4];
++        cudaMemcpy(cs, pufferl->critic->stats, sizeof(cs), cudaMemcpyDeviceToHost);
++        if (pufferl->critic->aux_on) dict_set(log, "loss/aux_loss", cs[1] > 0.0f ? cs[0] / cs[1] : 0.0f);
++        if (pufferl->critic->critic_on) dict_set(log, "loss/priv_critic_on", 1.0f);
++        cudaMemset(pufferl->critic->stats, 0, sizeof(cs));
++    }
+     // 18.2b. Once per log interval, only when a v2 key is on.
+     if (pufferl->hypers.norm_adv || pufferl->hypers.drain_on) {
+         float v2[4];
+@@ -5376,7 +5653,25 @@
+ 
+ // Task 8.4. Missing key, or an empty one, is linear. Anything else
+ // that is not mlp is a config error.
++static int ini_arch_resmlp(Ini* ini) {
++    DictItem* item = dict_find(puf_ini_section(ini, "policy", 0), "arch");
++    if (!item || !item->str || item->str[0] == '\0' || strcmp(item->str, "mingru") == 0) {
++        return 0;
++    }
++    if (strcmp(item->str, "resmlp") == 0) {
++        return 1;
++    }
++    fprintf(stderr, "[policy] arch %s is not mingru or resmlp\n", item->str);
++    exit(1);
++}
++
+ static int ini_encoder_kind(Ini* ini, const char* section, const char* key, int fallback) {
++    // 18.2c3. The resmlp's stem is the mlp encoder, for the learner and every frozen slot, whatever these keys say (the ini ships
++    // [policy] encoder = linear, which is not a request for a linear stem here).
++    if (ini_arch_resmlp(ini) && ((strcmp(section, "policy") == 0 && strcmp(key, "encoder") == 0)
++            || (strcmp(section, "vec") == 0 && strcmp(key, "hist_policy_encoder") == 0))) {
++        return 1;
++    }
+     DictItem* item = dict_find(puf_ini_section(ini, section, 0), key);
+     if (!item || !item->str || item->str[0] == '\0') {
+         return fallback;
+@@ -5391,6 +5686,33 @@
+     exit(1);
+ }
+ 
++// 18.2c3. The sidecar's arch: 1 for "resmlp", 0 for absent or "mingru".
++static int sidecar_arch_resmlp(const char* text) {
++    const char* p = strstr(text, "\"arch\"");
++    if (!p) return 0;
++    p = strchr(p + 6, ':');
++    if (!p) return 0;
++    p++;
++    while (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r') p++;
++    return strncmp(p, "\"resmlp\"", 8) == 0;
++}
++
++static int sidecar_encoder_kind(const char* text, const char* side);
++
++// 18.2c3. A member's encoder kind for the comparisons below. A resmlp sidecar has no encoder field (the stem is part of the arch),
++// so it reads as the mlp stem; a member whose arch is not the run's is refused, naming the file.
++static int sidecar_encoder_or_arch(Ini* ini, const char* what, const char* text, const char* side) {
++    int member = sidecar_arch_resmlp(text);
++    int learner = ini_arch_resmlp(ini);
++    if (member != learner) {
++        fprintf(stderr, "%s: %s is a %s checkpoint and this run's policy.arch is %s (a resmlp run takes only resmlp members "
++            "and a mingru run only mingru ones)\n", what, side, member ? "resmlp" : "mingru", learner ? "resmlp" : "mingru");
++        exit(1);
++    }
++    if (member) return 1;
++    return sidecar_encoder_kind(text, side);
++}
++
+ // Missing "encoder" is linear. A present value must be linear or mlp.
+ static int sidecar_encoder_kind(const char* text, const char* side) {
+     const char* key = "\"encoder\"";
+@@ -5565,7 +5887,7 @@
+         && sidecar_long(text, "obs_size", &obs_size)
+         && sidecar_long(text, "hidden_size", &hidden)
+         && sidecar_long(text, "num_layers", &layers);
+-    int enc = ok ? sidecar_encoder_kind(text, side) : 0;
++    int enc = ok ? sidecar_encoder_or_arch(ini, "selfplay.frozen_path", text, side) : 0;
+     if (ok) act_width_check("selfplay.frozen_path", side, text);
+     free(text);
+     if (!ok) {
+@@ -5656,7 +5978,7 @@
+         && sidecar_long(text, "obs_size", &obs_size)
+         && sidecar_long(text, "hidden_size", &hidden)
+         && sidecar_long(text, "num_layers", &layers);
+-    int enc = ok ? sidecar_encoder_kind(text, side) : 0;
++    int enc = ok ? sidecar_encoder_or_arch(ini, "train.init_model_path", text, side) : 0;
+     if (ok) act_width_check("train.init_model_path", side, text);
+     free(text);
+     if (!ok) {
+@@ -5713,7 +6035,7 @@
+         && sidecar_long(text, "obs_size", &obs_size)
+         && sidecar_long(text, "hidden_size", &hidden)
+         && sidecar_long(text, "num_layers", &layers);
+-    int enc = ok ? sidecar_encoder_kind(text, side) : 0;
++    int enc = ok ? sidecar_encoder_or_arch(ini, "train.anchor_model_path", text, side) : 0;
+     if (ok) act_width_check("train.anchor_model_path", side, text);
+     free(text);
+     if (!ok) {
+@@ -6078,6 +6400,36 @@
+     // Before the step-0 save, so that file is the loaded policy.
+     if (init_path_set(init_path)) {
+         pufferl_load_policy(pufferl, 0, init_path);
++        // 18.2c3.1. A fused checkpoint used as init must not keep its trained value row under the separate critic.
++        if (pufferl->hypers.priv_critic) {
++            Policy* p0 = &pufferl->policies[0];
++            zero_decoder_value_row(&p0->weights, &p0->param, &p0->master_weights, pufferl->default_stream);
++            cudaDeviceSynchronize();
++        }
++        // 18.2c3. The training-only block loads from <same stem>.train.bin when its size matches; otherwise it starts fresh.
++        if (pufferl->critic != NULL) {
++            char tpath[4096];
++            size_t ilen = strlen(init_path);
++            struct stat tst;
++            if (ilen >= 4 && ilen + 8 < sizeof(tpath) && strcmp(init_path + ilen - 4, ".bin") == 0) {
++                memcpy(tpath, init_path, ilen - 4);
++                memcpy(tpath + (ilen - 4), ".train.bin", 11);
++                int64_t need = numel(pufferl->critic_master.shape) * (int64_t)sizeof(float);
++                if (stat(tpath, &tst) != 0 || !S_ISREG(tst.st_mode)) {
++                    printf("init: training-only block fresh (no %s)\n", tpath);
++                } else if ((int64_t)tst.st_size != need) {
++                    printf("init: training-only block fresh (%s has %lld bytes, this run's block needs %lld)\n",
++                        tpath, (long long)tst.st_size, (long long)need);
++                } else {
++                    puf_load_weights_into(pufferl->critic_master, pufferl->critic_param, pufferl->default_stream, tpath);
++                    cudaDeviceSynchronize();
++                    printf("init: training-only block loaded from %s\n", tpath);
++                }
++            } else {
++                printf("init: training-only block fresh (init_model_path does not end in .bin)\n");
++            }
++            fflush(stdout);
++        }
+         if (pufferl->hypers.async) {
+             puf_copy(&pufferl->actor_param, &pufferl->policies[0].param,
+                 pufferl->default_stream);
+@@ -6111,6 +6463,7 @@
+             "%s/%016ld.bin", checkpoint_dir, pufferl->global_step);
+         puf_save_weights(pufferl, initial_checkpoint);
+         puf_save_ema_beside(pufferl, initial_checkpoint);
++        puf_save_train_beside(pufferl, initial_checkpoint);
+         selfplay.num_hist = pufferl->num_policies - 1 - pufferl->vec->population_n;
+         assert(selfplay.num_hist > 0 && selfplay.num_hist <= SELFPLAY_MAX_HIST
+             && "selfplay requires num_policies in 2..SELFPLAY_MAX_HIST+1");
+@@ -6321,6 +6674,7 @@
+             if (ctx->artifact_owner || use_selfplay) {
+                 puf_save_weights(pufferl, saved_checkpoint);
+                 puf_save_ema_beside(pufferl, saved_checkpoint);
++                puf_save_train_beside(pufferl, saved_checkpoint);
+             }
+             if (ctx->artifact_owner) {
+                 snprintf(final_checkpoint, sizeof(final_checkpoint),
+@@ -7319,6 +7673,408 @@
+     printf("v2-ppo-self-test ok\n");
+     return 0;
+ }
++
++// 18.2c3. ./puffer resmlp-self-test. The real kernels on tiny shapes against a double-precision host replay of
++// eval/research/18.2/DESIGN_RESMLP.md (sections 2 to 4): the actor's forward, and (float build only, where a finite difference
++// means something) its backward, the critic's forward and backward, and the aux loss gradient.
++static void rs_upload(void* dev, const std::vector<double>& v) {
++    std::vector<float> f(v.size());
++    for (size_t i = 0; i < v.size(); i++) f[i] = (float)v[i];
++    precision_t* t = fst_dev_p(f);
++    cudaMemcpy(dev, t, v.size() * sizeof(precision_t), cudaMemcpyDeviceToDevice);
++    cudaFree(t);
++}
++
++static std::vector<double> rs_get(const Prec& p, size_t n) {
++    std::vector<float> f = fst_get_p(p.data, n);
++    return std::vector<double>(f.begin(), f.end());
++}
++
++// What the device holds after the upload: each value rounded to precision_t, as a double.
++static std::vector<double> rs_rounded(const std::vector<double>& v) {
++    std::vector<double> out(v.size());
++    for (size_t i = 0; i < v.size(); i++) out[i] = (double)fst_h2f(fst_f2h((float)v[i]));
++    return out;
++}
++
++static double rs_gelu(double x) { return 0.5 * x * (1.0 + erf(x * 0.7071067811865476)); }
++
++static std::vector<double> rs_ln(const std::vector<double>& x, const std::vector<double>& g, const std::vector<double>& b) {
++    size_t n = x.size();
++    double mean = 0.0, var = 0.0;
++    for (double v : x) mean += v;
++    mean /= (double)n;
++    for (double v : x) var += (v - mean) * (v - mean);
++    var /= (double)n;
++    double inv = 1.0 / sqrt(var + 1e-5);
++    std::vector<double> y(n);
++    for (size_t i = 0; i < n; i++) y[i] = (x[i] - mean) * inv * g[i] + b[i];
++    return y;
++}
++
++// y = W x, W row-major (rows, cols).
++static std::vector<double> rs_mv(const std::vector<double>& W, int rows, int cols, const std::vector<double>& x) {
++    std::vector<double> y((size_t)rows, 0.0);
++    for (int r = 0; r < rows; r++) {
++        double s = 0.0;
++        for (int c = 0; c < cols; c++) s += W[(size_t)r * cols + c] * x[(size_t)c];
++        y[(size_t)r] = s;
++    }
++    return y;
++}
++
++struct RsActor {
++    int H, L;
++    std::vector<std::vector<double>> t;   // the registered tensors in order: per block ln_w, ln_b, fc1, fc2; then out_w, out_b
++};
++
++// One row through the blocks and the output LayerNorm.
++static std::vector<double> rs_actor_row(const RsActor& a, std::vector<double> x) {
++    int H = a.H;
++    for (int l = 0; l < a.L; l++) {
++        std::vector<double> t = rs_ln(x, a.t[4 * l], a.t[4 * l + 1]);
++        std::vector<double> h = rs_mv(a.t[4 * l + 2], H, H, t);
++        for (double& v : h) v = rs_gelu(v);
++        std::vector<double> d = rs_mv(a.t[4 * l + 3], H, H, h);
++        for (int i = 0; i < H; i++) x[(size_t)i] += d[(size_t)i];
++    }
++    return rs_ln(x, a.t[4 * a.L], a.t[4 * a.L + 1]);
++}
++
++static int rs_actor_test(bool grad) {
++    const int H = 16, L = 2, R = 6;
++    Network net = {};
++    net.hidden = H; net.num_layers = L; net.horizon = 1;
++    ResMlpWeights* w = (ResMlpWeights*)resmlp_create_weights(&net);
++    Allocator params = {}, acts = {}, grads = {};
++    resmlp_reg_params(w, &params);
++    ResMlpActivations a = {};
++    resmlp_reg_train(w, &a, &acts, &grads, R);
++    Prec xin = {.shape = {R, H}}, gout = {.shape = {R, H}};
++    alloc_register(&acts, &xin);
++    alloc_register(&acts, &gout);
++    alloc_create(&params);
++    alloc_create(&acts);
++    alloc_create(&grads);
++    RsActor ref;
++    ref.H = H; ref.L = L;
++    unsigned seed = 4242u;
++    for (int i = 0; i < params.num_regs; i++) {
++        AllocEntry& e = params.regs[i];
++        size_t n = (size_t)numel(e.shape);
++        std::vector<double> v(n);
++        bool matrix = ndim(e.shape) == 2;
++        bool gamma = !matrix && (i % 4 == 0 || i == params.num_regs - 2);
++        for (size_t k = 0; k < n; k++)
++            v[k] = matrix ? 0.6 * fst_rand(&seed) : (gamma ? 1.0 + 0.4 * fst_rand(&seed) : 0.2 * fst_rand(&seed));
++        v = rs_rounded(v);
++        rs_upload(*e.data_ptr, v);
++        ref.t.push_back(v);
++    }
++    std::vector<double> x((size_t)R * H), c((size_t)R * H);
++    for (auto& v : x) v = 2.0 * fst_rand(&seed);
++    for (auto& v : c) v = fst_rand(&seed);
++    x = rs_rounded(x);
++    c = rs_rounded(c);
++    rs_upload(xin.data, x);
++    rs_upload(gout.data, c);
++    Prec out = resmlp_forward_core(w, &a, xin.data, R, 0);
++    cudaError_t e0 = cudaDeviceSynchronize();
++    FST_CHECK(e0 == cudaSuccess);
++    std::vector<double> got = rs_get(out, (size_t)R * H);
++    double tol = sizeof(precision_t) == 2 ? 6e-2 : 2e-4;
++    for (int r = 0; r < R; r++) {
++        std::vector<double> want = rs_actor_row(ref, std::vector<double>(x.begin() + (size_t)r * H, x.begin() + (size_t)(r + 1) * H));
++        for (int h = 0; h < H; h++) FST_CHECK(fabs(got[(size_t)r * H + h] - want[(size_t)h]) <= tol * (1.0 + fabs(want[(size_t)h])));
++    }
++    if (grad) {
++        Prec gx = resmlp_backward(w, gout, &a, 0);
++        puf_dw_join(0);
++        cudaError_t e1 = cudaDeviceSynchronize();
++        FST_CHECK(e1 == cudaSuccess);
++        std::vector<double> ggot = rs_get(gx, (size_t)R * H);
++        // d/dx of sum(out * c), by central differences on the double replay, for a few inputs.
++        for (int k = 0; k < 12; k++) {
++            int r = k % R, h = (k * 5) % H;
++            double eps = 1e-5, lp = 0.0, lm = 0.0;
++            for (int s = 0; s < 2; s++) {
++                std::vector<double> xr(x.begin() + (size_t)r * H, x.begin() + (size_t)(r + 1) * H);
++                xr[(size_t)h] += s == 0 ? eps : -eps;
++                std::vector<double> o = rs_actor_row(ref, xr);
++                double sum = 0.0;
++                for (int j = 0; j < H; j++) sum += o[(size_t)j] * c[(size_t)r * H + j];
++                (s == 0 ? lp : lm) = sum;
++            }
++            double fd = (lp - lm) / (2.0 * eps);
++            FST_CHECK(fabs(ggot[(size_t)r * H + h] - fd) <= 2e-3 * (1.0 + fabs(fd)));
++        }
++        // And a few weights: fc1 of block 0, fc2 of block 1, a LayerNorm gamma, the output LayerNorm's beta.
++        struct Probe { int reg; size_t at; Prec* grad_t; };
++        Probe probes[] = {{2, 5, &a.fc1_wgrad[0]}, {7, 20, &a.fc2_wgrad[1]}, {4, 3, &a.ln_wgrad[1]}, {9, 7, &a.out_ln_bgrad}};
++        for (const Probe& p : probes) {
++            double eps = 1e-5, lp = 0.0, lm = 0.0;
++            for (int s = 0; s < 2; s++) {
++                RsActor mod = ref;
++                mod.t[(size_t)p.reg][p.at] += s == 0 ? eps : -eps;
++                double sum = 0.0;
++                for (int r = 0; r < R; r++) {
++                    std::vector<double> o = rs_actor_row(mod, std::vector<double>(x.begin() + (size_t)r * H, x.begin() + (size_t)(r + 1) * H));
++                    for (int j = 0; j < H; j++) sum += o[(size_t)j] * c[(size_t)r * H + j];
++                }
++                (s == 0 ? lp : lm) = sum;
++            }
++            double fd = (lp - lm) / (2.0 * eps);
++            std::vector<double> gw = rs_get(*p.grad_t, p.at + 1);
++            FST_CHECK(fabs(gw[p.at] - fd) <= 2e-3 * (1.0 + fabs(fd)));
++        }
++    }
++    return 0;
++}
++
++// The critic: z0 = [obs, priv]; two LN+GELU layers; V = c_out . z2.
++static double rs_critic_v(const std::vector<std::vector<double>>& t, std::vector<double> z0, int Z) {
++    std::vector<double> z = rs_ln(rs_mv(t[0], CRITIC_H, Z, z0), t[1], t[2]);
++    for (double& v : z) v = rs_gelu(v);
++    z = rs_ln(rs_mv(t[3], CRITIC_H, CRITIC_H, z), t[4], t[5]);
++    for (double& v : z) v = rs_gelu(v);
++    double s = 0.0;
++    for (int h = 0; h < CRITIC_H; h++) s += t[6][(size_t)h] * z[(size_t)h];
++    return s;
++}
++
++static int rs_critic_test(bool grad) {
++    const int O = 12, P = 5, R = 4, AH = 16, Z = O + P;
++    PrivCritic c = {};
++    c.obs_dim = O; c.priv_dim = P; c.actor_h = AH; c.critic_on = 1; c.legal_only = 0; c.aux_on = 0;
++    Allocator params = {}, acts = {}, grads = {};
++    critic_reg_params(&c, &params);
++    critic_reg_train(&c, &acts, &grads, R);
++    Prec obs = {.shape = {R, O}}, priv = {.shape = {R, P}};
++    Float gv = {.shape = {R}};
++    alloc_register(&acts, &obs);
++    alloc_register(&acts, &priv);
++    alloc_register(&acts, &gv);
++    alloc_create(&params);
++    alloc_create(&acts);
++    alloc_create(&grads);
++    unsigned seed = 99u;
++    std::vector<std::vector<double>> t;
++    for (int i = 0; i < 7; i++) {   // the critic's seven tensors; the aux head's is the last registration
++        AllocEntry& e = params.regs[i];
++        size_t n = (size_t)numel(e.shape);
++        std::vector<double> v(n);
++        bool gamma = i == 1 || i == 4;
++        bool matrix = ndim(e.shape) == 2;
++        double scale = i == 0 ? 0.5 : (i == 3 ? 0.08 : 0.3);
++        for (size_t k = 0; k < n; k++) v[k] = matrix ? scale * fst_rand(&seed) : (gamma ? 1.0 + 0.3 * fst_rand(&seed) : 0.3 * fst_rand(&seed));
++        v = rs_rounded(v);
++        rs_upload(*e.data_ptr, v);
++        t.push_back(v);
++    }
++    std::vector<double> ob((size_t)R * O), pr((size_t)R * P), g((size_t)R);
++    for (auto& v : ob) v = fst_rand(&seed);
++    for (auto& v : pr) v = fst_rand(&seed);
++    for (auto& v : g) v = fst_rand(&seed);
++    ob = rs_rounded(ob); pr = rs_rounded(pr);
++    rs_upload(obs.data, ob);
++    rs_upload(priv.data, pr);
++    std::vector<float> gf(g.begin(), g.end());
++    cudaMemcpy(gv.data, gf.data(), gf.size() * sizeof(float), cudaMemcpyHostToDevice);
++    critic_forward_rows(&c, obs, priv, 0);
++    cudaError_t e0 = cudaDeviceSynchronize();
++    FST_CHECK(e0 == cudaSuccess);
++    std::vector<double> vgot = rs_get(c.v, (size_t)R);
++    double tol = sizeof(precision_t) == 2 ? 8e-2 : 5e-4;
++    auto row_z0 = [&](int r) {
++        std::vector<double> z((size_t)Z);
++        for (int j = 0; j < O; j++) z[(size_t)j] = ob[(size_t)r * O + j];
++        for (int j = 0; j < P; j++) z[(size_t)(O + j)] = pr[(size_t)r * P + j];
++        return z;
++    };
++    for (int r = 0; r < R; r++) {
++        double want = rs_critic_v(t, row_z0(r), Z);
++        FST_CHECK(fabs(vgot[(size_t)r] - want) <= tol * (1.0 + fabs(want)));
++    }
++    if (grad) {
++        critic_backward(&c, gv.data, 0);
++        cudaError_t e1 = cudaDeviceSynchronize();
++        FST_CHECK(e1 == cudaSuccess);
++        // loss = sum_r g[r] * V[r]. A few entries of c_out, c2 and c1.
++        struct Probe { int reg; size_t at; Prec* grad_t; };
++        Probe probes[] = {{6, 11, &c.c_out_g}, {3, 700, &c.c2_g}, {0, 33, &c.c1_g}, {1, 9, &c.ln1_wg}};
++        for (const Probe& p : probes) {
++            double eps = 1e-5, lp = 0.0, lm = 0.0;
++            for (int s = 0; s < 2; s++) {
++                std::vector<std::vector<double>> mod = t;
++                mod[(size_t)p.reg][p.at] += s == 0 ? eps : -eps;
++                double sum = 0.0;
++                for (int r = 0; r < R; r++) sum += g[(size_t)r] * rs_critic_v(mod, row_z0(r), Z);
++                (s == 0 ? lp : lm) = sum;
++            }
++            double fd = (lp - lm) / (2.0 * eps);
++            std::vector<double> gw = rs_get(*p.grad_t, p.at + 1);
++            FST_CHECK(fabs(gw[p.at] - fd) <= 5e-3 * (1.0 + fabs(fd)));
++        }
++    }
++    return 0;
++}
++
++// The aux loss: the gradient the kernel writes against a finite difference of the host loss, the row mask (forced, and target 31
++// off) and the count.
++static double rs_aux_loss(const std::vector<double>& p, const std::vector<double>& y, const std::vector<char>& forced, int R, double coef) {
++    double sum = 0.0;
++    int n = 0;
++    for (int r = 0; r < R; r++) {
++        if (forced[(size_t)r] || y[(size_t)r * AUX_N + AUX_N - 1] <= 0.5) continue;
++        n++;
++        double l = 0.0;
++        for (int j = 0; j < AUX_N; j++) {
++            double pj = p[(size_t)r * AUX_N + j], yj = y[(size_t)r * AUX_N + j];
++            bool cont = j <= 3 || j == 8 || j == 23 || j == 30;
++            l += cont ? (pj - yj) * (pj - yj) : fmax(pj, 0.0) - pj * yj + log1p(exp(-fabs(pj)));
++        }
++        sum += l / AUX_N;
++    }
++    return n > 0 ? coef * sum / n : 0.0;
++}
++
++static int rs_aux_test(bool grad) {
++    const int R = 7;
++    const double coef = 0.1;
++    Allocator acts = {};
++    Prec logits = {.shape = {R, AUX_N}}, tgt = {.shape = {R, AUX_N}}, gradp = {.shape = {R, AUX_N}};
++    Float rowloss = {.shape = {R}}, inv = {.shape = {1}}, forced = {.shape = {R}}, stats = {.shape = {4}};
++    alloc_register(&acts, &logits); alloc_register(&acts, &tgt); alloc_register(&acts, &gradp);
++    alloc_register(&acts, &rowloss); alloc_register(&acts, &inv); alloc_register(&acts, &forced); alloc_register(&acts, &stats);
++    alloc_create(&acts);
++    unsigned seed = 5u;
++    std::vector<double> p((size_t)R * AUX_N), y((size_t)R * AUX_N);
++    std::vector<char> fr((size_t)R, 0);
++    for (int r = 0; r < R; r++) {
++        for (int j = 0; j < AUX_N; j++) {
++            bool cont = j <= 3 || j == 8 || j == 23 || j == 30;
++            p[(size_t)r * AUX_N + j] = 2.0 * fst_rand(&seed);
++            y[(size_t)r * AUX_N + j] = cont ? 3.0 * fst_rand(&seed) : (fst_rand(&seed) > 0.0 ? 1.0 : 0.0);
++        }
++        y[(size_t)r * AUX_N + AUX_N - 1] = (r == 2) ? 0.0 : 1.0;   // row 2 has no valid target
++        fr[(size_t)r] = (r == 4);                                  // row 4 is forced
++    }
++    p = rs_rounded(p); y = rs_rounded(y);
++    rs_upload(logits.data, p);
++    rs_upload(tgt.data, y);
++    std::vector<float> ff((size_t)R, 0.0f);
++    ff[4] = 1.0f;
++    cudaMemcpy(forced.data, ff.data(), ff.size() * sizeof(float), cudaMemcpyHostToDevice);
++    cudaMemset(stats.data, 0, 4 * sizeof(float));
++    aux_count_kernel<<<1, 256>>>(tgt.data, forced.data, R, inv.data);
++    aux_loss_kernel<<<grid_size(R), BLOCK_SIZE>>>(gradp.data, rowloss.data, logits.data, tgt.data, forced.data, inv.data, (float)coef, R);
++    aux_loss_reduce_kernel<<<1, 256>>>(rowloss.data, R, inv.data, (float)coef, stats.data);
++    cudaError_t e0 = cudaDeviceSynchronize();
++    FST_CHECK(e0 == cudaSuccess);
++    std::vector<float> inv_h = fst_get_f(inv.data, 1);
++    FST_CHECK(fabs(inv_h[0] - 1.0 / 5.0) < 1e-7);   // 7 rows, one forced, one without a valid target
++    std::vector<float> st = fst_get_f(stats.data, 4);
++    double want_loss = rs_aux_loss(p, y, fr, R, coef);
++    FST_CHECK(fabs(st[0] - want_loss) <= 2e-4 * (1.0 + fabs(want_loss)) && st[1] == 1.0f);
++    std::vector<double> g = rs_get(gradp, (size_t)R * AUX_N);
++    for (int j = 0; j < AUX_N; j++) {   // the forced row and the row without a valid target have no gradient
++        FST_CHECK(g[(size_t)4 * AUX_N + j] == 0.0 && g[(size_t)2 * AUX_N + j] == 0.0);
++    }
++    if (grad) {
++        for (int k = 0; k < 14; k++) {
++            int r = (k * 3) % R, j = (k * 7) % AUX_N;
++            double eps = 1e-5, lp = 0.0, lm = 0.0;
++            for (int s = 0; s < 2; s++) {
++                std::vector<double> pm = p;
++                pm[(size_t)r * AUX_N + j] += s == 0 ? eps : -eps;
++                (s == 0 ? lp : lm) = rs_aux_loss(pm, y, fr, R, coef);
++            }
++            double fd = (lp - lm) / (2.0 * eps);
++            FST_CHECK(fabs(g[(size_t)r * AUX_N + j] - fd) <= 2e-3 * (1.0 + fabs(fd)));
++        }
++    }
++    return 0;
++}
++
++
++// 18.2c3.1. The decoder's value row under the separate critic: zeroed after init, and still exactly zero after optimizer steps whose
++// gradient has a zero row there (what the trainer produces: the decoder's backward gets grad_value 0).
++static int rs_value_row_test(void) {
++    cublas_init_handle();
++    const int IN = 24, H = 16, L = 1;
++    Arch arch = build_arch(IN, H, L, FICE_NUM_MACROS, false, 4);
++    arch_set_encoder(&arch, 1);
++    arch_set_network_resmlp(&arch);
++    Allocator params = {}, acts = {}, grads_alloc = {};
++    Weights w = weights_create(&arch, &params);
++    Muon muon = {};
++    muon_init(&muon, &params, 0.9, &acts);
++    Prec grad = {.shape = {params.total_elems}};
++    alloc_register(&grads_alloc, &grad);
++    alloc_create(&params);
++    alloc_create(&acts);
++    alloc_create(&grads_alloc);
++    Prec param = {.data = (precision_t*)params.mem, .shape = {params.total_elems}};
++    ulong seed = 11;
++    weights_init(&arch, w, &seed, 0);
++    Float master;
++    master_weights_setup(&master, &param, true, 0);
++    float lr = 0.01f;
++    cudaMemcpy(muon.lr, &lr, sizeof(float), cudaMemcpyHostToDevice);
++    DecoderWeights* dw = (DecoderWeights*)w.decoder;
++    long off = (long)(dw->weight.data - param.data) + (long)dw->output_dim * H;
++    FST_CHECK(dw->output_dim == FICE_NUM_MACROS && off > 0 && off + H <= params.total_elems);
++    // Kaiming init gave row 46 non-zero values; the zeroing takes them out of both copies.
++    std::vector<float> before = fst_get_p(param.data + off, H);
++    bool any = false;
++    for (float v : before) any = any || v != 0.0f;
++    FST_CHECK(any);
++    zero_decoder_value_row(&w, &param, &master, 0);
++    cudaDeviceSynchronize();
++    std::vector<float> row_param = fst_get_p(param.data + off, H);
++    std::vector<float> row_master(H);
++    cudaMemcpy(row_master.data(), master.data + off, H * sizeof(float), cudaMemcpyDeviceToHost);
++    for (int i = 0; i < H; i++) FST_CHECK(row_param[i] == 0.0f && row_master[i] == 0.0f);
++    // Row 0 of the decoder moves under the optimizer; row 46 does not.
++    long off0 = (long)(dw->weight.data - param.data);
++    std::vector<float> first = fst_get_p(param.data + off0, H);
++    unsigned rseed = 31u;
++    for (int step = 0; step < 2; step++) {
++        std::vector<float> g((size_t)params.total_elems);
++        for (auto& v : g) v = fst_rand(&rseed);
++        for (int i = 0; i < H; i++) g[(size_t)off + i] = 0.0f;
++        precision_t* tmp = fst_dev_p(g);
++        cudaMemcpy(grad.data, tmp, g.size() * sizeof(precision_t), cudaMemcpyDeviceToDevice);
++        cudaFree(tmp);
++        muon_step(&muon, master, grad, 1.0f, 0, NULL);
++        if (USE_BF16) {
++            int n = (int)params.total_elems;
++            cast<<<grid_size(n), BLOCK_SIZE>>>(param.data, master.data, n);
++        }
++        cudaError_t e = cudaDeviceSynchronize();
++        FST_CHECK(e == cudaSuccess);
++    }
++    row_param = fst_get_p(param.data + off, H);
++    cudaMemcpy(row_master.data(), master.data + off, H * sizeof(float), cudaMemcpyDeviceToHost);
++    for (int i = 0; i < H; i++) FST_CHECK(row_param[i] == 0.0f && row_master[i] == 0.0f);
++    std::vector<float> after = fst_get_p(param.data + off0, H);
++    bool moved = false;
++    for (int i = 0; i < H; i++) moved = moved || after[i] != first[i];
++    FST_CHECK(moved);
++    return 0;
++}
++
++static int resmlp_self_test(void) {
++    cublas_init_handle();   // the GEMMs the real kernels run on
++    bool grad = sizeof(precision_t) == 4;
++    if (!grad) printf("resmlp-self-test: bf16 build, finite-difference checks skipped (run the float build)\n");
++    if (rs_actor_test(grad) != 0) return 1;
++    if (rs_critic_test(grad) != 0) return 1;
++    if (rs_aux_test(grad) != 0) return 1;
++    if (rs_value_row_test() != 0) return 1;
++    printf("resmlp-self-test ok\n");
++    return 0;
++}
+ #endif
+ 
+ #ifdef PUFFERLIB_BUILD_MAIN
+@@ -7374,6 +8130,8 @@
+         return forced_self_test();
+     } else if (strcmp(mode, "v2-ppo-self-test") == 0) {
+         return v2_ppo_self_test();
++    } else if (strcmp(mode, "resmlp-self-test") == 0) {
++        return resmlp_self_test();
+     } else {
+         assert(0 && "unknown mode (train|eval|match|sweep)");
+     }

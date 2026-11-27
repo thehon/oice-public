@@ -1,0 +1,74 @@
+{
+  "note": "Stage 7 experiment 1 screen, seed 75 remainder: s15-replay2-d8-s75 and s15-hor128-d8-s75, lost when the s75 box passed its 4-hour deadline. Split from sweeps/s15-s77.json, which with them exceeded the 8-hour rental cap. Launch approved in advance by Henry 2026-10-10.",
+  "base_commit": "d0467a2a1901574ad7a1eea2ccd8d302eadb3297",
+  "arms": [
+    {
+      "id": "s15-replay2-d8-s75",
+      "wall_clock_s": 860,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "base.seed": "75",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "train.replay_ratio": "2"
+      },
+      "proposal": {
+        "hypothesis": "More gradient per sample on a 67-second run. The s10 recipe with train.replay_ratio 2 keeps held-out panel v4 M and lifts rung 8 M over s10-botleague-d8-s75.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s10-botleague-d8-s75"
+        },
+        "parent": "s10-botleague-d8-s75",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Stage 7 experiment 1",
+        "rationale": "Stage 7 experiment 1, pre-registered in ARCHITECTURE_IMPLEMENTATION.md: a 3-seed screen (75, 76, 77) of one never-swept PPO knob on s10's recipe. Screen rule: both 3-seed means at or above s10's go to a 5-seed confirm in s16; below by more than one seed SD is dropped.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "base.seed": "75",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "train.replay_ratio": "2"
+        }
+      }
+    },
+    {
+      "id": "s15-hor128-d8-s75",
+      "wall_clock_s": 860,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "base.seed": "75",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "train.horizon": "128"
+      },
+      "proposal": {
+        "hypothesis": "16 decisions per segment is short for a 3600-frame round; 128 frames doubles the credit-assignment window (minibatch_size unchanged). The s10 recipe with train.horizon 128 keeps held-out panel v4 M and lifts rung 8 M over s10-botleague-d8-s75.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s10-botleague-d8-s75"
+        },
+        "parent": "s10-botleague-d8-s75",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Stage 7 experiment 1",
+        "rationale": "Stage 7 experiment 1, pre-registered in ARCHITECTURE_IMPLEMENTATION.md: a 3-seed screen (75, 76, 77) of one never-swept PPO knob on s10's recipe. Screen rule: both 3-seed means at or above s10's go to a 5-seed confirm in s16; below by more than one seed SD is dropped.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "base.seed": "75",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "train.horizon": "128"
+        }
+      }
+    }
+  ]
+}

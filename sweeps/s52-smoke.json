@@ -1,0 +1,63 @@
+{
+ "note": "16.12 pool smoke: one D arm at 2M steps (the two-member split in the trainer log). No launch until Henry's go.",
+ "base_commit": "313dc8771f37be551ce6d578fcb0c0243e34cda0",
+ "launch_allowed": false,
+ "arms": [
+  {
+   "id": "s52smoke-D-d14-s181",
+   "wall_clock_s": 1800,
+   "panel": "v4",
+   "ladder": "fast",
+   "population_allow": [
+    "s34a2-exp-shipsearch-s95",
+    "s42a-cont-d14-s102"
+   ],
+   "overrides": {
+    "env.delay": "14",
+    "vec.hist_policy_percent": "1.0",
+    "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+    "train.ent_coef": "0.0003",
+    "selfplay.pool_mode": "grow",
+    "base.checkpoint_interval": "10",
+    "selfplay.opp_timeout_steps": "10000000",
+    "base.seed": "181",
+    "train.total_timesteps": "2000000",
+    "selfplay.pfsp_p": "2",
+    "train.init_run": "s41c-ctl-d14-s101@99614720",
+    "env.obs_spec": "8",
+    "env.read_block_off": "1",
+    "selfplay.population_runs": "s34a2-exp-shipsearch-s95@99614720,s42a-cont-d14-s102@99614720",
+    "selfplay.population_share": "0.40625"
+   },
+   "proposal": {
+    "hypothesis": "16.12 pool smoke: 2M steps of the seed-181 D arm; no result is read from it.",
+    "predicts": {
+     "metric": "M",
+     "rung": 8,
+     "direction": "increase",
+     "vs": "s41c-ctl-d14-s101"
+    },
+    "parent": "s41c-ctl-d14-s101",
+    "proposer": "16.12a prep, ARCHITECTURE_IMPLEMENTATION.md",
+    "rationale": "Pre-registered before launch. Paired by seed with s49a-C-d14-s181: the same warm start, pool, PFSP, ent_coef, seed and block flag, and a different population. Waiver: population_allow lists both members (s34a2 is calibration split; s42a is in no split table) because the ticket trains against both on purpose and scores against EXP1 and against s42b and s42c. Scored at the final checkpoint 99614720 by eval/research/16.12/score.py under the frozen 16.12 stage-1 rule. No launch until Henry's go.",
+    "overrides": {
+     "env.delay": "14",
+     "vec.hist_policy_percent": "1.0",
+     "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+     "train.ent_coef": "0.0003",
+     "selfplay.pool_mode": "grow",
+     "base.checkpoint_interval": "10",
+     "selfplay.opp_timeout_steps": "10000000",
+     "base.seed": "181",
+     "train.total_timesteps": "2000000",
+     "selfplay.pfsp_p": "2",
+     "train.init_run": "s41c-ctl-d14-s101@99614720",
+     "env.obs_spec": "8",
+     "env.read_block_off": "1",
+     "selfplay.population_runs": "s34a2-exp-shipsearch-s95@99614720,s42a-cont-d14-s102@99614720",
+     "selfplay.population_share": "0.40625"
+    }
+   }
+  }
+ ]
+}

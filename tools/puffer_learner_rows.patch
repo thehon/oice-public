@@ -1,0 +1,417 @@
+--- a/src/algo.cu
++++ b/src/algo.cu
+@@ -1749,6 +1749,9 @@
+     // 14.3b. NULL unless the FORCED instantiation runs.
+     const float* forced;
+     const float* inv_free;
++    // 17.1a. 1: a forced row stays in the value loss, which then averages over every row. 0 (and every run
++    // that never sets it) leaves the 14.3b expressions as they were.
++    int value_all;
+ };
+ 
+ struct PPOBufs {
+@@ -2011,6 +2014,11 @@
+     if constexpr (FORCED) {
+         inv_NT = *a.inv_free;
+     }
++    // 17.1a. The value loss's own scale: every row when value_all, else the same as the policy's.
++    float inv_val = inv_NT;
++    if constexpr (FORCED) {
++        if (a.value_all) inv_val = 1.0f / float(total_elements);
++    }
+ 
+     __shared__ float block_losses[LOSS_N][PPO_THREADS];
+     for (int c = 0; c < LOSS_N; c++) {
+@@ -2068,9 +2076,9 @@
+         float v_loss_clipped = (v_clipped - ret) * (v_clipped - ret);
+         float v_loss = 0.5f * fmaxf(v_loss_unclipped, v_loss_clipped);
+         float d_val_pred = (v_loss_clipped > v_loss_unclipped) ? 0.0f : (val_pred - ret);
+-        a.grad_values_pred[nt] = inv_NT * a.vf_coef * d_val_pred;
++        a.grad_values_pred[nt] = inv_val * a.vf_coef * d_val_pred;
+         if constexpr (FORCED) {
+-            if (row_forced) a.grad_values_pred[nt] = 0.0f;
++            if (row_forced && !a.value_all) a.grad_values_pred[nt] = 0.0f;
+         }
+         float clip_lo = 1.0f - a.clip_coef;
+         float clip_hi = 1.0f + a.clip_coef;
+@@ -2188,6 +2196,12 @@
+             }
+         }
+         (void)distil_kl_row;
++        if constexpr (FORCED) {
++            // 17.1a. The value term at its own scale. Without value_all this is the line above, unchanged.
++            if (a.value_all) {
++                thread_loss = (pg_loss - ent_coef * total_entropy) * inv_NT + a.vf_coef * v_loss * inv_val;
++            }
++        }
+         if constexpr (DECISION) {
+             int nd = *a.n_decision;
+             if (nd > 0 && row_decision) decision_entropy = total_entropy;
+@@ -2197,12 +2211,14 @@
+         if constexpr (FORCED) {
+             // Select, not multiply: a forced row's terms are dropped even if non-finite.
+             if (row_forced) {
+-                pg_loss = 0.0f; v_loss = 0.0f; total_entropy = 0.0f; thread_loss = 0.0f;
++                float value_term = a.value_all ? a.vf_coef * v_loss * inv_val : 0.0f;
++                pg_loss = 0.0f; total_entropy = 0.0f; thread_loss = value_term;
++                if (!a.value_all) v_loss = 0.0f;
+                 logratio = 0.0f; ratio = 1.0f;
+             }
+         }
+         block_losses[LOSS_PG][tid] = pg_loss * inv_NT;
+-        block_losses[LOSS_VF][tid] = v_loss * inv_NT;
++        block_losses[LOSS_VF][tid] = v_loss * inv_val;
+         block_losses[LOSS_ENT][tid] = total_entropy * inv_NT;
+         block_losses[LOSS_TOTAL][tid] = thread_loss;
+         block_losses[LOSS_OLD_APPROX_KL][tid] = (-logratio) * inv_NT;
+@@ -2255,7 +2271,8 @@
+         float* decision_stats,
+         float distil_coef, const float* distil_target, const float* distil_flag,
+         float* distil_kl,
+-        const float* forced = NULL, float* forced_inv = NULL, float* forced_stats = NULL) {
++        const float* forced = NULL, float* forced_inv = NULL, float* forced_stats = NULL,
++        int value_all = 0) {
+     int N = dec_out.shape[0], T = dec_out.shape[1], fused_cols = dec_out.shape[2];
+     int A_total = fused_cols - 1;  // last column is value
+     int total = N * T;
+@@ -2295,6 +2312,7 @@
+         .distil_kl_n = distil_kl ? distil_kl + 1 : NULL,
+         .forced = forced,
+         .inv_free = forced_inv,
++        .value_all = value_all,
+     };
+     // 14.3b. Plain PPO only (the trainer refuses the other loss options).
+     if (forced != NULL) {
+--- a/src/pufferl.cu
++++ b/src/pufferl.cu
+@@ -335,6 +335,9 @@
+     bool async;
+     bool reset_every_horizon;
+     bool reset_on; // 14.3b. env.reset_share > 0. 0 builds nothing new.
++    bool learner_rows_only;  // 17.1a. train.learner_rows_only. A seat the learner did not play leaves every loss.
++    bool learner_rows_value; // 17.1a. train.learner_rows_value. 0 keeps those rows in the value loss only.
++    bool row_mask_on;        // 17.1a. reset_on || learner_rows_only: the row-mask buffers and kernel instance exist.
+     bool cudagraphs;
+     bool profile;
+     int rank;
+@@ -1421,7 +1424,7 @@
+         memset(vec->distil_target, 0, rows * sizeof(float));
+         memset(vec->distil_flag, 0, (size_t)total_agents * sizeof(float));
+     }
+-    if (p->hypers.reset_on) {
++    if (p->hypers.row_mask_on) {
+         cudaHostAlloc((void**)&vec->forced, (size_t)total_agents * sizeof(float),
+             cudaHostAllocPortable);
+         memset(vec->forced, 0, (size_t)total_agents * sizeof(float));
+@@ -1581,8 +1584,9 @@
+                 a->terminals = vec->terminals + phys;
+                 a->action_mask = vec->action_mask + (size_t)phys * vec->mask_size;
+ #ifdef FICE_DISTIL
+-                // Task 9.3h. Only the learner's rows reach the loss, so a
+-                // frozen or bot seat is not searched.
++                // Task 9.3h. A frozen or bot seat is not searched: the oracle
++                // target is built for the learner's rows. (The PPO loss itself
++                // sees every row unless train.learner_rows_only is 1.)
+                 if (vec->distil_target && policy == 0) {
+                     eptr->distil_target[s] = vec->distil_target
+                         + (size_t)phys * (size_t)FICE_NUM_MACROS;
+@@ -1591,9 +1595,19 @@
+                     eptr->distil_target[s] = NULL;
+                     eptr->distil_flag[s] = NULL;
+                 }
+-                // 14.3b. Every seat's row is flagged, the frozen seat's too,
+-                // because every row reaches the loss (PHASE6 E.9).
+-                eptr->forced_flag[s] = vec->forced ? vec->forced + phys : NULL;
++                // 14.3b. Every seat's row can be flagged, the frozen seat's too,
++                // because without train.learner_rows_only every row reaches the PPO loss
++                // (PHASE6 E.9; "Only the learner's rows reach the loss" above is true of the
++                // distillation target alone).
++                // 17.1a. With learner_rows_only a seat the learner did not play (a frozen
++                // policy, a population member, a bot) is flagged once, here, and its env
++                // pointer is NULL so nothing ever clears it: its row never reaches a loss.
++                if (vec->forced && p->hypers.learner_rows_only && policy != 0) {
++                    vec->forced[phys] = 1.0f;
++                    eptr->forced_flag[s] = NULL;
++                } else {
++                    eptr->forced_flag[s] = vec->forced ? vec->forced + phys : NULL;
++                }
+ #endif
+             }
+             eptr->tag = tag;
+@@ -2381,6 +2395,42 @@
+     rewards[idx] = from_float(to_float(rewards[idx]) - coef * gamma * v);
+ }
+ 
++// 17.1a. Agent rows are grouped by policy inside each buffer, the learner's block first, so with
++// train.learner_rows_only a minibatch of consecutive agent segments is often all one side. A minibatch with no
++// learner row has no loss, so its optimizer step is skipped: a zero-gradient Muon step still moves the weights by
++// the momentum buffer, and "contributes nothing" has to mean nothing. The layout is fixed for the run, so the
++// answer is too, and it is baked into the captured CUDA graph.
++static int minibatch_has_learner_rows(const PuffeRL* pufferl, int first_segment, int segments) {
++    const VecEnv* vec = pufferl->vec;
++    int apb = vec->agents_per_buf;
++    if (apb <= 0) return 1;
++    for (int a = first_segment; a < first_segment + segments; ++a) {
++        if (a % apb < vec->policy_layout[1]) return 1;
++    }
++    return 0;
++}
++
++// Whether a minibatch's optimizer step is skipped. Only L (learner_rows_value 1) skips: its opponent-only minibatches
++// have no loss at all. V (learner_rows_value 0) keeps those rows in the value loss, so an opponent-only minibatch has a
++// value gradient and takes its step, and V keeps K's step count. 17.1a rework 1.
++static int learner_rows_step_skipped(int learner_rows_only, int learner_rows_value, int has_learner_row) {
++    return learner_rows_only && learner_rows_value && !has_learner_row;
++}
++
++// Counts for the epoch-0 line: the minibatches that have a learner row (returned) and those that take a step.
++static int learner_minibatches(const PuffeRL* pufferl, int total_minibatches, int mb_segs, int n_rows,
++        int* steps) {
++    const Hypers* h = &pufferl->hypers;
++    int with_learner = 0;
++    *steps = 0;
++    for (int mb = 0; mb < total_minibatches; ++mb) {
++        int has = minibatch_has_learner_rows(pufferl, (mb * mb_segs) % n_rows, mb_segs);
++        with_learner += has;
++        *steps += !learner_rows_step_skipped(h->learner_rows_only, h->learner_rows_value, has);
++    }
++    return with_learner;
++}
++
+ static void train_epoch_gpu(PuffeRL* pufferl, RolloutBuf src, int slot,
+         cudaStream_t stream) {
+     Hypers* hypers = &pufferl->hypers;
+@@ -2456,6 +2506,10 @@
+     Policy* primary = &pufferl->policies[0];
+     for (int mb = 0; mb < total_minibatches; ++mb) {
+         int dest_off = (mb * mb_segs) % n_rows;
++        if (learner_rows_step_skipped(hypers->learner_rows_only, hypers->learner_rows_value,
++                minibatch_has_learner_rows(pufferl, dest_off, Nmb))) {
++            continue;  // 17.1a. L only: no learner row, no loss, no optimizer step. V never skips.
++        }
+         TrainGraph graph = pufferl->train_buf;
+         graph.mb_obs = slice_rows(rollouts->observations, dest_off, Nmb);
+         graph.mb_actions = slice_rows(rollouts->actions, dest_off, Nmb);
+@@ -2510,7 +2564,8 @@
+             rollouts->distil_flag.data ? graph.mb_distil_flag.data : NULL,
+             pufferl->distil_kl,
+             rollouts->forced.data ? graph.mb_forced.data : NULL,
+-            pufferl->forced_inv, pufferl->forced_stats);
++            pufferl->forced_inv, pufferl->forced_stats,
++            (hypers->learner_rows_only && !hypers->learner_rows_value) ? 1 : 0);
+ 
+         Float grad_logits = pufferl->ppo_bufs.grad_logits;
+         Float grad_logstd = pufferl->is_continuous
+@@ -2571,6 +2626,19 @@
+ 
+     int slot = hypers->async ? pufferl->async_ready_slot : 0;
+     int total_minibatches = hypers->replay_ratio * batch_size / hypers->minibatch_size;
++    if (hypers->learner_rows_only && pufferl->epoch == 0) {
++        int steps = 0;
++        int with_learner = learner_minibatches(pufferl, total_minibatches, hypers->minibatch_size / hypers->horizon,
++            (int)pufferl->train_rollouts.observations.shape[0], &steps);
++        if (hypers->learner_rows_value) {
++            printf("learner_rows_only on: %d of %d minibatches per epoch have a learner row and take an optimizer step\n",
++                steps, total_minibatches);
++        } else {
++            printf("learner_rows_only on (value only on opponent rows): %d of %d minibatches per epoch take an optimizer "
++                "step; value only on %d\n", steps, total_minibatches, total_minibatches - with_learner);
++        }
++        fflush(stdout);
++    }
+     bool first = hypers->cudagraphs && pufferl->train_cudagraph[slot] == NULL;
+     profile_begin("train_forward_backward", hypers->profile);
+     if (first) {
+@@ -2855,8 +2923,12 @@
+         .reset_every_horizon = puf_ini_get(ini, "base", "reset_every_horizon") != 0,
+ #ifdef FICE_DISTIL
+         .reset_on = puf_ini_get(ini, "env", "reset_share") > 0.0f,
++        .learner_rows_only = puf_ini_get(ini, "train", "learner_rows_only") != 0,
++        .learner_rows_value = puf_ini_get(ini, "train", "learner_rows_value") != 0,
+ #else
+         .reset_on = false,
++        .learner_rows_only = false,
++        .learner_rows_value = true,
+ #endif
+         .cudagraphs = puf_ini_get(ini, "base", "cudagraphs") >= 0,
+         .profile = puf_ini_get(ini, "base", "profile") != 0,
+@@ -2876,6 +2948,19 @@
+             exit(1);
+         }
+     }
++    // 17.1a. The row mask is the forced-row mask of 14.3b, so it has the same limits.
++    hypers.row_mask_on = hypers.reset_on || hypers.learner_rows_only;
++    if (hypers.learner_rows_only) {
++        if (PUF_BACKEND == PUF_GPU || hypers.minimax_coef > 0.0f || hypers.reset_every_horizon
++            || hypers.decision_loss || hypers.distil_coef > 0.0f) {
++            fprintf(stderr, "train.learner_rows_only is refused with the GPU env, selfplay.minimax_coef,"
++                " base.reset_every_horizon, train.decision_loss or train.distil_coef\n");
++            exit(1);
++        }
++    } else if (!hypers.learner_rows_value) {
++        fprintf(stderr, "train.learner_rows_value 0 needs train.learner_rows_only 1\n");
++        exit(1);
++    }
+     if (hypers.distil_coef < 0.0f) {
+         fprintf(stderr, "train.distil_coef %g is negative\n", hypers.distil_coef);
+         exit(1);
+@@ -3021,7 +3106,7 @@
+         pufferl->distil_mlp = ini_encoder_kind(ini, "policy", "encoder", 0);
+         pufferl->distil_obs_spec = (int)puf_ini_get(ini, "env", "obs_spec");
+     }
+-    if (hypers.reset_on) {
++    if (hypers.row_mask_on) {
+         pufferl->env.forced = {.shape = {total_agents, 1}};
+         cudaMalloc((void**)&pufferl->env.forced.data, (size_t)total_agents * sizeof(float));
+         cudaMemset(pufferl->env.forced.data, 0, (size_t)total_agents * sizeof(float));
+@@ -3202,7 +3287,7 @@
+     int rollout_horizon = async_slots * horizon;
+     register_rollout_buffers(&pufferl->rollouts,
+         acts, rollout_horizon, total_agents, input_size, num_action_heads, act_n,
+-        hypers.distil_coef > 0.0f, hypers.reset_on);
++        hypers.distil_coef > 0.0f, hypers.row_mask_on);
+     // Carry path: per-slot initial RNN states. reset_every_horizon zeros train_state.
+     if (!hypers.reset_every_horizon) {
+         pufferl->rollouts.initial_states = {
+@@ -3212,7 +3297,7 @@
+     register_train_buffers(pufferl->train_buf, acts, minibatch_segments, horizon);
+     register_rollout_buffers(&pufferl->train_rollouts,
+         acts, total_agents, horizon, input_size, num_action_heads, act_n,
+-        hypers.distil_coef > 0.0f, hypers.reset_on);
++        hypers.distil_coef > 0.0f, hypers.row_mask_on);
+     register_ppo_buffers(pufferl->ppo_bufs, acts, minibatch_segments,
+         hypers.horizon, decoder_output_size, is_continuous);
+     pufferl->train_state = {.shape = {num_layers, total_agents, hidden_size}};
+@@ -3224,12 +3309,12 @@
+     cudaMalloc((void**)&pufferl->losses, NUM_LOSSES * sizeof(float));
+     cudaMalloc((void**)&pufferl->train_stats, TSTAT_N * sizeof(float));
+     cudaMalloc((void**)&pufferl->train_stat_partials,
+-        TSTAT_BLOCKS * (hypers.reset_on ? 3 : 2) * sizeof(float));
++        TSTAT_BLOCKS * (hypers.row_mask_on ? 3 : 2) * sizeof(float));
+     // Task 7.3. decision_loss reads these. Off leaves them unused.
+     cudaMalloc((void**)&pufferl->decision_nd, sizeof(int));
+     cudaMalloc((void**)&pufferl->decision_inv, sizeof(float));
+     cudaMalloc((void**)&pufferl->decision_stats, 4 * sizeof(float));
+-    if (hypers.reset_on) {
++    if (hypers.row_mask_on) {
+         cudaMalloc((void**)&pufferl->forced_inv, sizeof(float));
+         cudaMalloc((void**)&pufferl->forced_stats, 4 * sizeof(float));
+         cudaMemset(pufferl->forced_stats, 0, 4 * sizeof(float));
+@@ -3602,5 +3687,15 @@
+             distil_searches_item->value, distil_nk_item->value, distil_hp_item->value);
+     }
++    // 17.1a rework 2. The row-mask counters, in full names, once per log interval. [metrics] in the run ini does not carry
++    // loss/ keys, so the console is where the smoke reads them. Absent unless row_mask_on, so a flag-off frame is as it was.
++    DictItem* lr_kept = dict_find(log, "loss/learner_rows_kept");
++    DictItem* lr_frac = dict_find(log, "loss/learner_row_frac");
++    DictItem* lr_skips = dict_find(log, "loss/forced_minibatch_skips");
++    DictItem* lr_free = dict_find(log, "loss/free_row_frac");
++    if (lr_kept && lr_frac && lr_skips && lr_free) {
++        printf("learner_rows_kept %.0f learner_row_frac %.6f forced_minibatch_skips %.0f free_row_frac %.6f\n",
++            lr_kept->value, lr_frac->value, lr_skips->value, lr_free->value);
++    }
+     dash_blank();
+ 
+     int user_rows = PUF_DASH_MAX_USER_ROWS;
+@@ -4742,11 +4837,17 @@
+         dict_set(log, "loss/decision_fallback", dec[3]);
+         cudaMemset(pufferl->decision_stats, 0, sizeof(dec));
+     }
+-    if (pufferl->hypers.reset_on) {
++    if (pufferl->hypers.row_mask_on) {
+         float st[4];
+         cudaMemcpy(st, pufferl->forced_stats, sizeof(st), cudaMemcpyDeviceToHost);
+         dict_set(log, "loss/free_row_frac", st[1] > 0.0f ? st[0] / st[1] : 1.0f);
+         dict_set(log, "loss/forced_minibatch_skips", st[2]);
++        if (pufferl->hypers.learner_rows_only) {
++            // 17.1a. Kept rows summed over the minibatches since the last log (the policy, entropy and, unless
++            // learner_rows_value is 0, value divisor), and the share of the batch they are.
++            dict_set(log, "loss/learner_rows_kept", st[0]);
++            dict_set(log, "loss/learner_row_frac", st[1] > 0.0f ? st[0] / st[1] : 1.0f);
++        }
+         cudaMemset(pufferl->forced_stats, 0, sizeof(st));
+     }
+ #ifdef FICE_DISTIL
+@@ -6322,7 +6423,8 @@
+ };
+ 
+ // One minibatch of N segments of T rows. forced is per row or empty (NULL path).
+-static int fst_loss(int N, int T, const std::vector<float>& forced, bool use_forced, FstLossOut* out) {
++static int fst_loss(int N, int T, const std::vector<float>& forced, bool use_forced, FstLossOut* out,
++        int value_all = 0) {
+     constexpr int A = FICE_NUM_MACROS;
+     const int rows = N * T;
+     unsigned seed = 12345u;
+@@ -6387,7 +6489,7 @@
+     graph.mb_returns = graph.mb_gae_v;
+     ppo_loss_fwd_bwd(dec, mb_logprobs /* unused logstd */, graph, act_sizes, losses,
+         0.2f, 10.0f, 0.5f, bufs.ent_coef, bufs, false, 0, 0, NULL, NULL, NULL,
+-        0.0f, NULL, NULL, NULL, f_dev, f_inv, f_stats);
++        0.0f, NULL, NULL, NULL, f_dev, f_inv, f_stats, value_all);
+     cudaError_t e = cudaDeviceSynchronize();
+     if (e != cudaSuccess) { fprintf(stderr, "forced-self-test: %s\n", cudaGetErrorString(e)); return 1; }
+     out->grad_logits = fst_get_f(bufs.grad_logits.data, (size_t)rows * A);
+@@ -6411,6 +6513,54 @@
+     return o.grad_values[row] == 0.0f;
+ }
+ 
++// 17.1a. train.learner_rows_value 0: masked rows stay in the value loss, averaged over every row, and nowhere else.
++// Alternate segments are masked (a seat the learner did not play is one whole sequence per agent).
++static int fst_value_all_tests(void) {
++    constexpr int A = FICE_NUM_MACROS;
++    const int N = 4, T = 64, rows = N * T;
++    FstLossOut base, keep, drop;
++    FST_CHECK(fst_loss(N, T, {}, false, &base) == 0);
++    std::vector<float> f(rows, 0.0f);
++    int n_forced = 0;
++    for (int r = 0; r < rows; r++) if ((r / T) % 2 == 1) { f[r] = 1.0f; n_forced++; }
++    const int n_free = rows - n_forced;
++    FST_CHECK(fst_loss(N, T, f, true, &keep, 1) == 0);
++    FST_CHECK(fst_loss(N, T, f, true, &drop, 0) == 0);
++    for (int r = 0; r < rows; r++) {
++        float want_scale = (float)rows / (float)n_free;
++        if (f[r] != 0.0f) {
++            // No policy or entropy gradient on a masked row. Its value gradient is the unmasked run's: the same
++            // row scaled by 1 / rows, the divisor every row gets when the value loss keeps them all.
++            for (int j = 0; j < A; j++) FST_CHECK(keep.grad_logits[(size_t)r * A + j] == 0.0f);
++            FST_CHECK(keep.grad_values[r] == base.grad_values[r]);
++            FST_CHECK(drop.grad_values[r] == 0.0f);
++        } else {
++            // A free row: its policy part is scaled by 1 / n_free as before, its value gradient by 1 / rows.
++            for (int j = 0; j < A; j++) {
++                float b = base.grad_logits[(size_t)r * A + j] * want_scale;
++                float m = keep.grad_logits[(size_t)r * A + j];
++                FST_CHECK(fabsf(b - m) <= 1e-5f * fmaxf(1.0f, fabsf(b)));
++            }
++            FST_CHECK(keep.grad_values[r] == base.grad_values[r]);
++            float want = base.grad_values[r] * want_scale;
++            FST_CHECK(fabsf(drop.grad_values[r] - want) <= 1e-5f * fmaxf(1.0f, fabsf(want)));
++        }
++    }
++    // The value loss component over every row equals the unmasked run's.
++    FST_CHECK(fabsf(keep.losses[LOSS_VF] - base.losses[LOSS_VF]) <= 1e-5f * fmaxf(1.0f, fabsf(base.losses[LOSS_VF])));
++    for (float x : keep.losses) FST_CHECK(isfinite(x));
++    FST_CHECK(keep.stats[0] == (float)n_free && keep.stats[1] == (float)rows);
++    // Rework 1. The optimizer-step skip: L skips a minibatch with no learner row, V never does, off never does,
++    // and a minibatch with a learner row is never skipped.
++    FST_CHECK(learner_rows_step_skipped(1, 1, 0) == 1);
++    FST_CHECK(learner_rows_step_skipped(1, 0, 0) == 0);
++    FST_CHECK(learner_rows_step_skipped(0, 1, 0) == 0);
++    FST_CHECK(learner_rows_step_skipped(0, 0, 0) == 0);
++    FST_CHECK(learner_rows_step_skipped(1, 1, 1) == 0);
++    FST_CHECK(learner_rows_step_skipped(1, 0, 1) == 0);
++    return 0;
++}
++
+ static int fst_loss_tests(void) {
+     constexpr int A = FICE_NUM_MACROS;
+     // Five segments: a 256-row run (W64) from offset 63 ends at row 318.
+@@ -6456,7 +6606,7 @@
+     for (int r = 0; r < rows; r++) FST_CHECK(fst_row_zero(all, r));
+     for (int i = 0; i < 8; i++) FST_CHECK(all.losses[i] == 0.0f);
+     FST_CHECK(all.stats[2] == 1.0f && all.stats[0] == 0.0f);
+-    return 0;
++    return fst_value_all_tests();
+ }
+ 
+ // Amendment 1. The terminal sits on row k, the first row of the next episode,

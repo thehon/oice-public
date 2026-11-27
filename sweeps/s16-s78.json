@@ -1,0 +1,218 @@
+{
+  "note": "Stage 7 experiment 1 confirm (seed 78): knobs that passed the s15 screen (ent3e4, entann, lrhalf, hor128) and their combinations on the s10 recipe, fast ladder, panel v4. Launch approved in advance by Henry 2026-10-10.",
+  "base_commit": "d0467a2a1901574ad7a1eea2ccd8d302eadb3297",
+  "arms": [
+    {
+      "id": "s16-ent3e4-d8-s78",
+      "wall_clock_s": 860,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "base.seed": "78",
+        "train.ent_coef": "0.0003"
+      },
+      "proposal": {
+        "hypothesis": "The s15 screen gain holds on five seeds: the s10 recipe with train.ent_coef 0.0003 keeps held-out panel v4 M and lifts rung 8 M over s10-botleague-d8-s78.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s10-botleague-d8-s78"
+        },
+        "parent": "s10-botleague-d8-s78",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Stage 7 experiment 1",
+        "rationale": "Stage 7 experiment 1, ARCHITECTURE_IMPLEMENTATION.md: a knob whose s15 3-seed rung 8 and held-out means were both at or above s10's goes to a 5-seed confirm (seeds 73 and 78 added) under the two-primary gate.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "base.seed": "78",
+          "train.ent_coef": "0.0003"
+        }
+      }
+    },
+    {
+      "id": "s16-entann-d8-s78",
+      "wall_clock_s": 860,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "base.seed": "78",
+        "train.anneal_ent_coef": "1"
+      },
+      "proposal": {
+        "hypothesis": "The s15 screen gain holds on five seeds: the s10 recipe with train.anneal_ent_coef 1 keeps held-out panel v4 M and lifts rung 8 M over s10-botleague-d8-s78.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s10-botleague-d8-s78"
+        },
+        "parent": "s10-botleague-d8-s78",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Stage 7 experiment 1",
+        "rationale": "Stage 7 experiment 1, ARCHITECTURE_IMPLEMENTATION.md: a knob whose s15 3-seed rung 8 and held-out means were both at or above s10's goes to a 5-seed confirm (seeds 73 and 78 added) under the two-primary gate.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "base.seed": "78",
+          "train.anneal_ent_coef": "1"
+        }
+      }
+    },
+    {
+      "id": "s16-lrhalf-d8-s78",
+      "wall_clock_s": 860,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "base.seed": "78",
+        "train.learning_rate": "0.0075"
+      },
+      "proposal": {
+        "hypothesis": "The s15 screen gain holds on five seeds: the s10 recipe with train.learning_rate 0.0075 keeps held-out panel v4 M and lifts rung 8 M over s10-botleague-d8-s78.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s10-botleague-d8-s78"
+        },
+        "parent": "s10-botleague-d8-s78",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Stage 7 experiment 1",
+        "rationale": "Stage 7 experiment 1, ARCHITECTURE_IMPLEMENTATION.md: a knob whose s15 3-seed rung 8 and held-out means were both at or above s10's goes to a 5-seed confirm (seeds 73 and 78 added) under the two-primary gate.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "base.seed": "78",
+          "train.learning_rate": "0.0075"
+        }
+      }
+    },
+    {
+      "id": "s16-hor128-d8-s78",
+      "wall_clock_s": 860,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "base.seed": "78",
+        "train.horizon": "128"
+      },
+      "proposal": {
+        "hypothesis": "The s15 screen gain holds on five seeds: the s10 recipe with train.horizon 128 keeps held-out panel v4 M and lifts rung 8 M over s10-botleague-d8-s78.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s10-botleague-d8-s78"
+        },
+        "parent": "s10-botleague-d8-s78",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Stage 7 experiment 1",
+        "rationale": "Stage 7 experiment 1, ARCHITECTURE_IMPLEMENTATION.md: a knob whose s15 3-seed rung 8 and held-out means were both at or above s10's goes to a 5-seed confirm (seeds 73 and 78 added) under the two-primary gate.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "base.seed": "78",
+          "train.horizon": "128"
+        }
+      }
+    },
+    {
+      "id": "s16-cmbe3-d8-s78",
+      "wall_clock_s": 860,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "base.seed": "78",
+        "train.ent_coef": "0.0003",
+        "train.learning_rate": "0.0075",
+        "train.horizon": "128"
+      },
+      "proposal": {
+        "hypothesis": "Confirmed screen gains stack: the s10 recipe with train.ent_coef 0.0003, train.learning_rate 0.0075, train.horizon 128 keeps held-out panel v4 M and lifts rung 8 M over s10-botleague-d8-s78.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s10-botleague-d8-s78"
+        },
+        "parent": "s10-botleague-d8-s78",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Stage 7 experiment 1",
+        "rationale": "Stage 7 experiment 1, ARCHITECTURE_IMPLEMENTATION.md: two or more confirmed gains get a combined 5-seed arm in s16 before adoption.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "base.seed": "78",
+          "train.ent_coef": "0.0003",
+          "train.learning_rate": "0.0075",
+          "train.horizon": "128"
+        }
+      }
+    },
+    {
+      "id": "s16-cmbea-d8-s78",
+      "wall_clock_s": 860,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "base.seed": "78",
+        "train.anneal_ent_coef": "1",
+        "train.learning_rate": "0.0075",
+        "train.horizon": "128"
+      },
+      "proposal": {
+        "hypothesis": "Confirmed screen gains stack: the s10 recipe with train.anneal_ent_coef 1, train.learning_rate 0.0075, train.horizon 128 keeps held-out panel v4 M and lifts rung 8 M over s10-botleague-d8-s78.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s10-botleague-d8-s78"
+        },
+        "parent": "s10-botleague-d8-s78",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Stage 7 experiment 1",
+        "rationale": "Stage 7 experiment 1, ARCHITECTURE_IMPLEMENTATION.md: two or more confirmed gains get a combined 5-seed arm in s16 before adoption.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "base.seed": "78",
+          "train.anneal_ent_coef": "1",
+          "train.learning_rate": "0.0075",
+          "train.horizon": "128"
+        }
+      }
+    }
+  ]
+}

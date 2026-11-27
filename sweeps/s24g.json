@@ -1,0 +1,111 @@
+{
+  "note": "Stage 8 Task 8.2gr: three exploiters of greedy s19-pfsp300m-d8-s76@299892736 (selfplay.frozen_argmax 1), 8.2's s21r overrides otherwise, obs_spec 3, fast ladder, panel v4. Launch approved by Henry 2026-10-15.",
+  "base_commit": "3c0072728fb18b6e3df97a4ad60656c6b74d1f40",
+  "arms": [
+    {
+      "id": "s24g-exp-s76-s91",
+      "match": true,
+      "wall_clock_s": 5400,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "base.seed": "91",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_run": "s19-pfsp300m-d8-s76@299892736",
+        "selfplay.frozen_argmax": "1"
+      },
+      "proposal": {
+        "hypothesis": "A fresh policy trained for 100M steps only against the greedy (masked-argmax) frozen s19-pfsp300m-d8-s76@299892736 beats greedy s19 head to head by more than 8.2's exploiters beat the sampling policy: a deterministic policy is easier to exploit.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "decrease",
+          "vs": "s19-pfsp300m-d8-s76"
+        },
+        "parent": "s19-pfsp300m-d8-s76",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Task 8.2g (8.2gr)",
+        "rationale": "Task 8.2gr, pre-registered in ARCHITECTURE_IMPLEMENTATION.md: 8.2's three arms (s21r overrides, seeds 91-93) with selfplay.frozen_argmax 1, obs_spec 3 (ini default). Head to head with eval_match.py, B = s19-pfsp300m-d8-s76@299892736~argmax, 500 episodes per order, delay 14. 8.2's verdict rule applies unchanged (exploitable if all three W lower bounds > 0.60 in both orders; not exploitable if all upper bounds < 0.55; else inconclusive). Then compare with 8.2's exploiters of the sampling policy (M +247, -99, +54). Ship greedy if greedy is not more exploitable; otherwise t0.5 or search.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "base.seed": "91",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_run": "s19-pfsp300m-d8-s76@299892736",
+          "selfplay.frozen_argmax": "1"
+        }
+      }
+    },
+    {
+      "id": "s24g-exp-s76-s92",
+      "match": true,
+      "wall_clock_s": 5400,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "base.seed": "92",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_run": "s19-pfsp300m-d8-s76@299892736",
+        "selfplay.frozen_argmax": "1"
+      },
+      "proposal": {
+        "hypothesis": "A fresh policy trained for 100M steps only against the greedy (masked-argmax) frozen s19-pfsp300m-d8-s76@299892736 beats greedy s19 head to head by more than 8.2's exploiters beat the sampling policy: a deterministic policy is easier to exploit.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "decrease",
+          "vs": "s19-pfsp300m-d8-s76"
+        },
+        "parent": "s19-pfsp300m-d8-s76",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Task 8.2g (8.2gr)",
+        "rationale": "Task 8.2gr, pre-registered in ARCHITECTURE_IMPLEMENTATION.md: 8.2's three arms (s21r overrides, seeds 91-93) with selfplay.frozen_argmax 1, obs_spec 3 (ini default). Head to head with eval_match.py, B = s19-pfsp300m-d8-s76@299892736~argmax, 500 episodes per order, delay 14. 8.2's verdict rule applies unchanged (exploitable if all three W lower bounds > 0.60 in both orders; not exploitable if all upper bounds < 0.55; else inconclusive). Then compare with 8.2's exploiters of the sampling policy (M +247, -99, +54). Ship greedy if greedy is not more exploitable; otherwise t0.5 or search.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "base.seed": "92",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_run": "s19-pfsp300m-d8-s76@299892736",
+          "selfplay.frozen_argmax": "1"
+        }
+      }
+    },
+    {
+      "id": "s24g-exp-s76-s93",
+      "match": true,
+      "wall_clock_s": 5400,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "base.seed": "93",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_run": "s19-pfsp300m-d8-s76@299892736",
+        "selfplay.frozen_argmax": "1"
+      },
+      "proposal": {
+        "hypothesis": "A fresh policy trained for 100M steps only against the greedy (masked-argmax) frozen s19-pfsp300m-d8-s76@299892736 beats greedy s19 head to head by more than 8.2's exploiters beat the sampling policy: a deterministic policy is easier to exploit.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "decrease",
+          "vs": "s19-pfsp300m-d8-s76"
+        },
+        "parent": "s19-pfsp300m-d8-s76",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Task 8.2g (8.2gr)",
+        "rationale": "Task 8.2gr, pre-registered in ARCHITECTURE_IMPLEMENTATION.md: 8.2's three arms (s21r overrides, seeds 91-93) with selfplay.frozen_argmax 1, obs_spec 3 (ini default). Head to head with eval_match.py, B = s19-pfsp300m-d8-s76@299892736~argmax, 500 episodes per order, delay 14. 8.2's verdict rule applies unchanged (exploitable if all three W lower bounds > 0.60 in both orders; not exploitable if all upper bounds < 0.55; else inconclusive). Then compare with 8.2's exploiters of the sampling policy (M +247, -99, +54). Ship greedy if greedy is not more exploitable; otherwise t0.5 or search.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "base.seed": "93",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_run": "s19-pfsp300m-d8-s76@299892736",
+          "selfplay.frozen_argmax": "1"
+        }
+      }
+    }
+  ]
+}

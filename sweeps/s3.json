@@ -1,0 +1,84 @@
+{
+  "note": "ARCHITECTURE_IMPLEMENTATION.md Stage 3, Task 3.4. Three 100M arms at delay 8 on seeds 73, 75, 76, the Stage 2 reference settings, observation spec 3. Wall and floor distances and the emitted-action context are one bundle; there is no feature flag. base_commit is the commit that contains observation v3. That pin's FICE_OBS_SPEC_VERSION is 3 and the Stage 2 controls are spec 2, so same_committed_config treats these as different arms from s2-ctrlfix-d8-s*. No match step. Training has not been run.",
+  "base_commit": "0c61cb31052f410c8a9e3eef8867e36edbbfc22e",
+  "arms": [
+    {
+      "id": "s3-obsv3-d8-s73",
+      "wall_clock_s": 860,
+      "overrides": {
+        "env.delay": "8",
+        "base.seed": "73",
+        "train.total_timesteps": "100000000"
+      },
+      "proposal": {
+        "hypothesis": "Observation v3 (facing wall distances, floor distance, and the emitted-action context) lifts seed 73's rung-8 margin at delay 8 and 100M above the same seed's corrected v2 reference.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s2-ctrlfix-d8-s73"
+        },
+        "parent": "s2-ctrlfix-d8-s73",
+        "proposer": "Grok 4.7, ARCHITECTURE_IMPLEMENTATION.md Task 3.4",
+        "rationale": "Stage 3, Task 3.4. Same overrides as s2-ctrlfix-d8-s73: delay 8, 100M, dense HP reward, gae_lambda 0.99, native actions, the committed pool, the Stage 1 contract. The only change is observation spec 3. Wall, floor, and action-context features are bundled; a later zero-ablation can split them if the group moves. Primary result: rung 8 M, both seats, seed as the unit. Also report stationary STRIKE and real-game transfer if those runs exist. This file does not launch training.",
+        "overrides": {
+          "env.delay": "8",
+          "base.seed": "73",
+          "train.total_timesteps": "100000000"
+        }
+      }
+    },
+    {
+      "id": "s3-obsv3-d8-s75",
+      "wall_clock_s": 860,
+      "overrides": {
+        "env.delay": "8",
+        "base.seed": "75",
+        "train.total_timesteps": "100000000"
+      },
+      "proposal": {
+        "hypothesis": "Observation v3 (facing wall distances, floor distance, and the emitted-action context) lifts seed 75's rung-8 margin at delay 8 and 100M above the same seed's corrected v2 reference.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s2-ctrlfix-d8-s75"
+        },
+        "parent": "s2-ctrlfix-d8-s75",
+        "proposer": "Grok 4.7, ARCHITECTURE_IMPLEMENTATION.md Task 3.4",
+        "rationale": "Stage 3, Task 3.4. Same overrides as s2-ctrlfix-d8-s75: delay 8, 100M, dense HP reward, gae_lambda 0.99, native actions, the committed pool, the Stage 1 contract. The only change is observation spec 3. Wall, floor, and action-context features are bundled; a later zero-ablation can split them if the group moves. Primary result: rung 8 M, both seats, seed as the unit. Also report stationary STRIKE and real-game transfer if those runs exist. This file does not launch training.",
+        "overrides": {
+          "env.delay": "8",
+          "base.seed": "75",
+          "train.total_timesteps": "100000000"
+        }
+      }
+    },
+    {
+      "id": "s3-obsv3-d8-s76",
+      "wall_clock_s": 860,
+      "overrides": {
+        "env.delay": "8",
+        "base.seed": "76",
+        "train.total_timesteps": "100000000"
+      },
+      "proposal": {
+        "hypothesis": "Observation v3 (facing wall distances, floor distance, and the emitted-action context) lifts seed 76's rung-8 margin at delay 8 and 100M above the same seed's corrected v2 reference.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s2-ctrlfix-d8-s76"
+        },
+        "parent": "s2-ctrlfix-d8-s76",
+        "proposer": "Grok 4.7, ARCHITECTURE_IMPLEMENTATION.md Task 3.4",
+        "rationale": "Stage 3, Task 3.4. Same overrides as s2-ctrlfix-d8-s76: delay 8, 100M, dense HP reward, gae_lambda 0.99, native actions, the committed pool, the Stage 1 contract. The only change is observation spec 3. Wall, floor, and action-context features are bundled; a later zero-ablation can split them if the group moves. Primary result: rung 8 M, both seats, seed as the unit. Also report stationary STRIKE and real-game transfer if those runs exist. This file does not launch training.",
+        "overrides": {
+          "env.delay": "8",
+          "base.seed": "76",
+          "train.total_timesteps": "100000000"
+        }
+      }
+    }
+  ]
+}

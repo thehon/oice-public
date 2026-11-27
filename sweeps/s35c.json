@@ -1,0 +1,50 @@
+{
+  "note": "ARCHITECTURE_IMPLEMENTATION.md 12.4 fresh matched control: s30c75's recipe unchanged, same pin and seed as s35. One box. Henry's go 2026-10-30.",
+  "base_commit": "6fa5448cc761498dd145169c087675ca89bf87d3",
+  "arms": [
+    {
+      "id": "s35c-ctl-d8-s75",
+      "wall_clock_s": 2700,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "train.total_timesteps": "100000000",
+        "selfplay.pfsp_p": "2",
+        "base.seed": "75",
+        "train.init_run": "s23-gen2-d8-s77@299892736"
+      },
+      "proposal": {
+        "hypothesis": "Matched control for s35: the ship plus 100M of s30c75's recipe unchanged (same pin, seed 75, pool and budget). Reported beside s35 on every 12.4 screen; not itself gated.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s23-gen2-d8-s77"
+        },
+        "parent": "s23-gen2-d8-s77",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md 12.4 (defender canary)",
+        "rationale": "Control for 12.4. Pre-registered in ARCHITECTURE_IMPLEMENTATION 12.4 before any run (single seed, all four must hold; defender scored with the shipped search 3,4,16 honest 4 T4 lead 1): (1) vs EXP1 (s34a2-exp-shipsearch-s95@99614720), eval_bridge lockstep 200 per order, the defender's round-majority match-win Wilson 95% lower bound > 0.50 in both orders; (2) vs ship+search lockstep 200 per order, pooled M >= 0; (3) ERHEA_PI and Thunder2021, 100 games each, 11.4 harness, same box and batch as a rerun of the ship's search cells: pooled M not below the ship's and neither opponent more than 50 below; (4) plain-policy panel v4 mean no more than 50 below the original ship and bot8 no more than 100 below it, in each seat; differences from the fresh matched control s35c reported. Pass -> 12.5 (three paired seeds). Fail -> the reviewer reports which screens failed; Henry chooses a KL arm, a longer run, or line B.",
+        "overrides": {
+          "env.delay": "8",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "train.total_timesteps": "100000000",
+          "selfplay.pfsp_p": "2",
+          "base.seed": "75",
+          "train.init_run": "s23-gen2-d8-s77@299892736"
+        }
+      }
+    }
+  ]
+}

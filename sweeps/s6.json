@@ -1,0 +1,99 @@
+{
+  "note": "ARCHITECTURE_IMPLEMENTATION.md Stage 6, experiment 2 (Task 6.2). Three exploiters of the frozen s3-obsv3-d8-s75 @ 99614720, seeds 91, 92, 93, 100M at delay 8 on observation v3, panel v1 after the ladder. Head-to-head vs the main policy is run afterwards with eval_match.py. Not launched until Henry says go.",
+  "base_commit": "23198ae64737700bb45cc99dbeb0a9c329a8f671",
+  "arms": [
+    {
+      "id": "s6-exp-s75-s91",
+      "wall_clock_s": 860,
+      "panel": "v1",
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "base.seed": "91",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_run": "s3-obsv3-d8-s75@99614720"
+      },
+      "proposal": {
+        "hypothesis": "A fresh policy trained for 100M steps only against the frozen s3-obsv3-d8-s75 @ 99614720 (every env plays it, seats alternating) finds a counter-strategy that beats it head to head, and, being narrow, does worse than it against rung 8.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "decrease",
+          "vs": "s3-obsv3-d8-s75"
+        },
+        "parent": "s3-obsv3-d8-s75",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Task 6.2 (Stage 6 experiment 2)",
+        "rationale": "Stage 6 exploiter diagnostic, pre-registered in ARCHITECTURE_IMPLEMENTATION.md before any panel number exists. Primary is not the predicts field: it is each exploiter's head-to-head W against the frozen main policy in both seat orders (eval_match.py, 500 episodes per order, delay 14, frame cadence), judged by hand across the three seeds 91, 92, 93. Exploitable if all three W lower bounds exceed 0.60 in both orders; not exploitable at this budget if all three upper bounds are below 0.55; otherwise inconclusive. One failed exploiter is not evidence of robustness. Secondary: panel M (panel v1), to tell a general improvement from a narrow counter. The predicts field records the narrow-counter expectation on rung 8 M. Overrides as s3-obsv3-d8-s75 (delay 8, 100M, observation v3, mask off) except the opponent: vec.hist_policy_percent 1.0 and selfplay.frozen_run.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "base.seed": "91",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_run": "s3-obsv3-d8-s75@99614720"
+        }
+      }
+    },
+    {
+      "id": "s6-exp-s75-s92",
+      "wall_clock_s": 860,
+      "panel": "v1",
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "base.seed": "92",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_run": "s3-obsv3-d8-s75@99614720"
+      },
+      "proposal": {
+        "hypothesis": "A fresh policy trained for 100M steps only against the frozen s3-obsv3-d8-s75 @ 99614720 (every env plays it, seats alternating) finds a counter-strategy that beats it head to head, and, being narrow, does worse than it against rung 8.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "decrease",
+          "vs": "s3-obsv3-d8-s75"
+        },
+        "parent": "s3-obsv3-d8-s75",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Task 6.2 (Stage 6 experiment 2)",
+        "rationale": "Stage 6 exploiter diagnostic, pre-registered in ARCHITECTURE_IMPLEMENTATION.md before any panel number exists. Primary is not the predicts field: it is each exploiter's head-to-head W against the frozen main policy in both seat orders (eval_match.py, 500 episodes per order, delay 14, frame cadence), judged by hand across the three seeds 91, 92, 93. Exploitable if all three W lower bounds exceed 0.60 in both orders; not exploitable at this budget if all three upper bounds are below 0.55; otherwise inconclusive. One failed exploiter is not evidence of robustness. Secondary: panel M (panel v1), to tell a general improvement from a narrow counter. The predicts field records the narrow-counter expectation on rung 8 M. Overrides as s3-obsv3-d8-s75 (delay 8, 100M, observation v3, mask off) except the opponent: vec.hist_policy_percent 1.0 and selfplay.frozen_run.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "base.seed": "92",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_run": "s3-obsv3-d8-s75@99614720"
+        }
+      }
+    },
+    {
+      "id": "s6-exp-s75-s93",
+      "wall_clock_s": 860,
+      "panel": "v1",
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "base.seed": "93",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_run": "s3-obsv3-d8-s75@99614720"
+      },
+      "proposal": {
+        "hypothesis": "A fresh policy trained for 100M steps only against the frozen s3-obsv3-d8-s75 @ 99614720 (every env plays it, seats alternating) finds a counter-strategy that beats it head to head, and, being narrow, does worse than it against rung 8.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "decrease",
+          "vs": "s3-obsv3-d8-s75"
+        },
+        "parent": "s3-obsv3-d8-s75",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Task 6.2 (Stage 6 experiment 2)",
+        "rationale": "Stage 6 exploiter diagnostic, pre-registered in ARCHITECTURE_IMPLEMENTATION.md before any panel number exists. Primary is not the predicts field: it is each exploiter's head-to-head W against the frozen main policy in both seat orders (eval_match.py, 500 episodes per order, delay 14, frame cadence), judged by hand across the three seeds 91, 92, 93. Exploitable if all three W lower bounds exceed 0.60 in both orders; not exploitable at this budget if all three upper bounds are below 0.55; otherwise inconclusive. One failed exploiter is not evidence of robustness. Secondary: panel M (panel v1), to tell a general improvement from a narrow counter. The predicts field records the narrow-counter expectation on rung 8 M. Overrides as s3-obsv3-d8-s75 (delay 8, 100M, observation v3, mask off) except the opponent: vec.hist_policy_percent 1.0 and selfplay.frozen_run.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "base.seed": "93",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_run": "s3-obsv3-d8-s75@99614720"
+        }
+      }
+    }
+  ]
+}

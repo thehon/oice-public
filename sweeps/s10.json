@@ -1,0 +1,161 @@
+{
+  "note": "ARCHITECTURE_IMPLEMENTATION.md Stage 6 experiment 6. Five league arms with scripted bots in the pool: the four s7 opponents, s7-league-d8-s{73,75}, bot:8, bot:9 (N = 8), panel v3. Controls (reference group, s7 league, gen 2) already have v3 reports. Not launched until Henry says go.",
+  "base_commit": "cab496fa4e5d499fffdbf5839a3686d2dbafcf13",
+  "arms": [
+    {
+      "id": "s10-botleague-d8-s73",
+      "wall_clock_s": 860,
+      "panel": "v3",
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "base.seed": "73",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9"
+      },
+      "proposal": {
+        "hypothesis": "A league whose eight slots are the four s7 opponents, two s7 league seeds, and scripted bots 8 and 9 keeps rung 8 within 100 HP of the reference while staying stronger than the s7 league on the held-out v3 panel, and lifts seed 73's panel v3 M above s7-league-d8-s73.",
+        "predicts": {
+          "metric": "panel_M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s7-league-d8-s73"
+        },
+        "parent": "s7-league-d8-s73",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Stage 6 experiment 6",
+        "rationale": "Stage 6 experiment 6, pre-registered in ARCHITECTURE_IMPLEMENTATION.md. Pure league (hist 1.0), N = 8: s3-obsv3-d8-s75, s3-obsv3-d8-s76, s6-exp-s75-s91, s6-exp-s75-s92, s7-league-d8-s73, s7-league-d8-s75 (@99614720), bot:8, bot:9 (Task 6.6a); 64 envs per seat per opponent, a quarter of hist envs face a bot. Panel v3; bot8 and bot9 are trained on (trained_on_panel_bots). Primary, both required: (1) rung 8 M seed mean minus the reference group s3-obsv3-d8-s{73,75,76}, s4-v3ref-d8-s{77,78}, no seat below -100 HP (Welch recorded); (2) held-out v3 M (compare.py --panel v3 --members exp-s93,v3-g999-s76,league-s78) vs s7-league-d8-s{73,75,76,77}, both seats significant increases, Welch on seed means, Holm over two seats. Secondary: each held-out member (v3-g999-s76 cleanest), the same vs gen 2, bot9, ladder rungs 0-7 (never trained on), seed spread, MCTS yardstick on one seed.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "base.seed": "73",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9"
+        }
+      }
+    },
+    {
+      "id": "s10-botleague-d8-s75",
+      "wall_clock_s": 860,
+      "panel": "v3",
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "base.seed": "75",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9"
+      },
+      "proposal": {
+        "hypothesis": "A league whose eight slots are the four s7 opponents, two s7 league seeds, and scripted bots 8 and 9 keeps rung 8 within 100 HP of the reference while staying stronger than the s7 league on the held-out v3 panel, and lifts seed 75's panel v3 M above s7-league-d8-s75.",
+        "predicts": {
+          "metric": "panel_M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s7-league-d8-s75"
+        },
+        "parent": "s7-league-d8-s75",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Stage 6 experiment 6",
+        "rationale": "Stage 6 experiment 6, pre-registered in ARCHITECTURE_IMPLEMENTATION.md. Pure league (hist 1.0), N = 8: s3-obsv3-d8-s75, s3-obsv3-d8-s76, s6-exp-s75-s91, s6-exp-s75-s92, s7-league-d8-s73, s7-league-d8-s75 (@99614720), bot:8, bot:9 (Task 6.6a); 64 envs per seat per opponent, a quarter of hist envs face a bot. Panel v3; bot8 and bot9 are trained on (trained_on_panel_bots). Primary, both required: (1) rung 8 M seed mean minus the reference group s3-obsv3-d8-s{73,75,76}, s4-v3ref-d8-s{77,78}, no seat below -100 HP (Welch recorded); (2) held-out v3 M (compare.py --panel v3 --members exp-s93,v3-g999-s76,league-s78) vs s7-league-d8-s{73,75,76,77}, both seats significant increases, Welch on seed means, Holm over two seats. Secondary: each held-out member (v3-g999-s76 cleanest), the same vs gen 2, bot9, ladder rungs 0-7 (never trained on), seed spread, MCTS yardstick on one seed.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "base.seed": "75",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9"
+        }
+      }
+    },
+    {
+      "id": "s10-botleague-d8-s76",
+      "wall_clock_s": 860,
+      "panel": "v3",
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "base.seed": "76",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9"
+      },
+      "proposal": {
+        "hypothesis": "A league whose eight slots are the four s7 opponents, two s7 league seeds, and scripted bots 8 and 9 keeps rung 8 within 100 HP of the reference while staying stronger than the s7 league on the held-out v3 panel, and lifts seed 76's panel v3 M above s7-league-d8-s76.",
+        "predicts": {
+          "metric": "panel_M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s7-league-d8-s76"
+        },
+        "parent": "s7-league-d8-s76",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Stage 6 experiment 6",
+        "rationale": "Stage 6 experiment 6, pre-registered in ARCHITECTURE_IMPLEMENTATION.md. Pure league (hist 1.0), N = 8: s3-obsv3-d8-s75, s3-obsv3-d8-s76, s6-exp-s75-s91, s6-exp-s75-s92, s7-league-d8-s73, s7-league-d8-s75 (@99614720), bot:8, bot:9 (Task 6.6a); 64 envs per seat per opponent, a quarter of hist envs face a bot. Panel v3; bot8 and bot9 are trained on (trained_on_panel_bots). Primary, both required: (1) rung 8 M seed mean minus the reference group s3-obsv3-d8-s{73,75,76}, s4-v3ref-d8-s{77,78}, no seat below -100 HP (Welch recorded); (2) held-out v3 M (compare.py --panel v3 --members exp-s93,v3-g999-s76,league-s78) vs s7-league-d8-s{73,75,76,77}, both seats significant increases, Welch on seed means, Holm over two seats. Secondary: each held-out member (v3-g999-s76 cleanest), the same vs gen 2, bot9, ladder rungs 0-7 (never trained on), seed spread, MCTS yardstick on one seed.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "base.seed": "76",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9"
+        }
+      }
+    },
+    {
+      "id": "s10-botleague-d8-s77",
+      "wall_clock_s": 860,
+      "panel": "v3",
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "base.seed": "77",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9"
+      },
+      "proposal": {
+        "hypothesis": "A league whose eight slots are the four s7 opponents, two s7 league seeds, and scripted bots 8 and 9 keeps rung 8 within 100 HP of the reference while staying stronger than the s7 league on the held-out v3 panel, and lifts seed 77's panel v3 M above s7-league-d8-s77.",
+        "predicts": {
+          "metric": "panel_M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s7-league-d8-s77"
+        },
+        "parent": "s7-league-d8-s77",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Stage 6 experiment 6",
+        "rationale": "Stage 6 experiment 6, pre-registered in ARCHITECTURE_IMPLEMENTATION.md. Pure league (hist 1.0), N = 8: s3-obsv3-d8-s75, s3-obsv3-d8-s76, s6-exp-s75-s91, s6-exp-s75-s92, s7-league-d8-s73, s7-league-d8-s75 (@99614720), bot:8, bot:9 (Task 6.6a); 64 envs per seat per opponent, a quarter of hist envs face a bot. Panel v3; bot8 and bot9 are trained on (trained_on_panel_bots). Primary, both required: (1) rung 8 M seed mean minus the reference group s3-obsv3-d8-s{73,75,76}, s4-v3ref-d8-s{77,78}, no seat below -100 HP (Welch recorded); (2) held-out v3 M (compare.py --panel v3 --members exp-s93,v3-g999-s76,league-s78) vs s7-league-d8-s{73,75,76,77}, both seats significant increases, Welch on seed means, Holm over two seats. Secondary: each held-out member (v3-g999-s76 cleanest), the same vs gen 2, bot9, ladder rungs 0-7 (never trained on), seed spread, MCTS yardstick on one seed.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "base.seed": "77",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9"
+        }
+      }
+    },
+    {
+      "id": "s10-botleague-d8-s78",
+      "wall_clock_s": 860,
+      "panel": "v3",
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "base.seed": "78",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9"
+      },
+      "proposal": {
+        "hypothesis": "A league whose eight slots are the four s7 opponents, two s7 league seeds, and scripted bots 8 and 9 keeps rung 8 within 100 HP of the reference while staying stronger than the s7 league on the held-out v3 panel, and lifts seed 78's panel v3 M above s4-v3ref-d8-s78.",
+        "predicts": {
+          "metric": "panel_M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s4-v3ref-d8-s78"
+        },
+        "parent": "s4-v3ref-d8-s78",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Stage 6 experiment 6",
+        "rationale": "Stage 6 experiment 6, pre-registered in ARCHITECTURE_IMPLEMENTATION.md. Pure league (hist 1.0), N = 8: s3-obsv3-d8-s75, s3-obsv3-d8-s76, s6-exp-s75-s91, s6-exp-s75-s92, s7-league-d8-s73, s7-league-d8-s75 (@99614720), bot:8, bot:9 (Task 6.6a); 64 envs per seat per opponent, a quarter of hist envs face a bot. Panel v3; bot8 and bot9 are trained on (trained_on_panel_bots). Primary, both required: (1) rung 8 M seed mean minus the reference group s3-obsv3-d8-s{73,75,76}, s4-v3ref-d8-s{77,78}, no seat below -100 HP (Welch recorded); (2) held-out v3 M (compare.py --panel v3 --members exp-s93,v3-g999-s76,league-s78) vs s7-league-d8-s{73,75,76,77}, both seats significant increases, Welch on seed means, Holm over two seats. Secondary: each held-out member (v3-g999-s76 cleanest), the same vs gen 2, bot9, ladder rungs 0-7 (never trained on), seed spread, MCTS yardstick on one seed.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "base.seed": "78",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,71 @@
+--- a/src/pufferl.cu
++++ b/src/pufferl.cu
+@@ -1170,16 +1170,31 @@
+ }
+ 
+ // Task 8.6b. The trainer allocates this many floats per row.
+-static int obs_row_for_spec(int spec) {
++// Task 9.1c. 4 is FICE_OBS_V4_SIZE (516). 5 is 728. Spec 2 is a member
++// prefix only; a learner ini of 2 is refused.
++static int obs_width_for_spec(int spec) {
++    if (spec == 2) {
++        return FICE_OBS_V2_SIZE;
++    }
+     if (spec == 3) {
+         return FICE_OBS_V3_SIZE;
+     }
+     if (spec == 4) {
++        return FICE_OBS_V4_SIZE;
++    }
++    if (spec == 5) {
+         return FICE_OBS_SIZE;
+     }
+-    fprintf(stderr, "env.obs_spec %d is not 3 or 4\n", spec);
+-    exit(1);
+-    return 0;
++    return -1;
++}
++
++static int obs_row_for_spec(int spec) {
++    int width = obs_width_for_spec(spec);
++    if (spec < 3 || spec > 5 || width < 0) {
++        fprintf(stderr, "env.obs_spec %d is not 3, 4 or 5\n", spec);
++        exit(1);
++    }
++    return width;
+ }
+ 
+ static void env_setup(PuffeRL* p, VecEnv* vec, Dict* vk, Dict* ek) {
+@@ -3690,9 +3705,10 @@
+ // Task 8.3. Frozen mode: members must agree with each other. grow: one
+ // architecture for both, refused here rather than by a weight-count
+ // mismatch at load. Task 8.4. Encoder is part of that architecture.
+-// Missing means linear. Task 8.6. A frozen v3 member (spec 3, 264) may
+-// sit under a v4 learner; its encoder gathers the prefix. grow still
+-// refuses an observation difference.
++// Missing means linear. Task 8.6 / 9.1c. A frozen member whose spec is
++// below the learner's, at that spec's own width, gathers the prefix.
++// Members still have to agree with each other. grow still refuses an
++// observation difference.
+ static void frozen_opponent_check(Ini* ini, const char* path,
+         long* ref_hidden, long* ref_layers, int* ref_enc,
+         long* ref_obs, long* ref_spec, int grow) {
+@@ -3735,14 +3751,15 @@
+     int learner_hidden = (int)puf_ini_get(ini, "policy", "hidden_size");
+     int learner_layers = (int)puf_ini_get(ini, "policy", "num_layers");
+     int learner_enc = ini_encoder_kind(ini, "policy", "encoder", 0);
+-    int v3_prefix = !grow && obs_spec == 3 && obs_size == FICE_OBS_V3_SIZE
+-        && learner_spec == 4 && learner_obs == FICE_OBS_SIZE && learner_obs > obs_size;
++    int member_width = obs_width_for_spec((int)obs_spec);
++    int prefix = !grow && obs_spec < learner_spec && member_width > 0
++        && obs_size == member_width && learner_obs > obs_size;
+     if (grow && (obs_spec != learner_spec || obs_size != learner_obs)) {
+         fprintf(stderr,
+             "selfplay.pool_mode grow needs one architecture for the learner and the pool (Task 8.7)\n");
+         exit(1);
+     }
+-    if (!v3_prefix && (obs_spec != learner_spec || obs_size != learner_obs)) {
++    if (!prefix && (obs_spec != learner_spec || obs_size != learner_obs)) {
+         fprintf(stderr,
+             "selfplay.frozen_path: sidecar obs_spec %ld obs_size %ld, learner is %d %d\n",
+             obs_spec, obs_size, learner_spec, learner_obs);

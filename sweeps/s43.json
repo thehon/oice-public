@@ -1,0 +1,342 @@
+{
+  "note": "14.5b attackers. Eight arms, seeds 111-118: ship plain, ship searched, checkpoint mixture, configuration mixture, each with L1 then L2. The scored checkpoint is 99614720. No training until Henry's go.",
+  "base_commit": "2d63d406785055ee85aa91796e0c7a1813c5cc02",
+  "arms": [
+    {
+      "id": "s43a-atk-ship_plain-L1-s111",
+      "wall_clock_s": 3600,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "14",
+        "vec.hist_policy_percent": "1.0",
+        "train.ent_coef": "0.0003",
+        "base.checkpoint_interval": "10",
+        "train.total_timesteps": "100000000",
+        "base.seed": "111",
+        "train.init_run": "s41c-ctl-d14-s101@99614720",
+        "vec.num_threads": "auto",
+        "selfplay.frozen_run": "s41c-ctl-d14-s101@99614720"
+      },
+      "proposal": {
+        "hypothesis": "14.5b: an attacker warm-started from s41c-ctl-d14-s101@99614720 and trained for 100M steps only against s41c-ctl-d14-s101 playing plain beats that target head to head on the bridge.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s41c-ctl-d14-s101"
+        },
+        "parent": "s41c-ctl-d14-s101",
+        "proposer": "14.5b freeze, ARCHITECTURE_IMPLEMENTATION.md",
+        "rationale": "Pre-registered in the 14.5b freeze before any run. L1 warm-starts from s41c-ctl-d14-s101@99614720. The scored checkpoint is the final 99614720. Qualification is 100 games per seat at seed 145 against this arm's own training target. Record SPS for the arm.",
+        "overrides": {
+          "env.delay": "14",
+          "vec.hist_policy_percent": "1.0",
+          "train.ent_coef": "0.0003",
+          "base.checkpoint_interval": "10",
+          "train.total_timesteps": "100000000",
+          "base.seed": "111",
+          "train.init_run": "s41c-ctl-d14-s101@99614720",
+          "vec.num_threads": "auto",
+          "selfplay.frozen_run": "s41c-ctl-d14-s101@99614720"
+        }
+      }
+    },
+    {
+      "id": "s43b-atk-ship_plain-L2-s112",
+      "wall_clock_s": 3600,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "14",
+        "vec.hist_policy_percent": "1.0",
+        "train.ent_coef": "0.0003",
+        "base.checkpoint_interval": "10",
+        "train.total_timesteps": "100000000",
+        "base.seed": "112",
+        "train.init_run": "s39e-gen2-d14-s78@299892736",
+        "vec.num_threads": "auto",
+        "selfplay.frozen_run": "s41c-ctl-d14-s101@99614720"
+      },
+      "proposal": {
+        "hypothesis": "14.5b: an attacker warm-started from s39e-gen2-d14-s78@299892736 and trained for 100M steps only against s41c-ctl-d14-s101 playing plain beats that target head to head on the bridge.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s41c-ctl-d14-s101"
+        },
+        "parent": "s39e-gen2-d14-s78",
+        "proposer": "14.5b freeze, ARCHITECTURE_IMPLEMENTATION.md",
+        "rationale": "Pre-registered in the 14.5b freeze before any run. L2 warm-starts from s39e-gen2-d14-s78@299892736. The scored checkpoint is the final 99614720. Qualification is 100 games per seat at seed 145 against this arm's own training target. Record SPS for the arm.",
+        "overrides": {
+          "env.delay": "14",
+          "vec.hist_policy_percent": "1.0",
+          "train.ent_coef": "0.0003",
+          "base.checkpoint_interval": "10",
+          "train.total_timesteps": "100000000",
+          "base.seed": "112",
+          "train.init_run": "s39e-gen2-d14-s78@299892736",
+          "vec.num_threads": "auto",
+          "selfplay.frozen_run": "s41c-ctl-d14-s101@99614720"
+        }
+      }
+    },
+    {
+      "id": "s43c-atk-ship_searched-L1-s113",
+      "wall_clock_s": 21600,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "14",
+        "vec.hist_policy_percent": "1.0",
+        "train.ent_coef": "0.0003",
+        "base.checkpoint_interval": "10",
+        "train.total_timesteps": "100000000",
+        "base.seed": "113",
+        "train.init_run": "s41c-ctl-d14-s101@99614720",
+        "vec.num_threads": "auto",
+        "selfplay.frozen_run": "s41c-ctl-d14-s101@99614720",
+        "selfplay.frozen_search": "3,4,16,4,1"
+      },
+      "proposal": {
+        "hypothesis": "14.5b: an attacker warm-started from s41c-ctl-d14-s101@99614720 and trained for 100M steps only against s41c-ctl-d14-s101 with search 3,4,16,4,1 on every env beats that target head to head on the bridge.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s41c-ctl-d14-s101"
+        },
+        "parent": "s41c-ctl-d14-s101",
+        "proposer": "14.5b freeze, ARCHITECTURE_IMPLEMENTATION.md",
+        "rationale": "Pre-registered in the 14.5b freeze before any run. L1 warm-starts from s41c-ctl-d14-s101@99614720. The scored checkpoint is the final 99614720. Qualification is 100 games per seat at seed 145 against this arm's own training target. Record SPS for the arm. Early abort (12.2): frozen_search on line, served 1.000 with 0 failures, and SPS projecting 100M to <= 4 h within 15 minutes.",
+        "overrides": {
+          "env.delay": "14",
+          "vec.hist_policy_percent": "1.0",
+          "train.ent_coef": "0.0003",
+          "base.checkpoint_interval": "10",
+          "train.total_timesteps": "100000000",
+          "base.seed": "113",
+          "train.init_run": "s41c-ctl-d14-s101@99614720",
+          "vec.num_threads": "auto",
+          "selfplay.frozen_run": "s41c-ctl-d14-s101@99614720",
+          "selfplay.frozen_search": "3,4,16,4,1"
+        }
+      }
+    },
+    {
+      "id": "s43d-atk-ship_searched-L2-s114",
+      "wall_clock_s": 21600,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "14",
+        "vec.hist_policy_percent": "1.0",
+        "train.ent_coef": "0.0003",
+        "base.checkpoint_interval": "10",
+        "train.total_timesteps": "100000000",
+        "base.seed": "114",
+        "train.init_run": "s39e-gen2-d14-s78@299892736",
+        "vec.num_threads": "auto",
+        "selfplay.frozen_run": "s41c-ctl-d14-s101@99614720",
+        "selfplay.frozen_search": "3,4,16,4,1"
+      },
+      "proposal": {
+        "hypothesis": "14.5b: an attacker warm-started from s39e-gen2-d14-s78@299892736 and trained for 100M steps only against s41c-ctl-d14-s101 with search 3,4,16,4,1 on every env beats that target head to head on the bridge.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s41c-ctl-d14-s101"
+        },
+        "parent": "s39e-gen2-d14-s78",
+        "proposer": "14.5b freeze, ARCHITECTURE_IMPLEMENTATION.md",
+        "rationale": "Pre-registered in the 14.5b freeze before any run. L2 warm-starts from s39e-gen2-d14-s78@299892736. The scored checkpoint is the final 99614720. Qualification is 100 games per seat at seed 145 against this arm's own training target. Record SPS for the arm. Early abort (12.2): frozen_search on line, served 1.000 with 0 failures, and SPS projecting 100M to <= 4 h within 15 minutes.",
+        "overrides": {
+          "env.delay": "14",
+          "vec.hist_policy_percent": "1.0",
+          "train.ent_coef": "0.0003",
+          "base.checkpoint_interval": "10",
+          "train.total_timesteps": "100000000",
+          "base.seed": "114",
+          "train.init_run": "s39e-gen2-d14-s78@299892736",
+          "vec.num_threads": "auto",
+          "selfplay.frozen_run": "s41c-ctl-d14-s101@99614720",
+          "selfplay.frozen_search": "3,4,16,4,1"
+        }
+      }
+    },
+    {
+      "id": "s43e-atk-checkpoint_mixture-L1-s115",
+      "wall_clock_s": 3600,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "14",
+        "vec.hist_policy_percent": "1.0",
+        "train.ent_coef": "0.0003",
+        "base.checkpoint_interval": "10",
+        "train.total_timesteps": "100000000",
+        "base.seed": "115",
+        "train.init_run": "s41c-ctl-d14-s101@99614720",
+        "vec.num_threads": "auto",
+        "selfplay.pool_mode": "frozen",
+        "selfplay.frozen_runs": "s41c-ctl-d14-s101@99614720,s39d-gen2-d14-s77@299892736"
+      },
+      "proposal": {
+        "hypothesis": "14.5b: an attacker warm-started from s41c-ctl-d14-s101@99614720 and trained for 100M steps only against the uniform frozen mixture of s41c-ctl-d14-s101 and s39d-gen2-d14-s77, both plain beats that target head to head on the bridge.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s41c+s39d uniform"
+        },
+        "parent": "s41c-ctl-d14-s101",
+        "proposer": "14.5b freeze, ARCHITECTURE_IMPLEMENTATION.md",
+        "rationale": "Pre-registered in the 14.5b freeze before any run. L1 warm-starts from s41c-ctl-d14-s101@99614720. The scored checkpoint is the final 99614720. Qualification is 100 games per seat at seed 145 against this arm's own training target. Record SPS for the arm.",
+        "overrides": {
+          "env.delay": "14",
+          "vec.hist_policy_percent": "1.0",
+          "train.ent_coef": "0.0003",
+          "base.checkpoint_interval": "10",
+          "train.total_timesteps": "100000000",
+          "base.seed": "115",
+          "train.init_run": "s41c-ctl-d14-s101@99614720",
+          "vec.num_threads": "auto",
+          "selfplay.pool_mode": "frozen",
+          "selfplay.frozen_runs": "s41c-ctl-d14-s101@99614720,s39d-gen2-d14-s77@299892736"
+        }
+      }
+    },
+    {
+      "id": "s43f-atk-checkpoint_mixture-L2-s116",
+      "wall_clock_s": 3600,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "14",
+        "vec.hist_policy_percent": "1.0",
+        "train.ent_coef": "0.0003",
+        "base.checkpoint_interval": "10",
+        "train.total_timesteps": "100000000",
+        "base.seed": "116",
+        "train.init_run": "s39e-gen2-d14-s78@299892736",
+        "vec.num_threads": "auto",
+        "selfplay.pool_mode": "frozen",
+        "selfplay.frozen_runs": "s41c-ctl-d14-s101@99614720,s39d-gen2-d14-s77@299892736"
+      },
+      "proposal": {
+        "hypothesis": "14.5b: an attacker warm-started from s39e-gen2-d14-s78@299892736 and trained for 100M steps only against the uniform frozen mixture of s41c-ctl-d14-s101 and s39d-gen2-d14-s77, both plain beats that target head to head on the bridge.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s41c+s39d uniform"
+        },
+        "parent": "s39e-gen2-d14-s78",
+        "proposer": "14.5b freeze, ARCHITECTURE_IMPLEMENTATION.md",
+        "rationale": "Pre-registered in the 14.5b freeze before any run. L2 warm-starts from s39e-gen2-d14-s78@299892736. The scored checkpoint is the final 99614720. Qualification is 100 games per seat at seed 145 against this arm's own training target. Record SPS for the arm.",
+        "overrides": {
+          "env.delay": "14",
+          "vec.hist_policy_percent": "1.0",
+          "train.ent_coef": "0.0003",
+          "base.checkpoint_interval": "10",
+          "train.total_timesteps": "100000000",
+          "base.seed": "116",
+          "train.init_run": "s39e-gen2-d14-s78@299892736",
+          "vec.num_threads": "auto",
+          "selfplay.pool_mode": "frozen",
+          "selfplay.frozen_runs": "s41c-ctl-d14-s101@99614720,s39d-gen2-d14-s77@299892736"
+        }
+      }
+    },
+    {
+      "id": "s43g-atk-configuration_mixture-L1-s117",
+      "wall_clock_s": 21600,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "14",
+        "vec.hist_policy_percent": "1.0",
+        "train.ent_coef": "0.0003",
+        "base.checkpoint_interval": "10",
+        "train.total_timesteps": "100000000",
+        "base.seed": "117",
+        "train.init_run": "s41c-ctl-d14-s101@99614720",
+        "vec.num_threads": "auto",
+        "selfplay.frozen_run": "s41c-ctl-d14-s101@99614720",
+        "selfplay.frozen_search": "3,4,16,4,1",
+        "selfplay.frozen_search_share": "0.5"
+      },
+      "proposal": {
+        "hypothesis": "14.5b: an attacker warm-started from s41c-ctl-d14-s101@99614720 and trained for 100M steps only against s41c-ctl-d14-s101, plain on half the envs and searched (3,4,16,4,1) on the first half beats that target head to head on the bridge.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s41c-ctl-d14-s101"
+        },
+        "parent": "s41c-ctl-d14-s101",
+        "proposer": "14.5b freeze, ARCHITECTURE_IMPLEMENTATION.md",
+        "rationale": "Pre-registered in the 14.5b freeze before any run. L1 warm-starts from s41c-ctl-d14-s101@99614720. The scored checkpoint is the final 99614720. Qualification is 100 games per seat at seed 145 against this arm's own training target. Record SPS for the arm. Early abort (12.2): frozen_search on line, served 1.000 with 0 failures, and SPS projecting 100M to <= 4 h within 15 minutes.",
+        "overrides": {
+          "env.delay": "14",
+          "vec.hist_policy_percent": "1.0",
+          "train.ent_coef": "0.0003",
+          "base.checkpoint_interval": "10",
+          "train.total_timesteps": "100000000",
+          "base.seed": "117",
+          "train.init_run": "s41c-ctl-d14-s101@99614720",
+          "vec.num_threads": "auto",
+          "selfplay.frozen_run": "s41c-ctl-d14-s101@99614720",
+          "selfplay.frozen_search": "3,4,16,4,1",
+          "selfplay.frozen_search_share": "0.5"
+        }
+      }
+    },
+    {
+      "id": "s43h-atk-configuration_mixture-L2-s118",
+      "wall_clock_s": 21600,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "14",
+        "vec.hist_policy_percent": "1.0",
+        "train.ent_coef": "0.0003",
+        "base.checkpoint_interval": "10",
+        "train.total_timesteps": "100000000",
+        "base.seed": "118",
+        "train.init_run": "s39e-gen2-d14-s78@299892736",
+        "vec.num_threads": "auto",
+        "selfplay.frozen_run": "s41c-ctl-d14-s101@99614720",
+        "selfplay.frozen_search": "3,4,16,4,1",
+        "selfplay.frozen_search_share": "0.5"
+      },
+      "proposal": {
+        "hypothesis": "14.5b: an attacker warm-started from s39e-gen2-d14-s78@299892736 and trained for 100M steps only against s41c-ctl-d14-s101, plain on half the envs and searched (3,4,16,4,1) on the first half beats that target head to head on the bridge.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s41c-ctl-d14-s101"
+        },
+        "parent": "s39e-gen2-d14-s78",
+        "proposer": "14.5b freeze, ARCHITECTURE_IMPLEMENTATION.md",
+        "rationale": "Pre-registered in the 14.5b freeze before any run. L2 warm-starts from s39e-gen2-d14-s78@299892736. The scored checkpoint is the final 99614720. Qualification is 100 games per seat at seed 145 against this arm's own training target. Record SPS for the arm. Early abort (12.2): frozen_search on line, served 1.000 with 0 failures, and SPS projecting 100M to <= 4 h within 15 minutes.",
+        "overrides": {
+          "env.delay": "14",
+          "vec.hist_policy_percent": "1.0",
+          "train.ent_coef": "0.0003",
+          "base.checkpoint_interval": "10",
+          "train.total_timesteps": "100000000",
+          "base.seed": "118",
+          "train.init_run": "s39e-gen2-d14-s78@299892736",
+          "vec.num_threads": "auto",
+          "selfplay.frozen_run": "s41c-ctl-d14-s101@99614720",
+          "selfplay.frozen_search": "3,4,16,4,1",
+          "selfplay.frozen_search_share": "0.5"
+        }
+      }
+    }
+  ]
+}

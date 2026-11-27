@@ -1,0 +1,927 @@
+{
+  "note": "16.2 hold actions. Warm start (s41c recipe, 100M) and from scratch (s39d recipe, 300M), each five paired seeds, control then hold arm. No launch until Henry's go.",
+  "base_commit": "436f2cc66ed50a8f7feee7c7c9a40c4d70ce8413",
+  "launch_allowed": false,
+  "arms": [
+    {
+      "id": "s46a-ctl-warm-d14-s141",
+      "wall_clock_s": 10800,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "14",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "base.seed": "141",
+        "train.total_timesteps": "100000000",
+        "selfplay.pfsp_p": "2",
+        "train.init_run": "s41c-ctl-d14-s101@99614720",
+        "env.obs_spec": "7"
+      },
+      "proposal": {
+        "hypothesis": "16.2 seed 141: s41c's delay-14 recipe continued 100M from s41c-ctl-d14-s101@99614720, with a masked-padded 46-wide head (no holds), the matched control.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s41c-ctl-d14-s101"
+        },
+        "parent": "s41c-ctl-d14-s101",
+        "proposer": "16.2 prep, ARCHITECTURE_IMPLEMENTATION.md (D3)",
+        "rationale": "Pre-registered before launch. Paired seeds: control then hold arm, the same seed. Pool members from earlier runs are masked (tap-only); the run's own grow snapshots are hold-enabled in the hold arms. The decision rule is frozen in an amendment before any launch. No launch until Henry's go.",
+        "overrides": {
+          "env.delay": "14",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "base.seed": "141",
+          "train.total_timesteps": "100000000",
+          "selfplay.pfsp_p": "2",
+          "train.init_run": "s41c-ctl-d14-s101@99614720",
+          "env.obs_spec": "7"
+        }
+      }
+    },
+    {
+      "id": "s46b-ctl-warm-d14-s142",
+      "wall_clock_s": 10800,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "14",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "base.seed": "142",
+        "train.total_timesteps": "100000000",
+        "selfplay.pfsp_p": "2",
+        "train.init_run": "s41c-ctl-d14-s101@99614720",
+        "env.obs_spec": "7"
+      },
+      "proposal": {
+        "hypothesis": "16.2 seed 142: s41c's delay-14 recipe continued 100M from s41c-ctl-d14-s101@99614720, with a masked-padded 46-wide head (no holds), the matched control.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s41c-ctl-d14-s101"
+        },
+        "parent": "s41c-ctl-d14-s101",
+        "proposer": "16.2 prep, ARCHITECTURE_IMPLEMENTATION.md (D3)",
+        "rationale": "Pre-registered before launch. Paired seeds: control then hold arm, the same seed. Pool members from earlier runs are masked (tap-only); the run's own grow snapshots are hold-enabled in the hold arms. The decision rule is frozen in an amendment before any launch. No launch until Henry's go.",
+        "overrides": {
+          "env.delay": "14",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "base.seed": "142",
+          "train.total_timesteps": "100000000",
+          "selfplay.pfsp_p": "2",
+          "train.init_run": "s41c-ctl-d14-s101@99614720",
+          "env.obs_spec": "7"
+        }
+      }
+    },
+    {
+      "id": "s46c-ctl-warm-d14-s143",
+      "wall_clock_s": 10800,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "14",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "base.seed": "143",
+        "train.total_timesteps": "100000000",
+        "selfplay.pfsp_p": "2",
+        "train.init_run": "s41c-ctl-d14-s101@99614720",
+        "env.obs_spec": "7"
+      },
+      "proposal": {
+        "hypothesis": "16.2 seed 143: s41c's delay-14 recipe continued 100M from s41c-ctl-d14-s101@99614720, with a masked-padded 46-wide head (no holds), the matched control.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s41c-ctl-d14-s101"
+        },
+        "parent": "s41c-ctl-d14-s101",
+        "proposer": "16.2 prep, ARCHITECTURE_IMPLEMENTATION.md (D3)",
+        "rationale": "Pre-registered before launch. Paired seeds: control then hold arm, the same seed. Pool members from earlier runs are masked (tap-only); the run's own grow snapshots are hold-enabled in the hold arms. The decision rule is frozen in an amendment before any launch. No launch until Henry's go.",
+        "overrides": {
+          "env.delay": "14",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "base.seed": "143",
+          "train.total_timesteps": "100000000",
+          "selfplay.pfsp_p": "2",
+          "train.init_run": "s41c-ctl-d14-s101@99614720",
+          "env.obs_spec": "7"
+        }
+      }
+    },
+    {
+      "id": "s46d-ctl-warm-d14-s144",
+      "wall_clock_s": 10800,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "14",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "base.seed": "144",
+        "train.total_timesteps": "100000000",
+        "selfplay.pfsp_p": "2",
+        "train.init_run": "s41c-ctl-d14-s101@99614720",
+        "env.obs_spec": "7"
+      },
+      "proposal": {
+        "hypothesis": "16.2 seed 144: s41c's delay-14 recipe continued 100M from s41c-ctl-d14-s101@99614720, with a masked-padded 46-wide head (no holds), the matched control.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s41c-ctl-d14-s101"
+        },
+        "parent": "s41c-ctl-d14-s101",
+        "proposer": "16.2 prep, ARCHITECTURE_IMPLEMENTATION.md (D3)",
+        "rationale": "Pre-registered before launch. Paired seeds: control then hold arm, the same seed. Pool members from earlier runs are masked (tap-only); the run's own grow snapshots are hold-enabled in the hold arms. The decision rule is frozen in an amendment before any launch. No launch until Henry's go.",
+        "overrides": {
+          "env.delay": "14",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "base.seed": "144",
+          "train.total_timesteps": "100000000",
+          "selfplay.pfsp_p": "2",
+          "train.init_run": "s41c-ctl-d14-s101@99614720",
+          "env.obs_spec": "7"
+        }
+      }
+    },
+    {
+      "id": "s46e-ctl-warm-d14-s145",
+      "wall_clock_s": 10800,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "14",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "base.seed": "145",
+        "train.total_timesteps": "100000000",
+        "selfplay.pfsp_p": "2",
+        "train.init_run": "s41c-ctl-d14-s101@99614720",
+        "env.obs_spec": "7"
+      },
+      "proposal": {
+        "hypothesis": "16.2 seed 145: s41c's delay-14 recipe continued 100M from s41c-ctl-d14-s101@99614720, with a masked-padded 46-wide head (no holds), the matched control.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s41c-ctl-d14-s101"
+        },
+        "parent": "s41c-ctl-d14-s101",
+        "proposer": "16.2 prep, ARCHITECTURE_IMPLEMENTATION.md (D3)",
+        "rationale": "Pre-registered before launch. Paired seeds: control then hold arm, the same seed. Pool members from earlier runs are masked (tap-only); the run's own grow snapshots are hold-enabled in the hold arms. The decision rule is frozen in an amendment before any launch. No launch until Henry's go.",
+        "overrides": {
+          "env.delay": "14",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "base.seed": "145",
+          "train.total_timesteps": "100000000",
+          "selfplay.pfsp_p": "2",
+          "train.init_run": "s41c-ctl-d14-s101@99614720",
+          "env.obs_spec": "7"
+        }
+      }
+    },
+    {
+      "id": "s46f-hold-warm-d14-s141",
+      "wall_clock_s": 10800,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "14",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "base.seed": "141",
+        "train.total_timesteps": "100000000",
+        "selfplay.pfsp_p": "2",
+        "train.init_run": "s41c-ctl-d14-s101@99614720",
+        "env.obs_spec": "7",
+        "env.hold_actions": "1"
+      },
+      "proposal": {
+        "hypothesis": "16.2 seed 141: s41c's delay-14 recipe continued 100M from s41c-ctl-d14-s101@99614720, with the four hold actions (warm-padded head: each hold starts at its tap's logit).",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s46a-ctl-warm-d14-s141"
+        },
+        "parent": "s41c-ctl-d14-s101",
+        "proposer": "16.2 prep, ARCHITECTURE_IMPLEMENTATION.md (D3)",
+        "rationale": "Pre-registered before launch. Paired seeds: control then hold arm, the same seed. Pool members from earlier runs are masked (tap-only); the run's own grow snapshots are hold-enabled in the hold arms. The decision rule is frozen in an amendment before any launch. No launch until Henry's go.",
+        "overrides": {
+          "env.delay": "14",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "base.seed": "141",
+          "train.total_timesteps": "100000000",
+          "selfplay.pfsp_p": "2",
+          "train.init_run": "s41c-ctl-d14-s101@99614720",
+          "env.obs_spec": "7",
+          "env.hold_actions": "1"
+        }
+      }
+    },
+    {
+      "id": "s46g-hold-warm-d14-s142",
+      "wall_clock_s": 10800,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "14",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "base.seed": "142",
+        "train.total_timesteps": "100000000",
+        "selfplay.pfsp_p": "2",
+        "train.init_run": "s41c-ctl-d14-s101@99614720",
+        "env.obs_spec": "7",
+        "env.hold_actions": "1"
+      },
+      "proposal": {
+        "hypothesis": "16.2 seed 142: s41c's delay-14 recipe continued 100M from s41c-ctl-d14-s101@99614720, with the four hold actions (warm-padded head: each hold starts at its tap's logit).",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s46b-ctl-warm-d14-s142"
+        },
+        "parent": "s41c-ctl-d14-s101",
+        "proposer": "16.2 prep, ARCHITECTURE_IMPLEMENTATION.md (D3)",
+        "rationale": "Pre-registered before launch. Paired seeds: control then hold arm, the same seed. Pool members from earlier runs are masked (tap-only); the run's own grow snapshots are hold-enabled in the hold arms. The decision rule is frozen in an amendment before any launch. No launch until Henry's go.",
+        "overrides": {
+          "env.delay": "14",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "base.seed": "142",
+          "train.total_timesteps": "100000000",
+          "selfplay.pfsp_p": "2",
+          "train.init_run": "s41c-ctl-d14-s101@99614720",
+          "env.obs_spec": "7",
+          "env.hold_actions": "1"
+        }
+      }
+    },
+    {
+      "id": "s46h-hold-warm-d14-s143",
+      "wall_clock_s": 10800,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "14",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "base.seed": "143",
+        "train.total_timesteps": "100000000",
+        "selfplay.pfsp_p": "2",
+        "train.init_run": "s41c-ctl-d14-s101@99614720",
+        "env.obs_spec": "7",
+        "env.hold_actions": "1"
+      },
+      "proposal": {
+        "hypothesis": "16.2 seed 143: s41c's delay-14 recipe continued 100M from s41c-ctl-d14-s101@99614720, with the four hold actions (warm-padded head: each hold starts at its tap's logit).",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s46c-ctl-warm-d14-s143"
+        },
+        "parent": "s41c-ctl-d14-s101",
+        "proposer": "16.2 prep, ARCHITECTURE_IMPLEMENTATION.md (D3)",
+        "rationale": "Pre-registered before launch. Paired seeds: control then hold arm, the same seed. Pool members from earlier runs are masked (tap-only); the run's own grow snapshots are hold-enabled in the hold arms. The decision rule is frozen in an amendment before any launch. No launch until Henry's go.",
+        "overrides": {
+          "env.delay": "14",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "base.seed": "143",
+          "train.total_timesteps": "100000000",
+          "selfplay.pfsp_p": "2",
+          "train.init_run": "s41c-ctl-d14-s101@99614720",
+          "env.obs_spec": "7",
+          "env.hold_actions": "1"
+        }
+      }
+    },
+    {
+      "id": "s46i-hold-warm-d14-s144",
+      "wall_clock_s": 10800,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "14",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "base.seed": "144",
+        "train.total_timesteps": "100000000",
+        "selfplay.pfsp_p": "2",
+        "train.init_run": "s41c-ctl-d14-s101@99614720",
+        "env.obs_spec": "7",
+        "env.hold_actions": "1"
+      },
+      "proposal": {
+        "hypothesis": "16.2 seed 144: s41c's delay-14 recipe continued 100M from s41c-ctl-d14-s101@99614720, with the four hold actions (warm-padded head: each hold starts at its tap's logit).",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s46d-ctl-warm-d14-s144"
+        },
+        "parent": "s41c-ctl-d14-s101",
+        "proposer": "16.2 prep, ARCHITECTURE_IMPLEMENTATION.md (D3)",
+        "rationale": "Pre-registered before launch. Paired seeds: control then hold arm, the same seed. Pool members from earlier runs are masked (tap-only); the run's own grow snapshots are hold-enabled in the hold arms. The decision rule is frozen in an amendment before any launch. No launch until Henry's go.",
+        "overrides": {
+          "env.delay": "14",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "base.seed": "144",
+          "train.total_timesteps": "100000000",
+          "selfplay.pfsp_p": "2",
+          "train.init_run": "s41c-ctl-d14-s101@99614720",
+          "env.obs_spec": "7",
+          "env.hold_actions": "1"
+        }
+      }
+    },
+    {
+      "id": "s46j-hold-warm-d14-s145",
+      "wall_clock_s": 10800,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "14",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "base.seed": "145",
+        "train.total_timesteps": "100000000",
+        "selfplay.pfsp_p": "2",
+        "train.init_run": "s41c-ctl-d14-s101@99614720",
+        "env.obs_spec": "7",
+        "env.hold_actions": "1"
+      },
+      "proposal": {
+        "hypothesis": "16.2 seed 145: s41c's delay-14 recipe continued 100M from s41c-ctl-d14-s101@99614720, with the four hold actions (warm-padded head: each hold starts at its tap's logit).",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s46e-ctl-warm-d14-s145"
+        },
+        "parent": "s41c-ctl-d14-s101",
+        "proposer": "16.2 prep, ARCHITECTURE_IMPLEMENTATION.md (D3)",
+        "rationale": "Pre-registered before launch. Paired seeds: control then hold arm, the same seed. Pool members from earlier runs are masked (tap-only); the run's own grow snapshots are hold-enabled in the hold arms. The decision rule is frozen in an amendment before any launch. No launch until Henry's go.",
+        "overrides": {
+          "env.delay": "14",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "base.seed": "145",
+          "train.total_timesteps": "100000000",
+          "selfplay.pfsp_p": "2",
+          "train.init_run": "s41c-ctl-d14-s101@99614720",
+          "env.obs_spec": "7",
+          "env.hold_actions": "1"
+        }
+      }
+    },
+    {
+      "id": "s46k-ctl-scratch-d14-s151",
+      "wall_clock_s": 21600,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "14",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "base.seed": "151",
+        "train.total_timesteps": "300000000",
+        "selfplay.pfsp_p": "2",
+        "env.obs_spec": "7"
+      },
+      "proposal": {
+        "hypothesis": "16.2 seed 151: the s39d delay-14 recipe from scratch at 300M, without hold actions, the matched control.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s39d-gen2-d14-s77"
+        },
+        "parent": "s39d-gen2-d14-s77",
+        "proposer": "16.2 prep, ARCHITECTURE_IMPLEMENTATION.md (D3)",
+        "rationale": "Pre-registered before launch. Paired seeds: control then hold arm, the same seed. Pool members from earlier runs are masked (tap-only); the run's own grow snapshots are hold-enabled in the hold arms. The decision rule is frozen in an amendment before any launch. No launch until Henry's go.",
+        "overrides": {
+          "env.delay": "14",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "base.seed": "151",
+          "train.total_timesteps": "300000000",
+          "selfplay.pfsp_p": "2",
+          "env.obs_spec": "7"
+        }
+      }
+    },
+    {
+      "id": "s46l-ctl-scratch-d14-s152",
+      "wall_clock_s": 21600,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "14",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "base.seed": "152",
+        "train.total_timesteps": "300000000",
+        "selfplay.pfsp_p": "2",
+        "env.obs_spec": "7"
+      },
+      "proposal": {
+        "hypothesis": "16.2 seed 152: the s39d delay-14 recipe from scratch at 300M, without hold actions, the matched control.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s39d-gen2-d14-s77"
+        },
+        "parent": "s39d-gen2-d14-s77",
+        "proposer": "16.2 prep, ARCHITECTURE_IMPLEMENTATION.md (D3)",
+        "rationale": "Pre-registered before launch. Paired seeds: control then hold arm, the same seed. Pool members from earlier runs are masked (tap-only); the run's own grow snapshots are hold-enabled in the hold arms. The decision rule is frozen in an amendment before any launch. No launch until Henry's go.",
+        "overrides": {
+          "env.delay": "14",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "base.seed": "152",
+          "train.total_timesteps": "300000000",
+          "selfplay.pfsp_p": "2",
+          "env.obs_spec": "7"
+        }
+      }
+    },
+    {
+      "id": "s46m-ctl-scratch-d14-s153",
+      "wall_clock_s": 21600,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "14",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "base.seed": "153",
+        "train.total_timesteps": "300000000",
+        "selfplay.pfsp_p": "2",
+        "env.obs_spec": "7"
+      },
+      "proposal": {
+        "hypothesis": "16.2 seed 153: the s39d delay-14 recipe from scratch at 300M, without hold actions, the matched control.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s39d-gen2-d14-s77"
+        },
+        "parent": "s39d-gen2-d14-s77",
+        "proposer": "16.2 prep, ARCHITECTURE_IMPLEMENTATION.md (D3)",
+        "rationale": "Pre-registered before launch. Paired seeds: control then hold arm, the same seed. Pool members from earlier runs are masked (tap-only); the run's own grow snapshots are hold-enabled in the hold arms. The decision rule is frozen in an amendment before any launch. No launch until Henry's go.",
+        "overrides": {
+          "env.delay": "14",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "base.seed": "153",
+          "train.total_timesteps": "300000000",
+          "selfplay.pfsp_p": "2",
+          "env.obs_spec": "7"
+        }
+      }
+    },
+    {
+      "id": "s46n-ctl-scratch-d14-s154",
+      "wall_clock_s": 21600,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "14",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "base.seed": "154",
+        "train.total_timesteps": "300000000",
+        "selfplay.pfsp_p": "2",
+        "env.obs_spec": "7"
+      },
+      "proposal": {
+        "hypothesis": "16.2 seed 154: the s39d delay-14 recipe from scratch at 300M, without hold actions, the matched control.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s39d-gen2-d14-s77"
+        },
+        "parent": "s39d-gen2-d14-s77",
+        "proposer": "16.2 prep, ARCHITECTURE_IMPLEMENTATION.md (D3)",
+        "rationale": "Pre-registered before launch. Paired seeds: control then hold arm, the same seed. Pool members from earlier runs are masked (tap-only); the run's own grow snapshots are hold-enabled in the hold arms. The decision rule is frozen in an amendment before any launch. No launch until Henry's go.",
+        "overrides": {
+          "env.delay": "14",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "base.seed": "154",
+          "train.total_timesteps": "300000000",
+          "selfplay.pfsp_p": "2",
+          "env.obs_spec": "7"
+        }
+      }
+    },
+    {
+      "id": "s46o-ctl-scratch-d14-s155",
+      "wall_clock_s": 21600,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "14",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "base.seed": "155",
+        "train.total_timesteps": "300000000",
+        "selfplay.pfsp_p": "2",
+        "env.obs_spec": "7"
+      },
+      "proposal": {
+        "hypothesis": "16.2 seed 155: the s39d delay-14 recipe from scratch at 300M, without hold actions, the matched control.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s39d-gen2-d14-s77"
+        },
+        "parent": "s39d-gen2-d14-s77",
+        "proposer": "16.2 prep, ARCHITECTURE_IMPLEMENTATION.md (D3)",
+        "rationale": "Pre-registered before launch. Paired seeds: control then hold arm, the same seed. Pool members from earlier runs are masked (tap-only); the run's own grow snapshots are hold-enabled in the hold arms. The decision rule is frozen in an amendment before any launch. No launch until Henry's go.",
+        "overrides": {
+          "env.delay": "14",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "base.seed": "155",
+          "train.total_timesteps": "300000000",
+          "selfplay.pfsp_p": "2",
+          "env.obs_spec": "7"
+        }
+      }
+    },
+    {
+      "id": "s46p-hold-scratch-d14-s151",
+      "wall_clock_s": 21600,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "14",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "base.seed": "151",
+        "train.total_timesteps": "300000000",
+        "selfplay.pfsp_p": "2",
+        "env.obs_spec": "7",
+        "env.hold_actions": "1"
+      },
+      "proposal": {
+        "hypothesis": "16.2 seed 151: the s39d delay-14 recipe from scratch at 300M, with the four hold actions.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s46k-ctl-scratch-d14-s151"
+        },
+        "parent": "s39d-gen2-d14-s77",
+        "proposer": "16.2 prep, ARCHITECTURE_IMPLEMENTATION.md (D3)",
+        "rationale": "Pre-registered before launch. Paired seeds: control then hold arm, the same seed. Pool members from earlier runs are masked (tap-only); the run's own grow snapshots are hold-enabled in the hold arms. The decision rule is frozen in an amendment before any launch. No launch until Henry's go.",
+        "overrides": {
+          "env.delay": "14",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "base.seed": "151",
+          "train.total_timesteps": "300000000",
+          "selfplay.pfsp_p": "2",
+          "env.obs_spec": "7",
+          "env.hold_actions": "1"
+        }
+      }
+    },
+    {
+      "id": "s46q-hold-scratch-d14-s152",
+      "wall_clock_s": 21600,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "14",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "base.seed": "152",
+        "train.total_timesteps": "300000000",
+        "selfplay.pfsp_p": "2",
+        "env.obs_spec": "7",
+        "env.hold_actions": "1"
+      },
+      "proposal": {
+        "hypothesis": "16.2 seed 152: the s39d delay-14 recipe from scratch at 300M, with the four hold actions.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s46l-ctl-scratch-d14-s152"
+        },
+        "parent": "s39d-gen2-d14-s77",
+        "proposer": "16.2 prep, ARCHITECTURE_IMPLEMENTATION.md (D3)",
+        "rationale": "Pre-registered before launch. Paired seeds: control then hold arm, the same seed. Pool members from earlier runs are masked (tap-only); the run's own grow snapshots are hold-enabled in the hold arms. The decision rule is frozen in an amendment before any launch. No launch until Henry's go.",
+        "overrides": {
+          "env.delay": "14",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "base.seed": "152",
+          "train.total_timesteps": "300000000",
+          "selfplay.pfsp_p": "2",
+          "env.obs_spec": "7",
+          "env.hold_actions": "1"
+        }
+      }
+    },
+    {
+      "id": "s46r-hold-scratch-d14-s153",
+      "wall_clock_s": 21600,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "14",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "base.seed": "153",
+        "train.total_timesteps": "300000000",
+        "selfplay.pfsp_p": "2",
+        "env.obs_spec": "7",
+        "env.hold_actions": "1"
+      },
+      "proposal": {
+        "hypothesis": "16.2 seed 153: the s39d delay-14 recipe from scratch at 300M, with the four hold actions.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s46m-ctl-scratch-d14-s153"
+        },
+        "parent": "s39d-gen2-d14-s77",
+        "proposer": "16.2 prep, ARCHITECTURE_IMPLEMENTATION.md (D3)",
+        "rationale": "Pre-registered before launch. Paired seeds: control then hold arm, the same seed. Pool members from earlier runs are masked (tap-only); the run's own grow snapshots are hold-enabled in the hold arms. The decision rule is frozen in an amendment before any launch. No launch until Henry's go.",
+        "overrides": {
+          "env.delay": "14",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "base.seed": "153",
+          "train.total_timesteps": "300000000",
+          "selfplay.pfsp_p": "2",
+          "env.obs_spec": "7",
+          "env.hold_actions": "1"
+        }
+      }
+    },
+    {
+      "id": "s46s-hold-scratch-d14-s154",
+      "wall_clock_s": 21600,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "14",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "base.seed": "154",
+        "train.total_timesteps": "300000000",
+        "selfplay.pfsp_p": "2",
+        "env.obs_spec": "7",
+        "env.hold_actions": "1"
+      },
+      "proposal": {
+        "hypothesis": "16.2 seed 154: the s39d delay-14 recipe from scratch at 300M, with the four hold actions.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s46n-ctl-scratch-d14-s154"
+        },
+        "parent": "s39d-gen2-d14-s77",
+        "proposer": "16.2 prep, ARCHITECTURE_IMPLEMENTATION.md (D3)",
+        "rationale": "Pre-registered before launch. Paired seeds: control then hold arm, the same seed. Pool members from earlier runs are masked (tap-only); the run's own grow snapshots are hold-enabled in the hold arms. The decision rule is frozen in an amendment before any launch. No launch until Henry's go.",
+        "overrides": {
+          "env.delay": "14",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "base.seed": "154",
+          "train.total_timesteps": "300000000",
+          "selfplay.pfsp_p": "2",
+          "env.obs_spec": "7",
+          "env.hold_actions": "1"
+        }
+      }
+    },
+    {
+      "id": "s46t-hold-scratch-d14-s155",
+      "wall_clock_s": 21600,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "14",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "base.seed": "155",
+        "train.total_timesteps": "300000000",
+        "selfplay.pfsp_p": "2",
+        "env.obs_spec": "7",
+        "env.hold_actions": "1"
+      },
+      "proposal": {
+        "hypothesis": "16.2 seed 155: the s39d delay-14 recipe from scratch at 300M, with the four hold actions.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s46o-ctl-scratch-d14-s155"
+        },
+        "parent": "s39d-gen2-d14-s77",
+        "proposer": "16.2 prep, ARCHITECTURE_IMPLEMENTATION.md (D3)",
+        "rationale": "Pre-registered before launch. Paired seeds: control then hold arm, the same seed. Pool members from earlier runs are masked (tap-only); the run's own grow snapshots are hold-enabled in the hold arms. The decision rule is frozen in an amendment before any launch. No launch until Henry's go.",
+        "overrides": {
+          "env.delay": "14",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "base.seed": "155",
+          "train.total_timesteps": "300000000",
+          "selfplay.pfsp_p": "2",
+          "env.obs_spec": "7",
+          "env.hold_actions": "1"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,322 @@
+--- a/src/pufferl.cu	2026-11-09 03:29:08.256546587 +0000
++++ b/src/pufferl.cu	2026-11-09 03:33:40.097794887 +0000
+@@ -20,6 +20,7 @@
+ #include <stdlib.h>
+ #include <string.h>
+ #include "buffer_profile.h"
++#include "frame_pool.h"
+ 
+ // POSIX / threading
+ #include <dirent.h>
+@@ -490,6 +491,12 @@
+     float* useful_ms;
+     long long* done_frames;
+     int num_workers;
++    /* 14P.2b schedule_pool. 0 is the per-buffer OpenMP loop. */
++    int schedule_pool;
++    FramePool* pool;
++    pthread_t* helpers;
++    void* helper_args;
++    int n_helpers;
+     // GPU log reduce scratch (unused on CPU)
+     float* log_scratch;
+     // Task 6.2a. Set when a frozen opponent fills the self-play pool.
+@@ -617,6 +624,9 @@
+     long long search_requests, search_warmup, search_locked, search_failed, search_served;
+     long long search_terminal, search_sim_frames, search_infer_requests, search_active_rows;
+     size_t search_peak_bytes;
++    /* 14P.2b. Summed while the pool is on, and left at 0 when it is off. */
++    long long schedule_steals, schedule_steps, schedule_off_home, schedule_waits;
++    int schedule_peak_queued;
+     int skip_rollout_time;
+ } Profile;
+ 
+@@ -1651,8 +1661,155 @@
+     fflush(out);
+ }
+ 
++static double pool_ms(const struct timespec* t0, const struct timespec* t1) {
++    return (t1->tv_sec - t0->tv_sec) * 1000.0
++        + (t1->tv_nsec - t0->tv_nsec) / 1e6;
++}
++
++// 14P.2b schedule_pool. Helpers only call puf_step. They never touch a stream.
++static void* vec_pool_helper(void* arg) {
++    VecThreadArg* a = (VecThreadArg*)arg;
++    VecEnv* vec = a->pufferl->vec;
++    int worker = a->buf;
++    while (1) {
++        FrameTask task;
++        struct timespec t0, t1;
++        if (frame_pool_claim_wait(vec->pool, worker, -1, &task) != 1) return NULL;
++        clock_gettime(CLOCK_MONOTONIC, &t0);
++        puf_step(&vec->envs[task.env_id]);
++        clock_gettime(CLOCK_MONOTONIC, &t1);
++        frame_pool_complete(vec->pool, worker, task.env_id, pool_ms(&t0, &t1));
++    }
++}
++
++// 14P.2b schedule_pool. The buffer thread still runs the forward, the action
++// copy and the upload on its own stream. Between those it pulls steps.
++static void* vec_pool_buffer(void* arg) {
++    VecThreadArg* a = (VecThreadArg*)arg;
++    PuffeRL* pufferl = a->pufferl;
++    VecEnv* vec = pufferl->vec;
++    int buf = a->buf;
++    int* state = &vec->worker_state[buf];
++    int horizon = pufferl->hypers.horizon;
++    cudaSetDevice(pufferl->hypers.gpu_id);
++    cublas_init_handle();
++    int apb = vec->agents_per_buf;
++    int agent_start = buf * apb;
++    int env_start = vec->env_starts[buf];
++    int env_count = vec->env_counts[buf];
++    Env* envs = vec->envs;
++    cudaStream_t stream = pufferl->streams[buf];
++    cudaEvent_t ev[NUM_EV];
++    struct timespec rw0, rw1, t0, t1;
++    float ms = 0.0f;
++    int profiling = vec->ready_ms != NULL;
++    float* my_accum = &vec->accum[buf * NUM_PROF];
++    for (int i = 0; i < NUM_EV; i++) cudaEventCreate(&ev[i]);
++    __atomic_store_n(state, BUF_WAITING, __ATOMIC_SEQ_CST);
++    while (true) {
++        if (profiling) clock_gettime(CLOCK_MONOTONIC, &rw0);
++        while (__atomic_load_n(state, __ATOMIC_SEQ_CST) != BUF_RUNNING) {
++            if (__atomic_load_n(&vec->shutdown, __ATOMIC_SEQ_CST)) {
++                for (int i = 0; i < NUM_EV; i++) cudaEventDestroy(ev[i]);
++                return NULL;
++            }
++        }
++        if (__atomic_load_n(&vec->shutdown, __ATOMIC_SEQ_CST)) {
++            for (int i = 0; i < NUM_EV; i++) cudaEventDestroy(ev[i]);
++            return NULL;
++        }
++        if (profiling) {
++            clock_gettime(CLOCK_MONOTONIC, &rw1);
++            vec->ready_ms[buf] += (float)pool_ms(&rw0, &rw1);
++        }
++        int h2d_pending = 0;
++        int aborted = 0;
++        for (int t = 0; t < horizon && !aborted; t++) {
++            cudaEventRecord(ev[MODEL_START], stream);
++            pufferl_forward(pufferl, buf, t, stream);
++            cudaEventRecord(ev[MODEL_END], stream);
++            cudaMemcpyAsync(
++                &vec->actions[agent_start * NUM_ATNS],
++                &pufferl->env.actions.data[agent_start * NUM_ATNS],
++                apb * NUM_ATNS * sizeof(float),
++                cudaMemcpyDeviceToHost, stream);
++            cudaEventRecord(ev[COPY_END], stream);
++            cudaStreamSynchronize(stream);
++            if (buf == 0) {
++                agree_dump(&envs[env_start], vec->actions[agent_start * NUM_ATNS], 0);
++            }
++            cudaEventElapsedTime(&ms, ev[MODEL_START], ev[MODEL_END]);
++            my_accum[PROF_MODEL] += ms;
++            cudaEventElapsedTime(&ms, ev[MODEL_END], ev[COPY_END]);
++            my_accum[PROF_COPY] += ms;
++            if (h2d_pending) {
++                cudaEventElapsedTime(&ms, ev[H2D_START], ev[H2D_END]);
++                my_accum[PROF_COPY] += ms;
++                h2d_pending = 0;
++            }
++            if (__atomic_load_n(&vec->shutdown, __ATOMIC_SEQ_CST)) {
++                aborted = 1;
++                break;
++            }
++            memset(&vec->rewards[agent_start], 0, apb * sizeof(float));
++            memset(&vec->terminals[agent_start], 0, apb * sizeof(float));
++            if (frame_pool_publish(vec->pool, buf, t) != 0) {
++                frame_pool_fail(vec->pool);
++                aborted = 1;
++                break;
++            }
++            for (;;) {
++                FrameTask task;
++                if (frame_pool_claim_wait(vec->pool, buf, buf, &task) != 1) break;
++                clock_gettime(CLOCK_MONOTONIC, &t0);
++                puf_step(&envs[task.env_id]);
++                clock_gettime(CLOCK_MONOTONIC, &t1);
++                frame_pool_complete(vec->pool, buf, task.env_id, pool_ms(&t0, &t1));
++            }
++            if (frame_pool_is_stopped(vec->pool)
++                    || __atomic_load_n(&vec->shutdown, __ATOMIC_SEQ_CST)) {
++                aborted = 1;
++                break;
++            }
++            if (buf == 0) agree_dump(&envs[env_start], 0.0f, 1);
++            cudaEventRecord(ev[H2D_START], stream);
++            cpu_upload(pufferl, agent_start, apb, stream);
++            cudaEventRecord(ev[H2D_END], stream);
++            h2d_pending = 1;
++            frame_pool_buffer_reset(vec->pool, buf);
++        }
++        if (!aborted) {
++            cudaStreamSynchronize(stream);
++            if (h2d_pending) {
++                cudaEventElapsedTime(&ms, ev[H2D_START], ev[H2D_END]);
++                my_accum[PROF_COPY] += ms;
++            }
++            {
++                /* The buffer's env time is the sum of its own steps, including
++                 * steps a helper ran. Off, this field stays the parallel-region wall. */
++                float env_ms = (float)frame_pool_take_step_ms(vec->pool, buf);
++                my_accum[PROF_ENV] += env_ms;
++                if (profiling) vec->useful_ms[buf] += env_ms;
++            }
++            if (profiling) {
++                vec->done_frames[buf] += (long long)horizon * (long long)env_count;
++            }
++            frame_pool_buffer_finished(vec->pool, buf);
++        } else {
++            frame_pool_buffer_reset(vec->pool, buf);
++            frame_pool_buffer_finished(vec->pool, buf);
++        }
++        __atomic_store_n(state, BUF_WAITING, __ATOMIC_SEQ_CST);
++        if (aborted && __atomic_load_n(&vec->shutdown, __ATOMIC_SEQ_CST)) {
++            for (int i = 0; i < NUM_EV; i++) cudaEventDestroy(ev[i]);
++            return NULL;
++        }
++    }
++}
++
+ static void* vec_thread_main(void* arg) {
+     VecThreadArg* a = (VecThreadArg*)arg;
++    if (a->pufferl->vec->schedule_pool) return vec_pool_buffer(arg);
+     PuffeRL* pufferl = a->pufferl;
+     VecEnv* vec = pufferl->vec;
+     int buf = a->buf;
+@@ -1801,6 +1958,36 @@
+         vec->done_frames = (long long*)calloc((size_t)vec->buffers, sizeof(long long));
+     }
+     env_restart(p);
++    if (vec->schedule_pool) {
++        if (frame_pool_create(&vec->pool, vec->size, vec->buffers,
++                vec->env_starts, vec->env_counts, vec->num_workers) != 0) {
++            fprintf(stderr, "schedule_pool: could not create the pool\n");
++            exit(1);
++        }
++        vec->n_helpers = vec->buffers * (vec->num_workers - 1);
++        if (vec->n_helpers > 0) {
++            VecThreadArg* hargs = (VecThreadArg*)calloc(
++                (size_t)vec->n_helpers, sizeof(VecThreadArg));
++            vec->helpers = (pthread_t*)calloc((size_t)vec->n_helpers, sizeof(pthread_t));
++            vec->helper_args = hargs;
++            if (hargs == NULL || vec->helpers == NULL) {
++                fprintf(stderr, "schedule_pool: out of memory\n");
++                exit(1);
++            }
++            int h = 0;
++            for (int buf = 0; buf < vec->buffers; buf++) {
++                for (int slot = 1; slot < vec->num_workers; slot++) {
++                    hargs[h].pufferl = p;
++                    hargs[h].buf = frame_pool_worker(buf, slot, vec->buffers, vec->num_workers);
++                    if (pthread_create(&vec->helpers[h], NULL, vec_pool_helper, &hargs[h]) != 0) {
++                        fprintf(stderr, "schedule_pool: helper thread failed\n");
++                        exit(1);
++                    }
++                    h++;
++                }
++            }
++        }
++    }
+     for (int i = 0; i < vec->buffers; i++) {
+         args[i].pufferl = p;
+         args[i].buf = i;
+@@ -1857,6 +2044,12 @@
+         }
+         return;
+     }
++    if (p->vec->schedule_pool) {
++        if (frame_pool_horizon_begin(p->vec->pool) != 0) {
++            fprintf(stderr, "schedule_pool: the horizon did not start\n");
++            exit(1);
++        }
++    }
+ #ifdef FICE_DISTIL
+     if (p->hypers.distil_coef > 0.0f && p->distil_src != NULL) {
+         cudaDeviceSynchronize();
+@@ -1905,6 +2098,21 @@
+         int* state = &p->vec->worker_state[buf];
+         while (__atomic_load_n(state, __ATOMIC_SEQ_CST) != BUF_WAITING) {}
+     }
++    if (p->vec->schedule_pool) {
++        if (frame_pool_failed(p->vec->pool)) {
++            fprintf(stderr, "schedule_pool: a worker failed; the partial horizon is not trained\n");
++            exit(1);
++        }
++        FramePoolDelta delta;
++        frame_pool_take_counts(p->vec->pool, &delta);
++        p->profile.schedule_steals += delta.steals;
++        p->profile.schedule_steps += delta.steps;
++        p->profile.schedule_off_home += delta.off_home;
++        p->profile.schedule_waits += delta.waits;
++        if (delta.peak_queued > p->profile.schedule_peak_queued) {
++            p->profile.schedule_peak_queued = delta.peak_queued;
++        }
++    }
+     if (profile) {
+         clock_gettime(CLOCK_MONOTONIC, &b1);
+         p->profile.buffer_barrier_ms += (float)(b1.tv_sec - b0.tv_sec) * 1000.0f
+@@ -1964,9 +2172,16 @@
+         return;
+     }
+     __atomic_store_n(&vec->shutdown, 1, __ATOMIC_SEQ_CST);
++    if (vec->pool) frame_pool_shutdown(vec->pool);
+     for (int i = 0; i < vec->buffers; i++) {
+         pthread_join(vec->threads[i], NULL);
+     }
++    for (int i = 0; i < vec->n_helpers; i++) {
++        pthread_join(vec->helpers[i], NULL);
++    }
++    frame_pool_destroy(vec->pool);
++    free(vec->helpers);
++    free(vec->helper_args);
+     for (int i = 0; i < vec->size; i++) {
+         puf_close(&vec->envs[i]);
+     }
+@@ -2655,6 +2870,17 @@
+     pufferl->hypers = hypers;
+     /* 14P.0b. Default 0. The key is in fice.ini so a missing read cannot pass. */
+     pufferl->profile.buffer_profile = puf_ini_get(ini, "vec", "buffer_profile") != 0;
++    /* 14P.2b. Default 0. 1 is the frame task pool. The GPU env has one buffer. */
++    double schedule_pool_raw = puf_ini_get(ini, "vec", "schedule_pool");
++    int schedule_pool = (int)schedule_pool_raw;
++    if (schedule_pool_raw != (double)schedule_pool || !frame_pool_flag(schedule_pool)) {
++        fprintf(stderr, "vec.schedule_pool %g is not 0 or 1\n", schedule_pool_raw);
++        exit(1);
++    }
++    if (schedule_pool && PUF_BACKEND == PUF_GPU) {
++        fprintf(stderr, "vec.schedule_pool needs the CPU environment\n");
++        exit(1);
++    }
+     snprintf(pufferl->env_name, sizeof(pufferl->env_name), "%s", PUFFER_ENV_NAME);
+ 
+     cudaSetDevice(hypers.gpu_id);
+@@ -2671,6 +2897,7 @@
+     int total_agents = dict_get(&vec_kwargs, "total_agents");
+     int num_buffers = dict_get(&vec_kwargs, "num_buffers");
+     VecEnv* vec = (VecEnv*)calloc(1, sizeof(VecEnv));
++    vec->schedule_pool = schedule_pool;
+     vec->total_agents = total_agents;
+     vec->buffers = num_buffers;
+     vec->agents_per_buf = total_agents / num_buffers;
+@@ -5405,6 +5632,17 @@
+             prof->search_sim_frames = prof->search_infer_requests = prof->search_active_rows = 0;
+             prof->search_peak_bytes = 0;
+         }
++        if (pufferl->vec->schedule_pool) {
++            Profile* prof = &pufferl->profile;
++            dict_set(&new_log, "perf/schedule_steals", (double)prof->schedule_steals);
++            dict_set(&new_log, "perf/schedule_steps", (double)prof->schedule_steps);
++            dict_set(&new_log, "perf/schedule_off_home", (double)prof->schedule_off_home);
++            dict_set(&new_log, "perf/schedule_waits", (double)prof->schedule_waits);
++            dict_set(&new_log, "perf/schedule_peak_queued", (double)prof->schedule_peak_queued);
++            prof->schedule_steals = prof->schedule_steps = 0;
++            prof->schedule_off_home = prof->schedule_waits = 0;
++            prof->schedule_peak_queued = 0;
++        }
+ 
+         if (use_selfplay) {
+             dict_set(&new_log, "pool/size", selfplay.pool_size);

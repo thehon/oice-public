@@ -1,0 +1,142 @@
+{
+  "note": "Stage 7 experiment 1 screen, seed 75: six never-swept PPO knobs on the s10 recipe, fast ladder, panel v4. One rental per seed. Launch approved in advance by Henry 2026-10-10.",
+  "base_commit": "52c73148638fbc1733196620f68732651574b35b",
+  "arms": [
+    {
+      "id": "s15-ent3e4-d8-s75",
+      "wall_clock_s": 860,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "base.seed": "75",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "train.ent_coef": "0.0003"
+      },
+      "proposal": {
+        "hypothesis": "Entropy never falls below 82 % of its maximum; a third of the entropy bonus sharpens the policy. The s10 recipe with train.ent_coef 0.0003 keeps held-out panel v4 M and lifts rung 8 M over s10-botleague-d8-s75.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s10-botleague-d8-s75"
+        },
+        "parent": "s10-botleague-d8-s75",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Stage 7 experiment 1",
+        "rationale": "Stage 7 experiment 1, pre-registered in ARCHITECTURE_IMPLEMENTATION.md: a 3-seed screen (75, 76, 77) of one never-swept PPO knob on s10's recipe. Screen rule: both 3-seed means at or above s10's go to a 5-seed confirm in s16; below by more than one seed SD is dropped.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "base.seed": "75",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "train.ent_coef": "0.0003"
+        }
+      }
+    },
+    {
+      "id": "s15-entann-d8-s75",
+      "wall_clock_s": 860,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "base.seed": "75",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "train.anneal_ent_coef": "1"
+      },
+      "proposal": {
+        "hypothesis": "Annealing ent_coef 0.001 to 0.0001 sharpens late without losing early exploration. The s10 recipe with train.anneal_ent_coef 1 keeps held-out panel v4 M and lifts rung 8 M over s10-botleague-d8-s75.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s10-botleague-d8-s75"
+        },
+        "parent": "s10-botleague-d8-s75",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Stage 7 experiment 1",
+        "rationale": "Stage 7 experiment 1, pre-registered in ARCHITECTURE_IMPLEMENTATION.md: a 3-seed screen (75, 76, 77) of one never-swept PPO knob on s10's recipe. Screen rule: both 3-seed means at or above s10's go to a 5-seed confirm in s16; below by more than one seed SD is dropped.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "base.seed": "75",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "train.anneal_ent_coef": "1"
+        }
+      }
+    },
+    {
+      "id": "s15-lrhalf-d8-s75",
+      "wall_clock_s": 860,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "base.seed": "75",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "train.learning_rate": "0.0075"
+      },
+      "proposal": {
+        "hypothesis": "The only learning rate ever used is PufferLib's default for other envs; half of it is the first point below. The s10 recipe with train.learning_rate 0.0075 keeps held-out panel v4 M and lifts rung 8 M over s10-botleague-d8-s75.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s10-botleague-d8-s75"
+        },
+        "parent": "s10-botleague-d8-s75",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Stage 7 experiment 1",
+        "rationale": "Stage 7 experiment 1, pre-registered in ARCHITECTURE_IMPLEMENTATION.md: a 3-seed screen (75, 76, 77) of one never-swept PPO knob on s10's recipe. Screen rule: both 3-seed means at or above s10's go to a 5-seed confirm in s16; below by more than one seed SD is dropped.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "base.seed": "75",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "train.learning_rate": "0.0075"
+        }
+      }
+    },
+    {
+      "id": "s15-lrfloor-d8-s75",
+      "wall_clock_s": 860,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "train.total_timesteps": "100000000",
+        "base.seed": "75",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "train.min_lr_ratio": "0.1"
+      },
+      "proposal": {
+        "hypothesis": "Cosine to zero spends the last fifth of every run at a negligible step; a 10 % floor keeps it learning. The s10 recipe with train.min_lr_ratio 0.1 keeps held-out panel v4 M and lifts rung 8 M over s10-botleague-d8-s75.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s10-botleague-d8-s75"
+        },
+        "parent": "s10-botleague-d8-s75",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Stage 7 experiment 1",
+        "rationale": "Stage 7 experiment 1, pre-registered in ARCHITECTURE_IMPLEMENTATION.md: a 3-seed screen (75, 76, 77) of one never-swept PPO knob on s10's recipe. Screen rule: both 3-seed means at or above s10's go to a 5-seed confirm in s16; below by more than one seed SD is dropped.",
+        "overrides": {
+          "env.delay": "8",
+          "train.total_timesteps": "100000000",
+          "base.seed": "75",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "train.min_lr_ratio": "0.1"
+        }
+      }
+    }
+  ]
+}

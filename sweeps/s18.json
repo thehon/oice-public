@@ -1,0 +1,206 @@
+{
+  "note": "Stage 7 experiment 3, 100M: growing pool on s10 + ent3e4, five seeds. Launch approved in advance by Henry 2026-10-10.",
+  "base_commit": "c98eb45489767456c31c52750a835a1be3e791b9",
+  "arms": [
+    {
+      "id": "s18-grow-d8-s73",
+      "wall_clock_s": 860,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "base.seed": "73",
+        "train.total_timesteps": "100000000"
+      },
+      "proposal": {
+        "hypothesis": "A growing pool of own snapshots beside s10's frozen anchors keeps rung 8 and lifts held-out panel v4 M at 100M: s10 + ent3e4 with pool_mode grow over s10-botleague-d8-s73.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s10-botleague-d8-s73"
+        },
+        "parent": "s10-botleague-d8-s73",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Stage 7 experiment 3",
+        "rationale": "Stage 7 experiment 3, ARCHITECTURE_IMPLEMENTATION.md Task 7.4a: the adopted recipe (s10 + train.ent_coef 0.0003) with selfplay.pool_mode grow over s10's anchors, checkpoint_interval 10, opp_timeout_steps 10M; uniform draw (pfsp_p 0). Two-primary gate vs s10; the 300M arm also vs s14 (held-out) and the reference group (rung 8), and both vs the ent3e4 arms.",
+        "overrides": {
+          "env.delay": "8",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "base.seed": "73",
+          "train.total_timesteps": "100000000"
+        }
+      }
+    },
+    {
+      "id": "s18-grow-d8-s75",
+      "wall_clock_s": 860,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "base.seed": "75",
+        "train.total_timesteps": "100000000"
+      },
+      "proposal": {
+        "hypothesis": "A growing pool of own snapshots beside s10's frozen anchors keeps rung 8 and lifts held-out panel v4 M at 100M: s10 + ent3e4 with pool_mode grow over s10-botleague-d8-s75.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s10-botleague-d8-s75"
+        },
+        "parent": "s10-botleague-d8-s75",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Stage 7 experiment 3",
+        "rationale": "Stage 7 experiment 3, ARCHITECTURE_IMPLEMENTATION.md Task 7.4a: the adopted recipe (s10 + train.ent_coef 0.0003) with selfplay.pool_mode grow over s10's anchors, checkpoint_interval 10, opp_timeout_steps 10M; uniform draw (pfsp_p 0). Two-primary gate vs s10; the 300M arm also vs s14 (held-out) and the reference group (rung 8), and both vs the ent3e4 arms.",
+        "overrides": {
+          "env.delay": "8",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "base.seed": "75",
+          "train.total_timesteps": "100000000"
+        }
+      }
+    },
+    {
+      "id": "s18-grow-d8-s76",
+      "wall_clock_s": 860,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "base.seed": "76",
+        "train.total_timesteps": "100000000"
+      },
+      "proposal": {
+        "hypothesis": "A growing pool of own snapshots beside s10's frozen anchors keeps rung 8 and lifts held-out panel v4 M at 100M: s10 + ent3e4 with pool_mode grow over s10-botleague-d8-s76.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s10-botleague-d8-s76"
+        },
+        "parent": "s10-botleague-d8-s76",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Stage 7 experiment 3",
+        "rationale": "Stage 7 experiment 3, ARCHITECTURE_IMPLEMENTATION.md Task 7.4a: the adopted recipe (s10 + train.ent_coef 0.0003) with selfplay.pool_mode grow over s10's anchors, checkpoint_interval 10, opp_timeout_steps 10M; uniform draw (pfsp_p 0). Two-primary gate vs s10; the 300M arm also vs s14 (held-out) and the reference group (rung 8), and both vs the ent3e4 arms.",
+        "overrides": {
+          "env.delay": "8",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "base.seed": "76",
+          "train.total_timesteps": "100000000"
+        }
+      }
+    },
+    {
+      "id": "s18-grow-d8-s77",
+      "wall_clock_s": 860,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "base.seed": "77",
+        "train.total_timesteps": "100000000"
+      },
+      "proposal": {
+        "hypothesis": "A growing pool of own snapshots beside s10's frozen anchors keeps rung 8 and lifts held-out panel v4 M at 100M: s10 + ent3e4 with pool_mode grow over s10-botleague-d8-s77.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s10-botleague-d8-s77"
+        },
+        "parent": "s10-botleague-d8-s77",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Stage 7 experiment 3",
+        "rationale": "Stage 7 experiment 3, ARCHITECTURE_IMPLEMENTATION.md Task 7.4a: the adopted recipe (s10 + train.ent_coef 0.0003) with selfplay.pool_mode grow over s10's anchors, checkpoint_interval 10, opp_timeout_steps 10M; uniform draw (pfsp_p 0). Two-primary gate vs s10; the 300M arm also vs s14 (held-out) and the reference group (rung 8), and both vs the ent3e4 arms.",
+        "overrides": {
+          "env.delay": "8",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "base.seed": "77",
+          "train.total_timesteps": "100000000"
+        }
+      }
+    },
+    {
+      "id": "s18-grow-d8-s78",
+      "wall_clock_s": 860,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "base.seed": "78",
+        "train.total_timesteps": "100000000"
+      },
+      "proposal": {
+        "hypothesis": "A growing pool of own snapshots beside s10's frozen anchors keeps rung 8 and lifts held-out panel v4 M at 100M: s10 + ent3e4 with pool_mode grow over s10-botleague-d8-s78.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s10-botleague-d8-s78"
+        },
+        "parent": "s10-botleague-d8-s78",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Stage 7 experiment 3",
+        "rationale": "Stage 7 experiment 3, ARCHITECTURE_IMPLEMENTATION.md Task 7.4a: the adopted recipe (s10 + train.ent_coef 0.0003) with selfplay.pool_mode grow over s10's anchors, checkpoint_interval 10, opp_timeout_steps 10M; uniform draw (pfsp_p 0). Two-primary gate vs s10; the 300M arm also vs s14 (held-out) and the reference group (rung 8), and both vs the ent3e4 arms.",
+        "overrides": {
+          "env.delay": "8",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s3-obsv3-d8-s75@99614720,s3-obsv3-d8-s76@99614720,s6-exp-s75-s91@99614720,s6-exp-s75-s92@99614720,s7-league-d8-s73@99614720,s7-league-d8-s75@99614720,bot:8,bot:9",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "base.seed": "78",
+          "train.total_timesteps": "100000000"
+        }
+      }
+    }
+  ]
+}

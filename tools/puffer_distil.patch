@@ -1,0 +1,745 @@
+--- a/src/pufferl.cu
++++ b/src/pufferl.cu
+@@ -63,6 +63,9 @@
+ 
+ // Compile vs a single env: -DENV_HEADER=ocean/<env>/<env>.h or .cu (--cu)
+ #include ENV_HEADER
++#ifdef FICE_DISTIL
++#include "../../../engine/fice_distil_impl.h"
++#endif
+ 
+ typedef struct {
+     float* data;
+@@ -316,6 +319,9 @@
+     bool decision_loss; // Task 7.3. 0 keeps today's loss scale.
+     float ema_decay; // Task 9.2a. 0 keeps the live weights only.
+     float minimax_coef; // Task 9.5a. 0 leaves rewards alone.
++    float distil_coef; // Task 9.3. 0 leaves the actor loss alone.
++    float distil_q_scale; // Task 9.3j. 0 means 40 HP. Unread at coef 0.
++    int distil_horizon; // Task 9.3k. 0 means 16 frames. Unread at coef 0.
+     float gamma;
+     float gae_lambda;
+     bool vtrace;
+@@ -358,13 +364,17 @@
+     Prec rewards;
+     Prec terminals;
+     Prec action_mask;   // (horizon, agents, mask_size)
++    // Task 9.3. Float, so the target is not bf16-quantised. Data stays
++    // NULL when distil_coef is 0, and those bytes are not allocated.
++    Float distil_target; // (horizon, agents, issuable)
++    Float distil_flag;    // (horizon, agents, 1)
+ };
+ 
+ // Buffers are initialized as raw structs with only shape information.
+ // alloc_register stores the shape and data pointer.
+ // Memory is only allocated after all buffers are registered.
+ void register_rollout_buffers(RolloutBuf* bufs, Allocator* alloc,
+-        int T, int B, int input_size, int num_atns, int mask_size) {
++        int T, int B, int input_size, int num_atns, int mask_size, int distil) {
+     memset(bufs, 0, sizeof(*bufs));
+     bufs->observations = {.shape = {T, B, input_size}};
+     bufs->actions      = {.shape = {T, B, num_atns}};
+@@ -381,6 +391,17 @@
+         alloc_register(alloc, prec_fields[i]);
+     }
+     alloc_register(alloc, &bufs->actions);
++    // Task 9.3. Coef 0 does not register these, so the allocation is unchanged.
++    if (distil) {
++#ifdef FICE_DISTIL
++        bufs->distil_target = {.shape = {T, B, FICE_NUM_ISSUABLE}};
++#else
++        bufs->distil_target = {.shape = {T, B, mask_size}};
++#endif
++        bufs->distil_flag = {.shape = {T, B, 1}};
++        alloc_register(alloc, &bufs->distil_target);
++        alloc_register(alloc, &bufs->distil_flag);
++    }
+ }
+ 
+ // Rank-2 or rank-3 time-major tensor. F==0 means rank-2 (zero-terminated shape);
+@@ -414,6 +435,10 @@
+     view.rewards      = puf_time_view(base->rewards,      start_t, T);
+     view.terminals    = puf_time_view(base->terminals,    start_t, T);
+     view.action_mask  = puf_time_view(base->action_mask,  start_t, T);
++    if (base->distil_target.data) {
++        view.distil_target = puf_time_view(base->distil_target, start_t, T);
++        view.distil_flag = puf_time_view(base->distil_flag, start_t, T);
++    }
+     return view;
+ }
+ 
+@@ -436,6 +461,9 @@
+     float* rewards;
+     float* terminals;
+     unsigned char* action_mask;
++    // Task 9.3. Host pins. NULL when distil_coef is 0.
++    float* distil_target;
++    float* distil_flag;
+     int* worker_state;
+     int shutdown;
+     // Task 8.6b. Row width from env.obs_spec. 3 is 264, 4 is 516.
+@@ -480,6 +508,9 @@
+     Float rewards;    // (total_agents,)
+     Float terminals;  // (total_agents,)
+     Byte action_mask; // (total_agents, mask_size); always allocated
++    // Task 9.3. NULL when distil_coef is 0.
++    Float distil_target;
++    Float distil_flag;
+ };
+ 
+ // Owned runnable policy instance. policies[0] is trainable; policies[i>0] are
+@@ -615,6 +646,16 @@
+     // Task 9.5a. Learner agent -> frozen seat's agent, or -1. NULL when
+     // minimax_coef is 0, so the reward path launches nothing.
+     int* minimax_opp;
++    // Task 9.3. NULL when distil_coef is 0. The source holds the weights;
++    // each env has its own recurrent state via batch_share.
++    void* distil_src;
++    float* distil_host_w;
++    int distil_nweights;
++    int distil_mlp;
++    int distil_obs_spec;
++    float* distil_kl; // device [sum, count], flagged rows since the last log
++    double distil_kl_sum;
++    long distil_kl_n;
+ } PuffeRL;
+ 
+ static int agree_argmax(void);
+@@ -910,6 +951,21 @@
+         mask_slice.data,
+         env->action_mask.data + (long)start * mask_size,
+         block_size * mask_size);
++#ifdef FICE_DISTIL
++    if (env->distil_target.data) {
++        int cols = (int)rollouts.distil_target.shape[2];
++        Float target_slice = puf_slice(rollouts.distil_target, t, start, block_size);
++        Float flag_slice = puf_slice(rollouts.distil_flag, t, start, block_size);
++        cudaMemcpyAsync(target_slice.data,
++            env->distil_target.data + (long)start * cols,
++            (size_t)block_size * (size_t)cols * sizeof(float),
++            cudaMemcpyDeviceToDevice, stream);
++        cudaMemcpyAsync(flag_slice.data,
++            env->distil_flag.data + start,
++            (size_t)block_size * sizeof(float),
++            cudaMemcpyDeviceToDevice, stream);
++    }
++#endif
+ 
+     // Per-policy forward: layout[b]..layout[b+1) within each buffer chunk.
+     long act_cols = env->actions.shape[1];
+@@ -1267,6 +1323,16 @@
+         cudaHostAllocPortable);
+     cudaHostAlloc((void**)&vec->action_mask, mask_bytes, cudaHostAllocPortable);
+     memset(vec->action_mask, 1, mask_bytes);
++#ifdef FICE_DISTIL
++    if (p->hypers.distil_coef > 0.0f) {
++        size_t rows = (size_t)total_agents * (size_t)FICE_NUM_ISSUABLE;
++        cudaHostAlloc((void**)&vec->distil_target, rows * sizeof(float), cudaHostAllocPortable);
++        cudaHostAlloc((void**)&vec->distil_flag, (size_t)total_agents * sizeof(float),
++            cudaHostAllocPortable);
++        memset(vec->distil_target, 0, rows * sizeof(float));
++        memset(vec->distil_flag, 0, (size_t)total_agents * sizeof(float));
++    }
++#endif
+ 
+     float frozen_pct = dict_get(vk, "hist_policy_percent");
+     // Task 6.2a. Hist-env ordinal across buffers, so two buffers of one
+@@ -1388,6 +1454,18 @@
+                 a->rewards = vec->rewards + phys;
+                 a->terminals = vec->terminals + phys;
+                 a->action_mask = vec->action_mask + (size_t)phys * vec->mask_size;
++#ifdef FICE_DISTIL
++                // Task 9.3h. Only the learner's rows reach the loss, so a
++                // frozen or bot seat is not searched.
++                if (vec->distil_target && policy == 0) {
++                    eptr->distil_target[s] = vec->distil_target
++                        + (size_t)phys * (size_t)FICE_NUM_ISSUABLE;
++                    eptr->distil_flag[s] = vec->distil_flag + phys;
++                } else {
++                    eptr->distil_target[s] = NULL;
++                    eptr->distil_flag[s] = NULL;
++                }
++#endif
+             }
+             eptr->tag = tag;
+             eptr->boundary_reached = 0;
+@@ -1416,6 +1494,16 @@
+     cudaMemcpyAsync(e->action_mask.data + (size_t)start * mask,
+         v->action_mask + (size_t)start * mask,
+         n * mask * sizeof(unsigned char), cudaMemcpyHostToDevice, stream);
++#ifdef FICE_DISTIL
++    if (v->distil_target && e->distil_target.data) {
++        int cols = (int)e->distil_target.shape[1];
++        cudaMemcpyAsync(e->distil_target.data + (size_t)start * (size_t)cols,
++            v->distil_target + (size_t)start * (size_t)cols,
++            (size_t)n * (size_t)cols * sizeof(float), cudaMemcpyHostToDevice, stream);
++        cudaMemcpyAsync(e->distil_flag.data + start, v->distil_flag + start,
++            (size_t)n * sizeof(float), cudaMemcpyHostToDevice, stream);
++    }
++#endif
+ }
+ 
+ // CPU worker handshake. Atomic on worker_state[]; calloc leaves BUF_STARTING.
+@@ -1667,6 +1755,14 @@
+         }
+         return;
+     }
++#ifdef FICE_DISTIL
++    if (p->hypers.distil_coef > 0.0f && p->distil_src != NULL) {
++        cudaDeviceSynchronize();
++        assert(cudaMemcpy(p->distil_host_w, p->policies[0].master_weights.data,
++            (size_t)p->distil_nweights * sizeof(float), cudaMemcpyDeviceToHost) == cudaSuccess);
++        fice_policy_copy_weights((FicePolicy*)p->distil_src, p->distil_host_w, p->distil_nweights);
++    }
++#endif
+     for (int buf = 0; buf < p->vec->buffers; buf++) {
+         int* state = &p->vec->worker_state[buf];
+         __atomic_store_n(state, BUF_RUNNING, __ATOMIC_SEQ_CST);
+@@ -1883,6 +1979,15 @@
+         rollouts->values.data, src.values.data, T, B, 1);
+     transpose_102<<<grid_size(T * B * mask_c), BLOCK_SIZE, 0, stream>>>(
+         rollouts->action_mask.data, src.action_mask.data, T, B, mask_c);
++#ifdef FICE_DISTIL
++    if (rollouts->distil_target.data) {
++        int cols = (int)src.distil_target.shape[2];
++        transpose_102<<<grid_size(T * B * cols), BLOCK_SIZE, 0, stream>>>(
++            rollouts->distil_target.data, src.distil_target.data, T, B, cols);
++        transpose_102<<<grid_size(T * B), BLOCK_SIZE, 0, stream>>>(
++            rollouts->distil_flag.data, src.distil_flag.data, T, B, 1);
++    }
++#endif
+ 
+     clamp_precision_kernel<<<grid_size(
+         numel(rollouts->rewards.shape)), BLOCK_SIZE, 0, stream>>>(
+@@ -1927,6 +2032,12 @@
+         graph.mb_rewards = slice_rows(rollouts->rewards, dest_off, Nmb);
+         graph.mb_values = slice_rows(rollouts->values, dest_off, Nmb);
+         graph.mb_action_mask = slice_rows(rollouts->action_mask, dest_off, Nmb);
++#ifdef FICE_DISTIL
++        if (rollouts->distil_target.data) {
++            graph.mb_distil_target = slice_rows(rollouts->distil_target, dest_off, Nmb);
++            graph.mb_distil_flag = slice_rows(rollouts->distil_flag, dest_off, Nmb);
++        }
++#endif
+         graph.mb_state = pufferl->train_state;
+         DecoderWeights* dw_train = (DecoderWeights*)primary->weights.decoder;
+         Prec p_logstd = {};
+@@ -1957,7 +2068,11 @@
+             pufferl->ppo_bufs.ent_coef,
+             pufferl->ppo_bufs, pufferl->is_continuous, stream,
+             hypers->decision_loss, pufferl->decision_nd, pufferl->decision_inv,
+-            pufferl->decision_stats);
++            pufferl->decision_stats,
++            hypers->distil_coef,
++            rollouts->distil_target.data ? graph.mb_distil_target.data : NULL,
++            rollouts->distil_flag.data ? graph.mb_distil_flag.data : NULL,
++            pufferl->distil_kl);
+ 
+         Float grad_logits = pufferl->ppo_bufs.grad_logits;
+         Float grad_logstd = pufferl->is_continuous
+@@ -2288,6 +2403,11 @@
+         .decision_loss = puf_ini_get(ini, "train", "decision_loss") != 0,
+         .ema_decay = puf_ini_get(ini, "train", "ema_decay"),
+         .minimax_coef = puf_ini_get(ini, "selfplay", "minimax_coef"),
++#ifdef FICE_DISTIL
++        .distil_coef = puf_ini_get(ini, "train", "distil_coef"),
++#else
++        .distil_coef = 0.0f,
++#endif
+         .gamma = puf_ini_get(ini, "train", "gamma"),
+         .gae_lambda = puf_ini_get(ini, "train", "gae_lambda"),
+         .vtrace = puf_ini_get(ini, "train", "vtrace") != 0,
+@@ -2303,6 +2423,42 @@
+         .num_threads = puf_ini_get(ini, "vec", "num_threads"),
+         .seed = puf_ini_get(ini, "base", "seed"),
+     };
++#ifdef FICE_DISTIL
++    if (hypers.distil_coef < 0.0f) {
++        fprintf(stderr, "train.distil_coef %g is negative\n", hypers.distil_coef);
++        exit(1);
++    }
++    if (hypers.distil_coef > 0.0f && PUF_BACKEND == PUF_GPU) {
++        fprintf(stderr, "train.distil_coef needs the CPU environment\n");
++        exit(1);
++    }
++    // Task 9.3j. Absent is 0, and the env treats 0 as 40 HP. A set key
++    // has to be positive. Coef 0 does not read it.
++    {
++        DictItem* scale_item = dict_find(puf_ini_section(ini, "train", 0), "distil_q_scale");
++        if (scale_item) {
++            hypers.distil_q_scale = (float)scale_item->value;
++            if (!(hypers.distil_q_scale > 0.0f)) {
++                fprintf(stderr, "train.distil_q_scale %g is not positive\n",
++                    hypers.distil_q_scale);
++                exit(1);
++            }
++        }
++    }
++    // Task 9.3k. Absent is 0, and the env treats 0 as 16 frames. A set
++    // key has to be in 1..64. Coef 0 does not copy it or log it.
++    {
++        DictItem* horizon_item = dict_find(puf_ini_section(ini, "train", 0), "distil_horizon");
++        if (horizon_item) {
++            int horizon = (int)horizon_item->value;
++            if (!fice_distil_horizon_valid(horizon)) {
++                fprintf(stderr, "train.distil_horizon %d is outside 1..64\n", horizon);
++                exit(1);
++            }
++            hypers.distil_horizon = horizon;
++        }
++    }
++#endif
+     Dict vec_kwargs = {0};
+     dict_copy(&vec_kwargs, puf_ini_section(ini, "vec", 0));
+     Dict* env_kwargs = puf_ini_section(ini, "env", 0);
+@@ -2383,6 +2539,23 @@
+     cudaMemset(env->rewards.data, 0, total_agents * sizeof(float));
+     cudaMemset(env->terminals.data, 0, total_agents * sizeof(float));
+     cudaMemset(env->action_mask.data, 1, mask_bytes);
++#ifdef FICE_DISTIL
++    if (hypers.distil_coef > 0.0f) {
++        pufferl->env.distil_target = {.shape = {total_agents, FICE_NUM_ISSUABLE}};
++        pufferl->env.distil_flag = {.shape = {total_agents, 1}};
++        cudaMalloc((void**)&pufferl->env.distil_target.data,
++            (size_t)total_agents * (size_t)FICE_NUM_ISSUABLE * sizeof(float));
++        cudaMalloc((void**)&pufferl->env.distil_flag.data,
++            (size_t)total_agents * sizeof(float));
++        cudaMemset(pufferl->env.distil_target.data, 0,
++            (size_t)total_agents * (size_t)FICE_NUM_ISSUABLE * sizeof(float));
++        cudaMemset(pufferl->env.distil_flag.data, 0, (size_t)total_agents * sizeof(float));
++        cudaMalloc((void**)&pufferl->distil_kl, 2 * sizeof(float));
++        cudaMemset(pufferl->distil_kl, 0, 2 * sizeof(float));
++        pufferl->distil_mlp = ini_encoder_kind(ini, "policy", "encoder", 0);
++        pufferl->distil_obs_spec = (int)puf_ini_get(ini, "env", "obs_spec");
++    }
++#endif
+ 
+     // Task 6.2a. Only the training self-play setup swaps seats. Match and
+     // the bot ladder turn self-play off before they build a vec, and must
+@@ -2525,7 +2698,8 @@
+     pufferl->async_num_slots = async_slots;
+     int rollout_horizon = async_slots * horizon;
+     register_rollout_buffers(&pufferl->rollouts,
+-        acts, rollout_horizon, total_agents, input_size, num_action_heads, act_n);
++        acts, rollout_horizon, total_agents, input_size, num_action_heads, act_n,
++        hypers.distil_coef > 0.0f);
+     // Carry path: per-slot initial RNN states. reset_every_horizon zeros train_state.
+     if (!hypers.reset_every_horizon) {
+         pufferl->rollouts.initial_states = {
+@@ -2534,7 +2708,8 @@
+     }
+     register_train_buffers(pufferl->train_buf, acts, minibatch_segments, horizon);
+     register_rollout_buffers(&pufferl->train_rollouts,
+-        acts, total_agents, horizon, input_size, num_action_heads, act_n);
++        acts, total_agents, horizon, input_size, num_action_heads, act_n,
++        hypers.distil_coef > 0.0f);
+     register_ppo_buffers(pufferl->ppo_bufs, acts, minibatch_segments,
+         hypers.horizon, decoder_output_size, is_continuous);
+     pufferl->train_state = {.shape = {num_layers, total_agents, hidden_size}};
+@@ -2911,6 +3086,27 @@
+         printf("n_decision_frac %.6f entropy_decision %.6f decision_fallback %.0f\n",
+             nd_frac->value, ent_dec->value, fallback->value);
+     }
++    // Task 9.3. Absent when distil_coef is 0, so a coef-0 frame stays as it was.
++    DictItem* distil_kl_item = dict_find(log, "loss/distil_kl");
++    DictItem* distil_b_item = dict_find(log, "loss/distil_b");
++    DictItem* distil_info_item = dict_find(log, "loss/distil_informative");
++    if (distil_kl_item) {
++        printf("distil_kl %.6f\n", distil_kl_item->value);
++    }
++    if (distil_b_item) {
++        printf("distil_b %.6f\n", distil_b_item->value);
++    }
++    if (distil_info_item) {
++        printf("distil_informative %.6f\n", distil_info_item->value);
++    }
++    // Task 9.3n. This interval only. Absent when coef is 0.
++    DictItem* distil_searches_item = dict_find(log, "loss/distil_searches");
++    DictItem* distil_nk_item = dict_find(log, "loss/distil_nk_short");
++    DictItem* distil_hp_item = dict_find(log, "loss/distil_hp_moved");
++    if (distil_searches_item && distil_nk_item && distil_hp_item) {
++        printf("distil_searches %.0f distil_nk_short %.6f distil_hp_moved %.6f\n",
++            distil_searches_item->value, distil_nk_item->value, distil_hp_item->value);
++    }
+     dash_blank();
+ 
+     int user_rows = PUF_DASH_MAX_USER_ROWS;
+@@ -3682,6 +3878,33 @@
+         dict_set(log, "loss/decision_fallback", dec[3]);
+         cudaMemset(pufferl->decision_stats, 0, sizeof(dec));
+     }
++#ifdef FICE_DISTIL
++    if (pufferl->hypers.distil_coef > 0.0f && pufferl->distil_kl) {
++        float host[2];
++        cudaMemcpy(host, pufferl->distil_kl, sizeof(host), cudaMemcpyDeviceToHost);
++        pufferl->distil_kl_sum += (double)host[0];
++        pufferl->distil_kl_n += (long)host[1];
++        dict_set(log, "loss/distil_kl",
++            pufferl->distil_kl_n > 0
++                ? (float)(pufferl->distil_kl_sum / (double)pufferl->distil_kl_n) : 0.0f);
++        cudaMemset(pufferl->distil_kl, 0, sizeof(host));
++        // Task 9.3j. Same gate as the KL line: coef 0 does not set this key.
++        if (fice_distil_log_b(pufferl->hypers.distil_coef)) {
++            long searches, nk_short, hp_moved, rollouts;
++            dict_set(log, "loss/distil_b", fice_distil_b_mean());
++            dict_set(log, "loss/distil_informative", fice_distil_info_mean());
++            // Task 9.3n. Cumulative informative stays. These three reset here,
++            // so the next line is this interval: searches, the share with
++            // fewer than K candidates, and the share of rollouts whose HP moved.
++            fice_distil_interval_take(&searches, &nk_short, &hp_moved, &rollouts);
++            dict_set(log, "loss/distil_searches", (double)searches);
++            dict_set(log, "loss/distil_nk_short",
++                searches > 0 ? (double)nk_short / (double)searches : 0.0);
++            dict_set(log, "loss/distil_hp_moved",
++                rollouts > 0 ? (double)hp_moved / (double)rollouts : 0.0);
++        }
++    }
++#endif
+ }
+ 
+ // F7 Task 17a. Write <run_id>.ini as soon as the config is resolved, and
+@@ -3914,6 +4137,116 @@
+     }
+ }
+ 
++#ifdef FICE_DISTIL
++static int init_path_set(const char* path) {
++    return path && path[0] && strcmp(path, "None") != 0;
++}
++
++// Task 9.3w. Any difference is refused. A lower spec is not padded.
++static void init_model_check(Ini* ini, const char* path) {
++    struct stat st;
++    if (stat(path, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size <= 0) {
++        fprintf(stderr, "train.init_model_path: missing %s\n", path);
++        exit(1);
++    }
++    char side[SELFPLAY_PATH_MAX];
++    size_t len = strlen(path);
++    if (len >= 4 && strcmp(path + len - 4, ".bin") == 0) {
++        snprintf(side, sizeof(side), "%.*s.json", (int)(len - 4), path);
++    } else {
++        snprintf(side, sizeof(side), "%s.json", path);
++    }
++    if (stat(side, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size <= 0) {
++        fprintf(stderr, "train.init_model_path: missing sidecar %s\n", side);
++        exit(1);
++    }
++    char* text = read_sidecar(side);
++    if (!text) {
++        fprintf(stderr, "train.init_model_path: could not read sidecar %s\n", side);
++        exit(1);
++    }
++    long obs_spec = -1, obs_size = -1, hidden = -1, layers = -1;
++    int ok = sidecar_long(text, "obs_spec", &obs_spec)
++        && sidecar_long(text, "obs_size", &obs_size)
++        && sidecar_long(text, "hidden_size", &hidden)
++        && sidecar_long(text, "num_layers", &layers);
++    int enc = ok ? sidecar_encoder_kind(text, side) : 0;
++    free(text);
++    if (!ok) {
++        fprintf(stderr,
++            "train.init_model_path: %s is missing obs_spec, obs_size, hidden_size, or num_layers\n",
++            side);
++        exit(1);
++    }
++    int learner_spec = (int)puf_ini_get(ini, "env", "obs_spec");
++    int learner_obs = obs_row_for_spec(learner_spec);
++    int learner_hidden = (int)puf_ini_get(ini, "policy", "hidden_size");
++    int learner_layers = (int)puf_ini_get(ini, "policy", "num_layers");
++    int learner_enc = ini_encoder_kind(ini, "policy", "encoder", 0);
++    if (obs_spec != learner_spec || obs_size != learner_obs
++            || hidden != learner_hidden || layers != learner_layers || enc != learner_enc) {
++        fprintf(stderr,
++            "train.init_model_path: sidecar obs_spec %ld obs_size %ld hidden_size %ld "
++            "num_layers %ld encoder %s, learner is %d %d %d %d %s\n",
++            obs_spec, obs_size, hidden, layers, enc ? "mlp" : "linear",
++            learner_spec, learner_obs, learner_hidden, learner_layers,
++            learner_enc ? "mlp" : "linear");
++        exit(1);
++    }
++}
++
++static void fice_distil_install(PuffeRL* p) {
++    int obs = p->vec->obs_row;
++    int hidden = p->hypers.hidden_size;
++    int layers = p->hypers.num_layers;
++    int mlp = p->distil_mlp;
++    int n = fice_policy_weight_count(obs, hidden, layers, mlp);
++    long master = numel(p->policies[0].master_weights.shape);
++    FicePolicy* src;
++    int i;
++    // Task 9.3h. The kernel indexes b with the logits' row stride.
++    {
++        int sizes[] = ACT_SIZES;
++        int total = 0;
++        for (int h = 0; h < NUM_ATNS; h++) total += sizes[h];
++        if (total != FICE_NUM_ISSUABLE) {
++            fprintf(stderr, "train.distil_coef: %d logits a row, %d issuable actions\n",
++                total, FICE_NUM_ISSUABLE);
++            exit(1);
++        }
++    }
++    if (n != (int)master) {
++        fprintf(stderr, "train.distil_coef: teacher weight count %d, learner has %ld\n",
++            n, master);
++        exit(1);
++    }
++    src = fice_policy_blank(obs, hidden, layers, p->distil_obs_spec, mlp);
++    if (src == NULL) {
++        fprintf(stderr, "train.distil_coef: could not build the teacher\n");
++        exit(1);
++    }
++    p->distil_src = src;
++    p->distil_nweights = n;
++    p->distil_host_w = (float*)malloc((size_t)n * sizeof(float));
++    assert(p->distil_host_w && "distil weight pin");
++    cudaDeviceSynchronize();
++    assert(cudaMemcpy(p->distil_host_w, p->policies[0].master_weights.data,
++        (size_t)n * sizeof(float), cudaMemcpyDeviceToHost) == cudaSuccess);
++    fice_policy_copy_weights(src, p->distil_host_w, n);
++    fice_distil_write = fice_distil_bonus;
++    for (i = 0; i < p->vec->size; i++) {
++        FicePolicy* seat = fice_policy_batch_share(src, 1);
++        if (seat == NULL) {
++            fprintf(stderr, "train.distil_coef: could not share the teacher\n");
++            exit(1);
++        }
++        p->vec->envs[i].distil_policy = seat;
++        p->vec->envs[i].distil_q_scale = p->hypers.distil_q_scale;
++        p->vec->envs[i].distil_horizon = p->hypers.distil_horizon;
++    }
++}
++#endif
++
+ static int split_frozen_paths(const char* raw, char paths[][SELFPLAY_PATH_MAX], int max_n) {
+     if (!raw || raw[0] == '\0') {
+         return 0;
+@@ -4130,6 +4463,16 @@
+     snprintf(log_dir, sizeof(log_dir), "%s/%s",
+         puf_ini_get_str(ini, "base", "log_dir"),
+         puf_ini_get_str(ini, "base", "env_name"));
++#ifdef FICE_DISTIL
++    // Task 9.3w. Recorded before the ini is written, so the run sidecar
++    // says the optimizer and the LR schedule started fresh.
++    const char* init_path = puf_ini_get_str(ini, "train", "init_model_path");
++    if (init_path_set(init_path)) {
++        init_model_check(ini, init_path);
++        puf_ini_put(ini, "train.init_optim", "fresh");
++        puf_ini_put(ini, "train.init_schedule", "fresh");
++    }
++#endif
+     if (ctx->artifact_owner) {
+         mkdir_p(checkpoint_dir);
+         mkdir_p(log_dir);
+@@ -4137,7 +4480,26 @@
+     }
+ 
+     PuffeRL* pufferl = create_pufferl(ini, ctx);
++#ifdef FICE_DISTIL
++    // Before the step-0 save, so that file is the loaded policy.
++    if (init_path_set(init_path)) {
++        pufferl_load_policy(pufferl, 0, init_path);
++        if (pufferl->hypers.async) {
++            puf_copy(&pufferl->actor_param, &pufferl->policies[0].param,
++                pufferl->default_stream);
++            cudaStreamSynchronize(pufferl->default_stream);
++        }
++    }
++#endif
+     puf_minimax_bind(pufferl);
++#ifdef FICE_DISTIL
++    // After the load, so the teacher starts from those weights. The CPU
++    // net's recurrent state starts fresh on each search. Coef 0 does not
++    // build one, and the loss instantiation does not read the target.
++    if (pufferl->hypers.distil_coef > 0.0f) {
++        fice_distil_install(pufferl);
++    }
++#endif
+     Selfplay selfplay = {0};
+     if (use_selfplay) {
+         char initial_checkpoint[4096];
+--- a/src/algo.cu
++++ b/src/algo.cu
+@@ -1582,6 +1582,9 @@
+     Prec mb_values;      // view: frozen rollout V (vf-clip)
+     Prec mb_returns;     // view: aliases mb_gae_v after GAE (V+A)
+     Prec mb_action_mask; // view (B, T, mask_size)
++    // Task 9.3. Views, allocated only when train.distil_coef > 0.
++    Float mb_distil_target;
++    Float mb_distil_flag;
+     Prec mb_imp;         // scratch
+     Prec mb_gae_v;       // scratch: live V in, overwritten with returns
+ };
+@@ -1676,6 +1679,12 @@
+     int* n_decision;
+     float* inv_nd;
+     float* decision_stats; // [decisions, rows, entropy sum, warn]
++    // Task 9.3. NULL when the kernel is instantiated with DISTIL 0.
++    const float* distil_target;
++    const float* distil_flag;
++    float distil_coef;
++    float* distil_kl_sum;
++    float* distil_kl_n;
+ };
+ 
+ struct PPOBufs {
+@@ -1898,9 +1907,9 @@
+     stats[1] += (float)n_rows;
+ }
+ 
+-// DECISION 0 compiles to today's expressions. The flag is a run constant,
+-// so the CUDA graph captures one instantiation.
+-template<int DECISION>
++// DECISION 0 compiles to today's expressions. DISTIL 0 does not read the
++// target. Both flags are run constants, so the graph captures one instantiation.
++template<int DECISION, int DISTIL>
+ __global__ void ppo_loss_compute(
+         float* __restrict__ ppo_partials,
+         PPOKernelArgs a, PPOGraphArgs g) {
+@@ -1939,6 +1948,7 @@
+             }
+         }
+         float d_entropy_term = policy_scale * (-ent_coef);
++        float distil_kl_row = 0.0f;
+         float logratio = a.grad_values_pred[nt] - to_float(g.old_logprobs[nt]);
+         float ratio = __expf(logratio);
+ 
+@@ -2017,12 +2027,41 @@
+ #else
+                 float d_logp = d_new_logp;
+ #endif
++                int row_flagged = 0;
++                float distil_m = 0.0f, distil_inv = 0.0f;
++                if constexpr (DISTIL) {
++#ifdef FICE_DISTIL
++                    row_flagged = a.distil_flag[nt] > 0.0f;
++                    // Task 9.3h. The env wrote b; t = softmax(stopgrad(log pi) + b)
++                    // over legal actions, from this row's own log-probabilities.
++                    if (row_flagged) {
++                        fice_distil_norm(a.grad_logits + at_base + logits_offset,
++                            a.distil_target + at_base + logits_offset, A,
++                            &distil_m, &distil_inv);
++                    }
++#endif
++                }
+                 for (int j = 0; j < A; ++j) {
+                     float logp = a.grad_logits[at_base + logits_offset + j];
+                     float p = __expf(logp);
++                    float extra = 0.0f;
++                    if constexpr (DISTIL) {
++                        if (row_flagged) {
++#ifdef FICE_DISTIL
++                            float t = fice_distil_t(logp,
++                                a.distil_target[at_base + logits_offset + j],
++                                distil_m, distil_inv);
++#else
++                            float t = 0.0f;
++#endif
++                            extra = a.distil_coef * policy_scale * (p - t);
++                            if (t > 0.0f) distil_kl_row += t * (logf(t) - logp);
++                        }
++                    }
+                     a.grad_logits[at_base + logits_offset + j] =
+                         ((j == act ? 1.0f : 0.0f) - p) * d_logp
+-                        + d_entropy_term * p * (-ent - logp);
++                        + d_entropy_term * p * (-ent - logp)
++                        + extra;
+                 }
+                 logits_offset += A;
+             }
+@@ -2030,6 +2069,14 @@
+ 
+         float thread_loss = (pg_loss + a.vf_coef * v_loss
+             - ent_coef * total_entropy) * inv_NT;
++        if constexpr (DISTIL) {
++            if (a.distil_flag[nt] > 0.0f) {
++                thread_loss += a.distil_coef * distil_kl_row * policy_scale;
++                atomicAdd(a.distil_kl_sum, distil_kl_row);
++                atomicAdd(a.distil_kl_n, 1.0f);
++            }
++        }
++        (void)distil_kl_row;
+         if constexpr (DECISION) {
+             int nd = *a.n_decision;
+             if (nd > 0 && row_decision) decision_entropy = total_entropy;
+@@ -2081,7 +2128,9 @@
+         PPOBufs& bufs, bool is_continuous,
+         cudaStream_t stream,
+         int decision_loss, int* decision_nd, float* decision_inv,
+-        float* decision_stats) {
++        float* decision_stats,
++        float distil_coef, const float* distil_target, const float* distil_flag,
++        float* distil_kl) {
+     int N = dec_out.shape[0], T = dec_out.shape[1], fused_cols = dec_out.shape[2];
+     int A_total = fused_cols - 1;  // last column is value
+     int total = N * T;
+@@ -2114,6 +2163,11 @@
+         .n_decision = decision_nd,
+         .inv_nd = decision_inv,
+         .decision_stats = decision_stats,
++        .distil_target = distil_target,
++        .distil_flag = distil_flag,
++        .distil_coef = distil_coef,
++        .distil_kl_sum = distil_kl,
++        .distil_kl_n = distil_kl ? distil_kl + 1 : NULL,
+     };
+     // Task 7.3. Count decision rows before the loss kernel. Off keeps the
+     // original instantiation, which does not read the mask for the scale.
+@@ -2124,10 +2178,18 @@
+         decision_count_reduce<<<1, 1, 0, stream>>>(
+             (int*)bufs.ppo_partials.data, ppo_grid, total,
+             decision_nd, decision_inv, decision_stats);
+-        ppo_loss_compute<1><<<ppo_grid, PPO_THREADS, 0, stream>>>(
++        if (distil_coef > 0.0f) {
++            ppo_loss_compute<1, 1><<<ppo_grid, PPO_THREADS, 0, stream>>>(
++                    bufs.ppo_partials.data, args, graph_args);
++        } else {
++            ppo_loss_compute<1, 0><<<ppo_grid, PPO_THREADS, 0, stream>>>(
++                    bufs.ppo_partials.data, args, graph_args);
++        }
++    } else if (distil_coef > 0.0f) {
++        ppo_loss_compute<0, 1><<<ppo_grid, PPO_THREADS, 0, stream>>>(
+                 bufs.ppo_partials.data, args, graph_args);
+     } else {
+-        ppo_loss_compute<0><<<ppo_grid, PPO_THREADS, 0, stream>>>(
++        ppo_loss_compute<0, 0><<<ppo_grid, PPO_THREADS, 0, stream>>>(
+                 bufs.ppo_partials.data, args, graph_args);
+     }
+     ppo_loss_reduce<<<1, LOSS_N, 0, stream>>>(
+--- a/build.sh
++++ b/build.sh
+@@ -502,6 +502,24 @@
+                 -o "$OSRS_RENDER_OBJECT"
+             ;;
+     esac
++    # Task 9.3. The CPU teacher is fice_policy.c. Other envs do not call it.
++    # Task 9.3i. The shim is the C linkage for fice_obs_size,
++    # fice_obs_spec_version, and fice_abi_version. nvcc compiles the
++    # copies inside pufferl.cu as C++, so those names are mangled.
++    FICE_POLICY_OBJECT=""
++    FICE_POLICY_SHIM=""
++    if [ "$ENV" = "fice" ]; then
++        FICE_POLICY_OBJECT="build/fice_policy_train.o"
++        FICE_POLICY_SHIM="build/fice_policy_train_shim.o"
++        mkdir -p build
++        # Task 9.3l. The search's flags and FICE_POLICY_FAST, printed by
++        # engine/Makefile so this line is not a second copy of them.
++        POLICY_FAST_CFLAGS=$(make -C ../../engine -s --no-print-directory print-search-cflags)
++        $CC $POLICY_FAST_CFLAGS -D_POSIX_C_SOURCE=200809L -c \
++            ../../engine/fice_policy.c -o "$FICE_POLICY_OBJECT"
++        $CC -std=c11 -O2 -D_POSIX_C_SOURCE=200809L -c \
++            ../../engine/fice_policy_train_shim.c -o "$FICE_POLICY_SHIM"
++    fi
+     echo "Compiling $ENV_HEADER -> $TRAIN_BIN..."
+     $NVCC $NVCC_OPT -arch=$ARCH -std=c++17 \
+         -I. -Isrc -I$SRC_DIR -Ivendor \
+@@ -518,6 +536,8 @@
+ 	    $PRECISION \
+ 	    src/pufferl.cu \
+         $EXTRA_SRC \
++        $FICE_POLICY_OBJECT \
++        $FICE_POLICY_SHIM \
+         $OSRS_RENDER_OBJECT \
+         "${LINK_ARCHIVES[@]}" \
+         -L$CUDA_HOME/lib64 $NCCL_LFLAG \

@@ -1,0 +1,27 @@
+{
+  "note": "The deadline (--hours, and wall_clock_s on an arm) covers training plus the ladder, about 40 min per arm on the 32-core box a sweep rents. --reap at the deadline is unchanged.",
+  "base_commit": "REPLACE_WITH_GIT_REV",
+  "arms": [
+    {
+      "id": "example-arm",
+      "overrides": {
+        "env.hp_shaping": "1.0"
+      },
+      "proposal": {
+        "hypothesis": "Dense HP reward increases the margin against rung 8 relative to the committed 1B run.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "f7-run"
+        },
+        "parent": "F7-002",
+        "rationale": "Read eval/research/ and FINDINGS.md before proposing. Say which prior arms this builds on and which it rules out. Copy the arm's overrides into this object: the driver freezes that copy and refuses when the two differ. A duplicate is that override set on the same committed fice.ini. The same flags on a different ini are a different arm, and an ini that cannot be read counts as the same. The check does not catch a repeated idea. An agent that has not read the existing records does not propose.",
+        "proposer": "name-or-model",
+        "overrides": {
+          "env.hp_shaping": "1.0"
+        }
+      }
+    }
+  ]
+}

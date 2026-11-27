@@ -1,0 +1,44 @@
+{
+  "note": "ARCHITECTURE_IMPLEMENTATION.md Task 10.7b. One warm-started exploiter of the ship, 100M, seed 94. Not launched until Henry says go.",
+  "base_commit": "9a2040e49fc91f55fca2ce5e84dae47fd0c8b75f",
+  "arms": [
+    {
+      "id": "s32-exp-ship-s94",
+      "wall_clock_s": 2700,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "8",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_run": "s23-gen2-d8-s77@299892736",
+        "train.ent_coef": "0.0003",
+        "base.checkpoint_interval": "10",
+        "train.total_timesteps": "100000000",
+        "base.seed": "94",
+        "train.init_run": "s23-gen2-d8-s77@299892736"
+      },
+      "proposal": {
+        "hypothesis": "A copy of the ship s23-gen2-d8-s77 @ 299892736 fine-tuned for 100M steps only against the frozen ship (every env plays it, seats alternating) finds a counter that beats it head to head, and the counter is pressure-shaped: openers converted into poke->special strings.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "decrease",
+          "vs": "s23-gen2-d8-s77"
+        },
+        "parent": "s23-gen2-d8-s77",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md Task 10.7b (learned pressure opponent spike, after R6)",
+        "rationale": "Spike B after R6 (scripted pressure bots are easier than bot8). Pre-registered in Task 10.7b before any run: primary is head-to-head W of s32 against the frozen ship in both seat orders (eval_match.py, 500 episodes per order, delay 14, frame cadence). Learned pressure opponent found if both W lower bounds exceed 0.55 AND, in 20 traced games per order, at least 30% of the HP s32 deals comes from opener->follow strings (a STAND_B/CROUCH_A/CROUCH_B/AIR_* opener then STAND_F_D_DFB or STAND_D_DB_BB within 40 frames). Otherwise the spike fails and the pressure line closes. Recipe as s30c except the opponent: one frozen ship, no grow pool, no PFSP.",
+        "overrides": {
+          "env.delay": "8",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_run": "s23-gen2-d8-s77@299892736",
+          "train.ent_coef": "0.0003",
+          "base.checkpoint_interval": "10",
+          "train.total_timesteps": "100000000",
+          "base.seed": "94",
+          "train.init_run": "s23-gen2-d8-s77@299892736"
+        }
+      }
+    }
+  ]
+}

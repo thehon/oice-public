@@ -1,0 +1,46 @@
+{
+  "note": "ARCHITECTURE_IMPLEMENTATION.md 12.4c. Delay-14 control for s34a2: s34a.json's arm with selfplay.frozen_search removed, nothing else changed. Henry's go 2026-10-30. One box.",
+  "base_commit": "092c5256f958382e88d6526c93a5bdf03773a6b6",
+  "arms": [
+    {
+      "id": "s37-ctl-ship-d14-s95",
+      "wall_clock_s": 21600,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "14",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_run": "s23-gen2-d8-s77@299892736",
+        "train.ent_coef": "0.0003",
+        "base.checkpoint_interval": "10",
+        "train.total_timesteps": "100000000",
+        "base.seed": "95",
+        "train.init_run": "s23-gen2-d8-s77@299892736",
+        "vec.num_threads": "auto"
+      },
+      "proposal": {
+        "hypothesis": "Delay-14 control for s34a2 (12.4c): the identical recipe (warm start from the ship s23-gen2-d8-s77 @ 299892736, 100M steps, seed 95, delay 14, every env against the frozen ship, seats alternating) but the frozen ship plays plain, without search. It separates the searching opponent from the delay and single-frozen-ship recipe as the cause of s34a2's plain-panel gain.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "decrease",
+          "vs": "s23-gen2-d8-s77"
+        },
+        "parent": "s23-gen2-d8-s77",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md 12.4c (delay-14 control), Henry's go 2026-10-30",
+        "rationale": "Diagnostic, pre-registered in ARCHITECTURE_IMPLEMENTATION 12.4c before the run. Reported, not gated: plain panel v4 (mean, held-out, bot8 per seat) beside s34a2's and the ship's; plain lockstep vs ship+search and vs the plain ship, 200 per order, seed 3. Reading fixed before data: s37 panel mean within 100 of s34a2's in both seats -> the gain is the recipe (delay 14, one frozen ship), not the searching opponent; s37 panel mean no more than 100 above the ship's in both seats -> the searching opponent is the cause; otherwise mixed. One seed; a reading, not a gate.",
+        "overrides": {
+          "env.delay": "14",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_run": "s23-gen2-d8-s77@299892736",
+          "train.ent_coef": "0.0003",
+          "base.checkpoint_interval": "10",
+          "train.total_timesteps": "100000000",
+          "base.seed": "95",
+          "train.init_run": "s23-gen2-d8-s77@299892736",
+          "vec.num_threads": "auto"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,259 @@
+{
+ "note": "16.10a leak check: v3 vs v8 attackers against s41c plain, the s47 recipe without holds. No launch until Henry's go. base_commit is s47's: set it to the 16.10a commit before launch.",
+ "base_commit": "436f2cc66ed50a8f7feee7c7c9a40c4d70ce8413",
+ "launch_allowed": false,
+ "arms": [
+  {
+   "id": "s50a-atk-v3-s191",
+   "wall_clock_s": 3600,
+   "panel": "v4",
+   "ladder": "fast",
+   "overrides": {
+    "env.delay": "14",
+    "vec.hist_policy_percent": "1.0",
+    "train.ent_coef": "0.0003",
+    "base.checkpoint_interval": "10",
+    "train.total_timesteps": "100000000",
+    "base.seed": "191",
+    "train.init_run": "s41c-ctl-d14-s101@99614720",
+    "vec.num_threads": "auto",
+    "selfplay.frozen_run": "s41c-ctl-d14-s101@99614720",
+    "env.obs_spec": "3"
+   },
+   "proposal": {
+    "hypothesis": "16.10a leak check, seed 191: an obs v3 attacker warm-started from s41c-ctl-d14-s101@99614720 and trained 100M steps only against s41c playing plain; the v8 margin must not exceed the v3 margin by more than 100 HP.",
+    "predicts": {
+     "metric": "M",
+     "rung": 8,
+     "direction": "increase",
+     "vs": "s41c-ctl-d14-s101"
+    },
+    "parent": "s41c-ctl-d14-s101",
+    "proposer": "16.10a, ARCHITECTURE_IMPLEMENTATION.md",
+    "rationale": "Pre-registered before launch (ticket acceptance 5). Paired seeds 191-193. Scored at the final checkpoint 99614720. No launch until Henry's go.",
+    "overrides": {
+     "env.delay": "14",
+     "vec.hist_policy_percent": "1.0",
+     "train.ent_coef": "0.0003",
+     "base.checkpoint_interval": "10",
+     "train.total_timesteps": "100000000",
+     "base.seed": "191",
+     "train.init_run": "s41c-ctl-d14-s101@99614720",
+     "vec.num_threads": "auto",
+     "selfplay.frozen_run": "s41c-ctl-d14-s101@99614720",
+     "env.obs_spec": "3"
+    }
+   }
+  },
+  {
+   "id": "s50b-atk-v8-s191",
+   "wall_clock_s": 3600,
+   "panel": "v4",
+   "ladder": "fast",
+   "overrides": {
+    "env.delay": "14",
+    "vec.hist_policy_percent": "1.0",
+    "train.ent_coef": "0.0003",
+    "base.checkpoint_interval": "10",
+    "train.total_timesteps": "100000000",
+    "base.seed": "191",
+    "train.init_run": "s41c-ctl-d14-s101@99614720",
+    "vec.num_threads": "auto",
+    "selfplay.frozen_run": "s41c-ctl-d14-s101@99614720",
+    "env.obs_spec": "8"
+   },
+   "proposal": {
+    "hypothesis": "16.10a leak check, seed 191: an obs v8 attacker warm-started from s41c-ctl-d14-s101@99614720 and trained 100M steps only against s41c playing plain; the v8 margin must not exceed the v3 margin by more than 100 HP.",
+    "predicts": {
+     "metric": "M",
+     "rung": 8,
+     "direction": "increase",
+     "vs": "s41c-ctl-d14-s101"
+    },
+    "parent": "s41c-ctl-d14-s101",
+    "proposer": "16.10a, ARCHITECTURE_IMPLEMENTATION.md",
+    "rationale": "Pre-registered before launch (ticket acceptance 5). Paired seeds 191-193. Scored at the final checkpoint 99614720. No launch until Henry's go.",
+    "overrides": {
+     "env.delay": "14",
+     "vec.hist_policy_percent": "1.0",
+     "train.ent_coef": "0.0003",
+     "base.checkpoint_interval": "10",
+     "train.total_timesteps": "100000000",
+     "base.seed": "191",
+     "train.init_run": "s41c-ctl-d14-s101@99614720",
+     "vec.num_threads": "auto",
+     "selfplay.frozen_run": "s41c-ctl-d14-s101@99614720",
+     "env.obs_spec": "8"
+    }
+   }
+  },
+  {
+   "id": "s50a-atk-v3-s192",
+   "wall_clock_s": 3600,
+   "panel": "v4",
+   "ladder": "fast",
+   "overrides": {
+    "env.delay": "14",
+    "vec.hist_policy_percent": "1.0",
+    "train.ent_coef": "0.0003",
+    "base.checkpoint_interval": "10",
+    "train.total_timesteps": "100000000",
+    "base.seed": "192",
+    "train.init_run": "s41c-ctl-d14-s101@99614720",
+    "vec.num_threads": "auto",
+    "selfplay.frozen_run": "s41c-ctl-d14-s101@99614720",
+    "env.obs_spec": "3"
+   },
+   "proposal": {
+    "hypothesis": "16.10a leak check, seed 192: an obs v3 attacker warm-started from s41c-ctl-d14-s101@99614720 and trained 100M steps only against s41c playing plain; the v8 margin must not exceed the v3 margin by more than 100 HP.",
+    "predicts": {
+     "metric": "M",
+     "rung": 8,
+     "direction": "increase",
+     "vs": "s41c-ctl-d14-s101"
+    },
+    "parent": "s41c-ctl-d14-s101",
+    "proposer": "16.10a, ARCHITECTURE_IMPLEMENTATION.md",
+    "rationale": "Pre-registered before launch (ticket acceptance 5). Paired seeds 191-193. Scored at the final checkpoint 99614720. No launch until Henry's go.",
+    "overrides": {
+     "env.delay": "14",
+     "vec.hist_policy_percent": "1.0",
+     "train.ent_coef": "0.0003",
+     "base.checkpoint_interval": "10",
+     "train.total_timesteps": "100000000",
+     "base.seed": "192",
+     "train.init_run": "s41c-ctl-d14-s101@99614720",
+     "vec.num_threads": "auto",
+     "selfplay.frozen_run": "s41c-ctl-d14-s101@99614720",
+     "env.obs_spec": "3"
+    }
+   }
+  },
+  {
+   "id": "s50b-atk-v8-s192",
+   "wall_clock_s": 3600,
+   "panel": "v4",
+   "ladder": "fast",
+   "overrides": {
+    "env.delay": "14",
+    "vec.hist_policy_percent": "1.0",
+    "train.ent_coef": "0.0003",
+    "base.checkpoint_interval": "10",
+    "train.total_timesteps": "100000000",
+    "base.seed": "192",
+    "train.init_run": "s41c-ctl-d14-s101@99614720",
+    "vec.num_threads": "auto",
+    "selfplay.frozen_run": "s41c-ctl-d14-s101@99614720",
+    "env.obs_spec": "8"
+   },
+   "proposal": {
+    "hypothesis": "16.10a leak check, seed 192: an obs v8 attacker warm-started from s41c-ctl-d14-s101@99614720 and trained 100M steps only against s41c playing plain; the v8 margin must not exceed the v3 margin by more than 100 HP.",
+    "predicts": {
+     "metric": "M",
+     "rung": 8,
+     "direction": "increase",
+     "vs": "s41c-ctl-d14-s101"
+    },
+    "parent": "s41c-ctl-d14-s101",
+    "proposer": "16.10a, ARCHITECTURE_IMPLEMENTATION.md",
+    "rationale": "Pre-registered before launch (ticket acceptance 5). Paired seeds 191-193. Scored at the final checkpoint 99614720. No launch until Henry's go.",
+    "overrides": {
+     "env.delay": "14",
+     "vec.hist_policy_percent": "1.0",
+     "train.ent_coef": "0.0003",
+     "base.checkpoint_interval": "10",
+     "train.total_timesteps": "100000000",
+     "base.seed": "192",
+     "train.init_run": "s41c-ctl-d14-s101@99614720",
+     "vec.num_threads": "auto",
+     "selfplay.frozen_run": "s41c-ctl-d14-s101@99614720",
+     "env.obs_spec": "8"
+    }
+   }
+  },
+  {
+   "id": "s50a-atk-v3-s193",
+   "wall_clock_s": 3600,
+   "panel": "v4",
+   "ladder": "fast",
+   "overrides": {
+    "env.delay": "14",
+    "vec.hist_policy_percent": "1.0",
+    "train.ent_coef": "0.0003",
+    "base.checkpoint_interval": "10",
+    "train.total_timesteps": "100000000",
+    "base.seed": "193",
+    "train.init_run": "s41c-ctl-d14-s101@99614720",
+    "vec.num_threads": "auto",
+    "selfplay.frozen_run": "s41c-ctl-d14-s101@99614720",
+    "env.obs_spec": "3"
+   },
+   "proposal": {
+    "hypothesis": "16.10a leak check, seed 193: an obs v3 attacker warm-started from s41c-ctl-d14-s101@99614720 and trained 100M steps only against s41c playing plain; the v8 margin must not exceed the v3 margin by more than 100 HP.",
+    "predicts": {
+     "metric": "M",
+     "rung": 8,
+     "direction": "increase",
+     "vs": "s41c-ctl-d14-s101"
+    },
+    "parent": "s41c-ctl-d14-s101",
+    "proposer": "16.10a, ARCHITECTURE_IMPLEMENTATION.md",
+    "rationale": "Pre-registered before launch (ticket acceptance 5). Paired seeds 191-193. Scored at the final checkpoint 99614720. No launch until Henry's go.",
+    "overrides": {
+     "env.delay": "14",
+     "vec.hist_policy_percent": "1.0",
+     "train.ent_coef": "0.0003",
+     "base.checkpoint_interval": "10",
+     "train.total_timesteps": "100000000",
+     "base.seed": "193",
+     "train.init_run": "s41c-ctl-d14-s101@99614720",
+     "vec.num_threads": "auto",
+     "selfplay.frozen_run": "s41c-ctl-d14-s101@99614720",
+     "env.obs_spec": "3"
+    }
+   }
+  },
+  {
+   "id": "s50b-atk-v8-s193",
+   "wall_clock_s": 3600,
+   "panel": "v4",
+   "ladder": "fast",
+   "overrides": {
+    "env.delay": "14",
+    "vec.hist_policy_percent": "1.0",
+    "train.ent_coef": "0.0003",
+    "base.checkpoint_interval": "10",
+    "train.total_timesteps": "100000000",
+    "base.seed": "193",
+    "train.init_run": "s41c-ctl-d14-s101@99614720",
+    "vec.num_threads": "auto",
+    "selfplay.frozen_run": "s41c-ctl-d14-s101@99614720",
+    "env.obs_spec": "8"
+   },
+   "proposal": {
+    "hypothesis": "16.10a leak check, seed 193: an obs v8 attacker warm-started from s41c-ctl-d14-s101@99614720 and trained 100M steps only against s41c playing plain; the v8 margin must not exceed the v3 margin by more than 100 HP.",
+    "predicts": {
+     "metric": "M",
+     "rung": 8,
+     "direction": "increase",
+     "vs": "s41c-ctl-d14-s101"
+    },
+    "parent": "s41c-ctl-d14-s101",
+    "proposer": "16.10a, ARCHITECTURE_IMPLEMENTATION.md",
+    "rationale": "Pre-registered before launch (ticket acceptance 5). Paired seeds 191-193. Scored at the final checkpoint 99614720. No launch until Henry's go.",
+    "overrides": {
+     "env.delay": "14",
+     "vec.hist_policy_percent": "1.0",
+     "train.ent_coef": "0.0003",
+     "base.checkpoint_interval": "10",
+     "train.total_timesteps": "100000000",
+     "base.seed": "193",
+     "train.init_run": "s41c-ctl-d14-s101@99614720",
+     "vec.num_threads": "auto",
+     "selfplay.frozen_run": "s41c-ctl-d14-s101@99614720",
+     "env.obs_spec": "8"
+    }
+   }
+  }
+ ]
+}

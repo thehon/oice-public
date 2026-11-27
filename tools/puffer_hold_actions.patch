@@ -1,0 +1,244 @@
+--- a/src/pufferl.cu	2026-11-15 01:17:10.437917829 +0000
++++ b/src/pufferl.cu	2026-11-15 01:17:17.069939400 +0000
+@@ -403,7 +403,7 @@
+     // Task 9.3. Coef 0 does not register these, so the allocation is unchanged.
+     if (distil) {
+ #ifdef FICE_DISTIL
+-        bufs->distil_target = {.shape = {T, B, FICE_NUM_ISSUABLE}};
++        bufs->distil_target = {.shape = {T, B, FICE_NUM_MACROS}};
+ #else
+         bufs->distil_target = {.shape = {T, B, mask_size}};
+ #endif
+@@ -1329,15 +1329,27 @@
+         return FICE_OBS_V4_SIZE;
+     }
+     if (spec == 5) {
++        return FICE_OBS_V5_SIZE;  // Task 16.1b: FICE_OBS_SIZE is the v6 row (784) now
++    }
++    if (spec == 6) {
+         return FICE_OBS_SIZE;
+     }
++    if (spec == 7) {
++        return FICE_OBS_V7_SIZE;  // Task 16.1c: v4 (516) + the 56-float hold block, no projected tail
++    }
++    if (spec == 8) {
++        return FICE_OBS_V8_SIZE;  // Task 16.10a: v3 (264) + the 16-float opponent-reading block
++    }
++    if (spec == 9) {
++        return FICE_OBS_V9_SIZE;  // Task 18.2a: v3 (264) + the 488-float delay-complete block
++    }
+     return -1;
+ }
+ 
+ static int obs_row_for_spec(int spec) {
+     int width = obs_width_for_spec(spec);
+-    if (spec < 3 || spec > 5 || width < 0) {
+-        fprintf(stderr, "env.obs_spec %d is not 3, 4 or 5\n", spec);
++    if (spec < 3 || spec > 9 || width < 0) {
++        fprintf(stderr, "env.obs_spec %d is not 3, 4, 5, 6, 7, 8 or 9\n", spec);
+         exit(1);
+     }
+     return width;
+@@ -1405,7 +1417,7 @@
+     memset(vec->action_mask, 1, mask_bytes);
+ #ifdef FICE_DISTIL
+     if (p->hypers.distil_coef > 0.0f) {
+-        size_t rows = (size_t)total_agents * (size_t)FICE_NUM_ISSUABLE;
++        size_t rows = (size_t)total_agents * (size_t)FICE_NUM_MACROS;
+         cudaHostAlloc((void**)&vec->distil_target, rows * sizeof(float), cudaHostAllocPortable);
+         cudaHostAlloc((void**)&vec->distil_flag, (size_t)total_agents * sizeof(float),
+             cudaHostAllocPortable);
+@@ -1576,7 +1588,7 @@
+                 // frozen or bot seat is not searched.
+                 if (vec->distil_target && policy == 0) {
+                     eptr->distil_target[s] = vec->distil_target
+-                        + (size_t)phys * (size_t)FICE_NUM_ISSUABLE;
++                        + (size_t)phys * (size_t)FICE_NUM_MACROS;
+                     eptr->distil_flag[s] = vec->distil_flag + phys;
+                 } else {
+                     eptr->distil_target[s] = NULL;
+@@ -2998,14 +3010,14 @@
+     cudaMemset(env->action_mask.data, 1, mask_bytes);
+ #ifdef FICE_DISTIL
+     if (hypers.distil_coef > 0.0f) {
+-        pufferl->env.distil_target = {.shape = {total_agents, FICE_NUM_ISSUABLE}};
++        pufferl->env.distil_target = {.shape = {total_agents, FICE_NUM_MACROS}};
+         pufferl->env.distil_flag = {.shape = {total_agents, 1}};
+         cudaMalloc((void**)&pufferl->env.distil_target.data,
+-            (size_t)total_agents * (size_t)FICE_NUM_ISSUABLE * sizeof(float));
++            (size_t)total_agents * (size_t)FICE_NUM_MACROS * sizeof(float));
+         cudaMalloc((void**)&pufferl->env.distil_flag.data,
+             (size_t)total_agents * sizeof(float));
+         cudaMemset(pufferl->env.distil_target.data, 0,
+-            (size_t)total_agents * (size_t)FICE_NUM_ISSUABLE * sizeof(float));
++            (size_t)total_agents * (size_t)FICE_NUM_MACROS * sizeof(float));
+         cudaMemset(pufferl->env.distil_flag.data, 0, (size_t)total_agents * sizeof(float));
+         cudaMalloc((void**)&pufferl->distil_kl, 2 * sizeof(float));
+         cudaMemset(pufferl->distil_kl, 0, 2 * sizeof(float));
+@@ -4910,6 +4922,100 @@
+     exit(1);
+ }
+ 
++// Task 16.1b. The action head is FICE_NUM_MACROS wide (42 taps + 4 holds). A member file is the
++// learner's width or it is refused: tools/pad_actions.py pads a 42-wide file (masked or warm).
++// A sidecar without act_sizes is 42 wide.
++static long sidecar_act_total(const char* text) {
++    const char* p = strstr(text, "\"act_sizes\"");
++    long total = 0;
++    if (!p) return FICE_NUM_ISSUABLE;
++    p = strchr(p, '[');
++    if (!p) return -1;
++    p++;
++    while (*p && *p != ']') {
++        char* end = NULL;
++        long v = strtol(p, &end, 10);
++        if (end == p) { p++; continue; }
++        total += v;
++        p = end;
++    }
++    return total;
++}
++
++// "hold_actions": true. Absent or false is 0. Anything else is a config error.
++static int sidecar_hold_flag(const char* text) {
++    const char* p = strstr(text, "\"hold_actions\"");
++    if (!p) return 0;
++    p = strchr(p, ':');
++    if (!p) return 0;
++    p++;
++    while (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r') p++;
++    if (strncmp(p, "true", 4) == 0) return 1;
++    if (strncmp(p, "false", 5) == 0) return 0;
++    fprintf(stderr, "sidecar hold_actions is not true or false\n");
++    exit(1);
++}
++
++static void act_width_check(const char* what, const char* side, const char* text) {
++    int sizes[] = ACT_SIZES;
++    long learner = 0, member = sidecar_act_total(text);
++    for (int h = 0; h < NUM_ATNS; h++) learner += sizes[h];
++    if (member != learner) {
++        fprintf(stderr,
++            "%s: %s has an action head of %ld, the learner's is %ld "
++            "(pad a 42-wide file with tools/pad_actions.py)\n", what, side, member, learner);
++        exit(1);
++    }
++}
++
++// Whether a pool member's seat may play the four holds. A file with a sidecar says so itself
++// (absent is 0: an old member stays masked). A run's own snapshot has no sidecar yet; it is the
++// learner's net, so it follows the learner's flag.
++static int fice_member_hold(const char* path, int learner_hold) {
++    char side[SELFPLAY_PATH_MAX];
++    size_t len = strlen(path);
++    struct stat st;
++    if (len >= 4 && strcmp(path + len - 4, ".bin") == 0) {
++        snprintf(side, sizeof(side), "%.*s.json", (int)(len - 4), path);
++    } else {
++        snprintf(side, sizeof(side), "%s.json", path);
++    }
++    if (stat(side, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size <= 0) return learner_hold;
++    char* text = read_sidecar(side);
++    if (!text) return learner_hold;
++    int flag = sidecar_hold_flag(text);
++    free(text);
++    return flag;
++}
++
++// Every env with a frozen or pool opponent: that seat's mask follows the member in its slot.
++// A bot slot keeps 0. Called after the slots load and after each resample.
++static void fice_sync_hold_seats(PuffeRL* p, Selfplay* sp, int learner_hold) {
++    int flag[SELFPLAY_MAX_HIST] = {0};
++    VecEnv* vec = p->vec;
++    int changed = 0;
++    if (vec == NULL || vec->envs == NULL || vec->env_slot == NULL || vec->env_learner == NULL) return;
++    for (int s = 0; s < sp->num_hist && s < SELFPLAY_MAX_HIST; s++) {
++        flag[s] = sp->slot_is_bot[s] || strncmp(sp->hist[s].path, "bot:", 4) == 0
++            ? 0 : fice_member_hold(sp->hist[s].path, learner_hold);
++    }
++    for (int i = 0; i < vec->size; i++) {
++        int slot = vec->env_slot[i] - 1;
++        int learner = vec->env_learner[i];
++        if (slot < 0 || slot >= SELFPLAY_MAX_HIST || slot >= sp->num_hist) continue;
++        if (slot < 8 && vec->slot_bot[slot] >= 0) continue;
++        if (learner != 0 && learner != 1) continue;
++        if (vec->envs[i].hold_enabled[1 - learner] != flag[slot]) changed++;
++        puf_set_hold_enabled(&vec->envs[i], 1 - learner, flag[slot]);
++    }
++    if (changed) {
++        printf("selfplay hold seats:");
++        for (int s = 0; s < sp->num_hist; s++) printf(" %d=%d", s, flag[s]);
++        printf(" (%d envs changed)\n", changed);
++        fflush(stdout);
++    }
++}
++
+ // Task 8.3. Frozen mode: members must agree with each other. grow: one
+ // architecture for both, refused here rather than by a weight-count
+ // mismatch at load. Task 8.4. Encoder is part of that architecture.
+@@ -4947,6 +5053,7 @@
+         && sidecar_long(text, "hidden_size", &hidden)
+         && sidecar_long(text, "num_layers", &layers);
+     int enc = ok ? sidecar_encoder_kind(text, side) : 0;
++    if (ok) act_width_check("selfplay.frozen_path", side, text);
+     free(text);
+     if (!ok) {
+         fprintf(stderr,
+@@ -4960,8 +5067,11 @@
+     int learner_layers = (int)puf_ini_get(ini, "policy", "num_layers");
+     int learner_enc = ini_encoder_kind(ini, "policy", "encoder", 0);
+     int member_width = obs_width_for_spec((int)obs_spec);
++    // Task 16.1c: v5 and v6 carry the projection at 516, so they are not a prefix of v7 (only v2 to v4 are).
+     int prefix = !grow && obs_spec < learner_spec && member_width > 0
+-        && obs_size == member_width && learner_obs > obs_size;
++        && obs_size == member_width && learner_obs > obs_size
++        && !(learner_spec == 7 && obs_spec > 4)
++        && !((learner_spec == 8 || learner_spec == 9) && obs_spec > 3);  // Task 16.10a / 18.2a: v4 to v7 are not prefixes of v8 or v9
+     if (grow && (obs_spec != learner_spec || obs_size != learner_obs)) {
+         fprintf(stderr,
+             "selfplay.pool_mode grow needs one architecture for the learner and the pool (Task 8.7)\n");
+@@ -5034,6 +5144,7 @@
+         && sidecar_long(text, "hidden_size", &hidden)
+         && sidecar_long(text, "num_layers", &layers);
+     int enc = ok ? sidecar_encoder_kind(text, side) : 0;
++    if (ok) act_width_check("train.init_model_path", side, text);
+     free(text);
+     if (!ok) {
+         fprintf(stderr,
+@@ -5072,9 +5183,9 @@
+         int sizes[] = ACT_SIZES;
+         int total = 0;
+         for (int h = 0; h < NUM_ATNS; h++) total += sizes[h];
+-        if (total != FICE_NUM_ISSUABLE) {
+-            fprintf(stderr, "train.distil_coef: %d logits a row, %d issuable actions\n",
+-                total, FICE_NUM_ISSUABLE);
++        if (total != FICE_NUM_MACROS) {
++            fprintf(stderr, "train.distil_coef: %d logits a row, %d actions\n",
++                total, FICE_NUM_MACROS);
+             exit(1);
+         }
+     }
+@@ -5527,6 +5638,15 @@
+                 s, pufferl->global_step, shown);
+             hist->opp_started_step = current_step;
+         }
++        {
++            int learner_hold = (int)puf_ini_get(ini, "env", "hold_actions");
++            // A population member is not tracked per slot. Its mask would follow the learner's flag.
++            if (learner_hold && pufferl->vec->population_n > 0) {
++                fprintf(stderr, "selfplay.population_runs does not support env.hold_actions (Task 16.1b)\n");
++                exit(1);
++            }
++            fice_sync_hold_seats(pufferl, &selfplay, learner_hold);
++        }
+         if (pufferl->vec->population_n > 0) {
+             char members[1024];
+             int used = 0;
+@@ -5675,6 +5795,7 @@
+                     resampled = 1;
+                 }
+             }
++            if (resampled) fice_sync_hold_seats(pufferl, &selfplay, (int)puf_ini_get(ini, "env", "hold_actions"));
+             // Task 7.4b. One value per pool entry, in pool order.
+             if (resampled && selfplay.pool_m) {
+                 printf("selfplay pfsp step %ld size %d ", pufferl->global_step, selfplay.pool_size);

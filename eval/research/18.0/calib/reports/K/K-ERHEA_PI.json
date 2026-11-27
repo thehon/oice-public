@@ -1,0 +1,159 @@
+{
+  "engine": {
+    "abi": 2,
+    "obs_spec": 9
+  },
+  "harness": "eval_bridge",
+  "latency": {
+    "max_ms": 5.487938,
+    "n": 294394,
+    "over_16_67_ms": 0,
+    "p50_ms": 2.000142,
+    "p99_ms": 2.2860136900000008
+  },
+  "opponent": {
+    "bot": null,
+    "bots_md": 4,
+    "char": "ZEN",
+    "jar_ai": "ERHEA_PI",
+    "jar_sha256": "d480de1731cc4919388eae75a123c7df413d591155756999551741fd2afa53b5",
+    "search": null,
+    "state": "fresh",
+    "weights": null
+  },
+  "policy": {
+    "abi": 2,
+    "action_repeat": "unavailable",
+    "commit": "634b68706a77deae1a9f41efe41fa53fca6c9b94-dirty",
+    "decoding": "sample",
+    "kind": "checkpoint",
+    "obs_spec": 3,
+    "seeds": [
+      19100
+    ],
+    "sidecar": "eval/bridge_checkpoints/s41c-ctl-d14-s101/0000000099614720.json",
+    "sidecar_sha256": "a89e563b7f6990a013583d636c87933d55817b3cfa0b262e4140a5d7d62b6725",
+    "weights": "eval/bridge_checkpoints/s41c-ctl-d14-s101/0000000099614720.bin",
+    "weights_argument": "eval/bridge_checkpoints/s41c-ctl-d14-s101/0000000099614720.bin",
+    "weights_sha256": "c13cbd374297e19e6f40f4f7b8127547da9bc30858b030c7a64b57142b9590d5"
+  },
+  "results": {
+    "attacks_into_block": null,
+    "attacks_landed_per_round": null,
+    "entropy_in_range": null,
+    "episode_length": {
+      "high": 6096.44953040846,
+      "low": 5681.870469591539,
+      "mean": 5889.16,
+      "n": 50
+    },
+    "final_round_mean_score": {
+      "high": 0.9275724871888718,
+      "low": 0.7124275128111281,
+      "mean": 0.82,
+      "n": 50
+    },
+    "fireballs_per_round": null,
+    "hp_ahead_rate": {
+      "high": 0.9166267863791231,
+      "low": 0.7148551903823401,
+      "n": 50,
+      "value": 0.84
+    },
+    "hp_differential": {
+      "high": 332.2376340657088,
+      "low": 178.80236593429123,
+      "mean": 255.52,
+      "n": 50
+    },
+    "hp_differential_final": {
+      "high": 125.72575993626948,
+      "low": 46.994240063730516,
+      "mean": 86.36,
+      "n": 50
+    },
+    "match_draw_rate": {
+      "high": 0.07135003417431873,
+      "low": 0.0,
+      "n": 50,
+      "value": 0.0
+    },
+    "match_loss_rate": {
+      "high": 0.2618645719852809,
+      "low": 0.06950745262022862,
+      "n": 50,
+      "value": 0.14
+    },
+    "match_mean_score": {
+      "high": 0.9571563688082259,
+      "low": 0.7628436311917741,
+      "mean": 0.86,
+      "n": 50
+    },
+    "match_win_rate": {
+      "high": 0.9304925473797714,
+      "low": 0.7381354280147191,
+      "n": 50,
+      "value": 0.86
+    },
+    "mean_distance": {
+      "high": 142.48369558577838,
+      "low": 133.90877386924996,
+      "mean": 138.19623472751417,
+      "n": 50
+    },
+    "time_cornered": {
+      "high": 0.28920053172017784,
+      "low": 0.24256647853819374,
+      "mean": 0.2658835051291858,
+      "n": 50
+    },
+    "win_rate": {
+      "high": 0.902299172675462,
+      "low": 0.6920368054529739,
+      "n": 50,
+      "value": 0.82
+    }
+  },
+  "run": {
+    "honest": "unavailable",
+    "independent_per_game_reseed": false,
+    "input_sync": false,
+    "latency_samples": 294394,
+    "opponent_search": null,
+    "opponent_search_opponent_model": null,
+    "opponent_search_opponent_model_sha256": "unavailable",
+    "rng_policy": "one continuing stream from the run seed; not reseeded per game",
+    "search": null,
+    "search_lead": "unavailable",
+    "search_opponent_model": null,
+    "search_opponent_model_sha256": "unavailable",
+    "search_threads": "unavailable",
+    "seat": 0,
+    "seed": 19100
+  },
+  "schema": 1,
+  "scoring_contract": {
+    "legacy_win_rate": "final_round_mean_score",
+    "match_rule": "round_majority",
+    "version": 2
+  },
+  "setup": {
+    "action_repeat": 4,
+    "char_p1": "ZEN",
+    "char_p2": "ZEN",
+    "delay": 14,
+    "episodes": 50,
+    "honest": null,
+    "opponent_search_opponent_model": null,
+    "round_frames": 3600,
+    "rounds": 3,
+    "search": null,
+    "search_opponent_model": null,
+    "search_threads": null,
+    "seeds": [
+      19100
+    ]
+  },
+  "source": "bridge"
+}

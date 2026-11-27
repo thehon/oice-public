@@ -1,0 +1,317 @@
+{
+ "note": "17.7b: the 16.12 D arms with a constant retention anchor (A), five paired seeds 181-185. No launch until Henry's go; the reviewer sets base_commit and launch_allowed.",
+ "base_commit": "313dc8771f37be551ce6d578fcb0c0243e34cda0",
+ "launch_allowed": false,
+ "arms": [
+  {
+   "id": "s56a-A-d14-s181",
+   "wall_clock_s": 10800,
+   "panel": "v4",
+   "ladder": "fast",
+   "population_allow": [
+    "s34a2-exp-shipsearch-s95",
+    "s42a-cont-d14-s102"
+   ],
+   "overrides": {
+    "env.delay": "14",
+    "vec.hist_policy_percent": "1.0",
+    "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+    "train.ent_coef": "0.0003",
+    "selfplay.pool_mode": "grow",
+    "base.checkpoint_interval": "10",
+    "selfplay.opp_timeout_steps": "10000000",
+    "base.seed": "181",
+    "train.total_timesteps": "100000000",
+    "selfplay.pfsp_p": "2",
+    "train.init_run": "s41c-ctl-d14-s101@99614720",
+    "env.obs_spec": "8",
+    "env.read_block_off": "1",
+    "selfplay.population_runs": "s34a2-exp-shipsearch-s95@99614720,s42a-cont-d14-s102@99614720",
+    "selfplay.population_share": "0.40625",
+    "train.anchor_run": "s41c-ctl-d14-s101@99614720",
+    "train.anchor_coef": "1.0",
+    "train.anchor_coef_end": "1.0"
+   },
+   "proposal": {
+    "hypothesis": "17.7b seed 181: the 16.12 arm s52a-D-d14-s181 with a constant retention anchor, KL(ship || learner) on the learner's rows at coefficient 1.0 for the whole run (anchor s41c-ctl-d14-s101@99614720). Paired by seed with s52a-D-d14-s181.",
+    "predicts": {
+     "metric": "M",
+     "rung": 8,
+     "direction": "increase",
+     "vs": "s41c-ctl-d14-s101"
+    },
+    "parent": "s41c-ctl-d14-s101",
+    "proposer": "17.7b prep, ARCHITECTURE_IMPLEMENTATION.md",
+    "rationale": "Pre-registered before launch (17.7b). Identical to s52a-D-d14-s181 except the three anchor keys: same warm start, pool, population, share and seed. Stage 1 by eval/research/17.7/score.py under the frozen 16.12 stage-1 rule (pooled s43 M within -50 of the ship's, STAND_D_DB_BB starts at least 0.8 of the ship's), the D rows reused. Waiver: population_allow as in s52. No launch until Henry's go.",
+    "overrides": {
+     "env.delay": "14",
+     "vec.hist_policy_percent": "1.0",
+     "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+     "train.ent_coef": "0.0003",
+     "selfplay.pool_mode": "grow",
+     "base.checkpoint_interval": "10",
+     "selfplay.opp_timeout_steps": "10000000",
+     "base.seed": "181",
+     "train.total_timesteps": "100000000",
+     "selfplay.pfsp_p": "2",
+     "train.init_run": "s41c-ctl-d14-s101@99614720",
+     "env.obs_spec": "8",
+     "env.read_block_off": "1",
+     "selfplay.population_runs": "s34a2-exp-shipsearch-s95@99614720,s42a-cont-d14-s102@99614720",
+     "selfplay.population_share": "0.40625",
+     "train.anchor_run": "s41c-ctl-d14-s101@99614720",
+     "train.anchor_coef": "1.0",
+     "train.anchor_coef_end": "1.0"
+    }
+   }
+  },
+  {
+   "id": "s56b-A-d14-s182",
+   "wall_clock_s": 10800,
+   "panel": "v4",
+   "ladder": "fast",
+   "population_allow": [
+    "s34a2-exp-shipsearch-s95",
+    "s42a-cont-d14-s102"
+   ],
+   "overrides": {
+    "env.delay": "14",
+    "vec.hist_policy_percent": "1.0",
+    "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+    "train.ent_coef": "0.0003",
+    "selfplay.pool_mode": "grow",
+    "base.checkpoint_interval": "10",
+    "selfplay.opp_timeout_steps": "10000000",
+    "base.seed": "182",
+    "train.total_timesteps": "100000000",
+    "selfplay.pfsp_p": "2",
+    "train.init_run": "s41c-ctl-d14-s101@99614720",
+    "env.obs_spec": "8",
+    "env.read_block_off": "1",
+    "selfplay.population_runs": "s34a2-exp-shipsearch-s95@99614720,s42a-cont-d14-s102@99614720",
+    "selfplay.population_share": "0.40625",
+    "train.anchor_run": "s41c-ctl-d14-s101@99614720",
+    "train.anchor_coef": "1.0",
+    "train.anchor_coef_end": "1.0"
+   },
+   "proposal": {
+    "hypothesis": "17.7b seed 182: the 16.12 arm s52b-D-d14-s182 with a constant retention anchor, KL(ship || learner) on the learner's rows at coefficient 1.0 for the whole run (anchor s41c-ctl-d14-s101@99614720). Paired by seed with s52b-D-d14-s182.",
+    "predicts": {
+     "metric": "M",
+     "rung": 8,
+     "direction": "increase",
+     "vs": "s41c-ctl-d14-s101"
+    },
+    "parent": "s41c-ctl-d14-s101",
+    "proposer": "17.7b prep, ARCHITECTURE_IMPLEMENTATION.md",
+    "rationale": "Pre-registered before launch (17.7b). Identical to s52b-D-d14-s182 except the three anchor keys: same warm start, pool, population, share and seed. Stage 1 by eval/research/17.7/score.py under the frozen 16.12 stage-1 rule (pooled s43 M within -50 of the ship's, STAND_D_DB_BB starts at least 0.8 of the ship's), the D rows reused. Waiver: population_allow as in s52. No launch until Henry's go.",
+    "overrides": {
+     "env.delay": "14",
+     "vec.hist_policy_percent": "1.0",
+     "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+     "train.ent_coef": "0.0003",
+     "selfplay.pool_mode": "grow",
+     "base.checkpoint_interval": "10",
+     "selfplay.opp_timeout_steps": "10000000",
+     "base.seed": "182",
+     "train.total_timesteps": "100000000",
+     "selfplay.pfsp_p": "2",
+     "train.init_run": "s41c-ctl-d14-s101@99614720",
+     "env.obs_spec": "8",
+     "env.read_block_off": "1",
+     "selfplay.population_runs": "s34a2-exp-shipsearch-s95@99614720,s42a-cont-d14-s102@99614720",
+     "selfplay.population_share": "0.40625",
+     "train.anchor_run": "s41c-ctl-d14-s101@99614720",
+     "train.anchor_coef": "1.0",
+     "train.anchor_coef_end": "1.0"
+    }
+   }
+  },
+  {
+   "id": "s56c-A-d14-s183",
+   "wall_clock_s": 10800,
+   "panel": "v4",
+   "ladder": "fast",
+   "population_allow": [
+    "s34a2-exp-shipsearch-s95",
+    "s42a-cont-d14-s102"
+   ],
+   "overrides": {
+    "env.delay": "14",
+    "vec.hist_policy_percent": "1.0",
+    "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+    "train.ent_coef": "0.0003",
+    "selfplay.pool_mode": "grow",
+    "base.checkpoint_interval": "10",
+    "selfplay.opp_timeout_steps": "10000000",
+    "base.seed": "183",
+    "train.total_timesteps": "100000000",
+    "selfplay.pfsp_p": "2",
+    "train.init_run": "s41c-ctl-d14-s101@99614720",
+    "env.obs_spec": "8",
+    "env.read_block_off": "1",
+    "selfplay.population_runs": "s34a2-exp-shipsearch-s95@99614720,s42a-cont-d14-s102@99614720",
+    "selfplay.population_share": "0.40625",
+    "train.anchor_run": "s41c-ctl-d14-s101@99614720",
+    "train.anchor_coef": "1.0",
+    "train.anchor_coef_end": "1.0"
+   },
+   "proposal": {
+    "hypothesis": "17.7b seed 183: the 16.12 arm s52c-D-d14-s183 with a constant retention anchor, KL(ship || learner) on the learner's rows at coefficient 1.0 for the whole run (anchor s41c-ctl-d14-s101@99614720). Paired by seed with s52c-D-d14-s183.",
+    "predicts": {
+     "metric": "M",
+     "rung": 8,
+     "direction": "increase",
+     "vs": "s41c-ctl-d14-s101"
+    },
+    "parent": "s41c-ctl-d14-s101",
+    "proposer": "17.7b prep, ARCHITECTURE_IMPLEMENTATION.md",
+    "rationale": "Pre-registered before launch (17.7b). Identical to s52c-D-d14-s183 except the three anchor keys: same warm start, pool, population, share and seed. Stage 1 by eval/research/17.7/score.py under the frozen 16.12 stage-1 rule (pooled s43 M within -50 of the ship's, STAND_D_DB_BB starts at least 0.8 of the ship's), the D rows reused. Waiver: population_allow as in s52. No launch until Henry's go.",
+    "overrides": {
+     "env.delay": "14",
+     "vec.hist_policy_percent": "1.0",
+     "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+     "train.ent_coef": "0.0003",
+     "selfplay.pool_mode": "grow",
+     "base.checkpoint_interval": "10",
+     "selfplay.opp_timeout_steps": "10000000",
+     "base.seed": "183",
+     "train.total_timesteps": "100000000",
+     "selfplay.pfsp_p": "2",
+     "train.init_run": "s41c-ctl-d14-s101@99614720",
+     "env.obs_spec": "8",
+     "env.read_block_off": "1",
+     "selfplay.population_runs": "s34a2-exp-shipsearch-s95@99614720,s42a-cont-d14-s102@99614720",
+     "selfplay.population_share": "0.40625",
+     "train.anchor_run": "s41c-ctl-d14-s101@99614720",
+     "train.anchor_coef": "1.0",
+     "train.anchor_coef_end": "1.0"
+    }
+   }
+  },
+  {
+   "id": "s56d-A-d14-s184",
+   "wall_clock_s": 10800,
+   "panel": "v4",
+   "ladder": "fast",
+   "population_allow": [
+    "s34a2-exp-shipsearch-s95",
+    "s42a-cont-d14-s102"
+   ],
+   "overrides": {
+    "env.delay": "14",
+    "vec.hist_policy_percent": "1.0",
+    "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+    "train.ent_coef": "0.0003",
+    "selfplay.pool_mode": "grow",
+    "base.checkpoint_interval": "10",
+    "selfplay.opp_timeout_steps": "10000000",
+    "base.seed": "184",
+    "train.total_timesteps": "100000000",
+    "selfplay.pfsp_p": "2",
+    "train.init_run": "s41c-ctl-d14-s101@99614720",
+    "env.obs_spec": "8",
+    "env.read_block_off": "1",
+    "selfplay.population_runs": "s34a2-exp-shipsearch-s95@99614720,s42a-cont-d14-s102@99614720",
+    "selfplay.population_share": "0.40625",
+    "train.anchor_run": "s41c-ctl-d14-s101@99614720",
+    "train.anchor_coef": "1.0",
+    "train.anchor_coef_end": "1.0"
+   },
+   "proposal": {
+    "hypothesis": "17.7b seed 184: the 16.12 arm s52d-D-d14-s184 with a constant retention anchor, KL(ship || learner) on the learner's rows at coefficient 1.0 for the whole run (anchor s41c-ctl-d14-s101@99614720). Paired by seed with s52d-D-d14-s184.",
+    "predicts": {
+     "metric": "M",
+     "rung": 8,
+     "direction": "increase",
+     "vs": "s41c-ctl-d14-s101"
+    },
+    "parent": "s41c-ctl-d14-s101",
+    "proposer": "17.7b prep, ARCHITECTURE_IMPLEMENTATION.md",
+    "rationale": "Pre-registered before launch (17.7b). Identical to s52d-D-d14-s184 except the three anchor keys: same warm start, pool, population, share and seed. Stage 1 by eval/research/17.7/score.py under the frozen 16.12 stage-1 rule (pooled s43 M within -50 of the ship's, STAND_D_DB_BB starts at least 0.8 of the ship's), the D rows reused. Waiver: population_allow as in s52. No launch until Henry's go.",
+    "overrides": {
+     "env.delay": "14",
+     "vec.hist_policy_percent": "1.0",
+     "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+     "train.ent_coef": "0.0003",
+     "selfplay.pool_mode": "grow",
+     "base.checkpoint_interval": "10",
+     "selfplay.opp_timeout_steps": "10000000",
+     "base.seed": "184",
+     "train.total_timesteps": "100000000",
+     "selfplay.pfsp_p": "2",
+     "train.init_run": "s41c-ctl-d14-s101@99614720",
+     "env.obs_spec": "8",
+     "env.read_block_off": "1",
+     "selfplay.population_runs": "s34a2-exp-shipsearch-s95@99614720,s42a-cont-d14-s102@99614720",
+     "selfplay.population_share": "0.40625",
+     "train.anchor_run": "s41c-ctl-d14-s101@99614720",
+     "train.anchor_coef": "1.0",
+     "train.anchor_coef_end": "1.0"
+    }
+   }
+  },
+  {
+   "id": "s56e-A-d14-s185",
+   "wall_clock_s": 10800,
+   "panel": "v4",
+   "ladder": "fast",
+   "population_allow": [
+    "s34a2-exp-shipsearch-s95",
+    "s42a-cont-d14-s102"
+   ],
+   "overrides": {
+    "env.delay": "14",
+    "vec.hist_policy_percent": "1.0",
+    "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+    "train.ent_coef": "0.0003",
+    "selfplay.pool_mode": "grow",
+    "base.checkpoint_interval": "10",
+    "selfplay.opp_timeout_steps": "10000000",
+    "base.seed": "185",
+    "train.total_timesteps": "100000000",
+    "selfplay.pfsp_p": "2",
+    "train.init_run": "s41c-ctl-d14-s101@99614720",
+    "env.obs_spec": "8",
+    "env.read_block_off": "1",
+    "selfplay.population_runs": "s34a2-exp-shipsearch-s95@99614720,s42a-cont-d14-s102@99614720",
+    "selfplay.population_share": "0.40625",
+    "train.anchor_run": "s41c-ctl-d14-s101@99614720",
+    "train.anchor_coef": "1.0",
+    "train.anchor_coef_end": "1.0"
+   },
+   "proposal": {
+    "hypothesis": "17.7b seed 185: the 16.12 arm s52e-D-d14-s185 with a constant retention anchor, KL(ship || learner) on the learner's rows at coefficient 1.0 for the whole run (anchor s41c-ctl-d14-s101@99614720). Paired by seed with s52e-D-d14-s185.",
+    "predicts": {
+     "metric": "M",
+     "rung": 8,
+     "direction": "increase",
+     "vs": "s41c-ctl-d14-s101"
+    },
+    "parent": "s41c-ctl-d14-s101",
+    "proposer": "17.7b prep, ARCHITECTURE_IMPLEMENTATION.md",
+    "rationale": "Pre-registered before launch (17.7b). Identical to s52e-D-d14-s185 except the three anchor keys: same warm start, pool, population, share and seed. Stage 1 by eval/research/17.7/score.py under the frozen 16.12 stage-1 rule (pooled s43 M within -50 of the ship's, STAND_D_DB_BB starts at least 0.8 of the ship's), the D rows reused. Waiver: population_allow as in s52. No launch until Henry's go.",
+    "overrides": {
+     "env.delay": "14",
+     "vec.hist_policy_percent": "1.0",
+     "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+     "train.ent_coef": "0.0003",
+     "selfplay.pool_mode": "grow",
+     "base.checkpoint_interval": "10",
+     "selfplay.opp_timeout_steps": "10000000",
+     "base.seed": "185",
+     "train.total_timesteps": "100000000",
+     "selfplay.pfsp_p": "2",
+     "train.init_run": "s41c-ctl-d14-s101@99614720",
+     "env.obs_spec": "8",
+     "env.read_block_off": "1",
+     "selfplay.population_runs": "s34a2-exp-shipsearch-s95@99614720,s42a-cont-d14-s102@99614720",
+     "selfplay.population_share": "0.40625",
+     "train.anchor_run": "s41c-ctl-d14-s101@99614720",
+     "train.anchor_coef": "1.0",
+     "train.anchor_coef_end": "1.0"
+    }
+   }
+  }
+ ]
+}

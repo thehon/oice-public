@@ -1,0 +1,155 @@
+{
+  "note": "14.3c engineering canary. Three matched arms, seed 121, started from s41c-ctl-d14-s101@99614720. Ordinary, targeted, broad. One seed cannot promote. No launch until Henry's go.",
+  "base_commit": "012aa7bedd400b0ac1e6b6857ff1384cd9cde18d",
+  "launch_allowed": false,
+  "arms": [
+    {
+      "id": "s44a-ord-d14-s121",
+      "wall_clock_s": 10800,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "14",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "base.seed": "121",
+        "train.total_timesteps": "100000000",
+        "selfplay.pfsp_p": "2",
+        "train.init_run": "s41c-ctl-d14-s101@99614720"
+      },
+      "proposal": {
+        "hypothesis": "14.3c engineering canary, seed 121: s41c's delay-14 recipe continued from s41c-ctl-d14-s101@99614720 with resets off, for 99,614,720 free learning frames.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s41c-ctl-d14-s101"
+        },
+        "parent": "s41c-ctl-d14-s101",
+        "proposer": "14.3c prep, ARCHITECTURE_IMPLEMENTATION.md",
+        "rationale": "Pre-registered before launch. One paired seed, 121, shared by the three arms. This canary has no promotion claim. The scored checkpoint is the final scheduled step. Replication seeds 122-126 are reserved and are not in this sweep. 14.0b phase 2 signed five seeds and labelled the reserved-family study exploratory.",
+        "overrides": {
+          "env.delay": "14",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "base.seed": "121",
+          "train.total_timesteps": "100000000",
+          "selfplay.pfsp_p": "2",
+          "train.init_run": "s41c-ctl-d14-s101@99614720"
+        }
+      }
+    },
+    {
+      "id": "s44b-tgt-d14-s121",
+      "wall_clock_s": 10800,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "14",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "base.seed": "121",
+        "train.total_timesteps": "103284736",
+        "selfplay.pfsp_p": "2",
+        "train.init_run": "s41c-ctl-d14-s101@99614720",
+        "env.reset_archive": "eval/research/14.3b/reset_table.txt",
+        "env.reset_share": "0.3",
+        "env.reset_burnin": "32",
+        "env.reset_mode": "0"
+      },
+      "proposal": {
+        "hypothesis": "14.3c engineering canary, seed 121: the same continuation with targeted resets at share 0.3 and burn-in 32 from the archive2 train table. The primary contrast is this arm minus the ordinary arm.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s44a-ord-d14-s121"
+        },
+        "parent": "s41c-ctl-d14-s101",
+        "proposer": "14.3c prep, ARCHITECTURE_IMPLEMENTATION.md",
+        "rationale": "Pre-registered before launch. One paired seed, 121, shared by the three arms. This canary has no promotion claim. The scored checkpoint is the final scheduled step. Replication seeds 122-126 are reserved and are not in this sweep. 14.0b phase 2 signed five seeds and labelled the reserved-family study exploratory.",
+        "overrides": {
+          "env.delay": "14",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "base.seed": "121",
+          "train.total_timesteps": "103284736",
+          "selfplay.pfsp_p": "2",
+          "train.init_run": "s41c-ctl-d14-s101@99614720",
+          "env.reset_archive": "eval/research/14.3b/reset_table.txt",
+          "env.reset_share": "0.3",
+          "env.reset_burnin": "32",
+          "env.reset_mode": "0"
+        }
+      }
+    },
+    {
+      "id": "s44c-brd-d14-s121",
+      "wall_clock_s": 10800,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "14",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "base.seed": "121",
+        "train.total_timesteps": "103284736",
+        "selfplay.pfsp_p": "2",
+        "train.init_run": "s41c-ctl-d14-s101@99614720",
+        "env.reset_archive": "eval/research/14.3b/reset_table.txt",
+        "env.reset_share": "0.3",
+        "env.reset_burnin": "32",
+        "env.reset_mode": "1"
+      },
+      "proposal": {
+        "hypothesis": "14.3c engineering canary, seed 121: the same continuation with broad resets at share 0.3 and burn-in 32 from the same train table. The secondary contrast is the targeted arm minus this arm.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s44a-ord-d14-s121"
+        },
+        "parent": "s41c-ctl-d14-s101",
+        "proposer": "14.3c prep, ARCHITECTURE_IMPLEMENTATION.md",
+        "rationale": "Pre-registered before launch. One paired seed, 121, shared by the three arms. This canary has no promotion claim. The scored checkpoint is the final scheduled step. Replication seeds 122-126 are reserved and are not in this sweep. 14.0b phase 2 signed five seeds and labelled the reserved-family study exploratory.",
+        "overrides": {
+          "env.delay": "14",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "base.seed": "121",
+          "train.total_timesteps": "103284736",
+          "selfplay.pfsp_p": "2",
+          "train.init_run": "s41c-ctl-d14-s101@99614720",
+          "env.reset_archive": "eval/research/14.3b/reset_table.txt",
+          "env.reset_share": "0.3",
+          "env.reset_burnin": "32",
+          "env.reset_mode": "1"
+        }
+      }
+    }
+  ]
+}

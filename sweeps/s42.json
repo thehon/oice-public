@@ -1,0 +1,138 @@
+{
+  "note": "ARCHITECTURE_IMPLEMENTATION.md 13.1. Independent-seed replication of the shipped s41c-ctl-d14-s101 (seeds 102-104), one box, three arms. Henry's go 2026-11-04.",
+  "base_commit": "2d63d406785055ee85aa91796e0c7a1813c5cc02",
+  "arms": [
+    {
+      "id": "s42a-cont-d14-s102",
+      "wall_clock_s": 7200,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "14",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "base.seed": "102",
+        "train.total_timesteps": "100000000",
+        "selfplay.pfsp_p": "2",
+        "train.init_run": "s39d-gen2-d14-s77@299892736"
+      },
+      "proposal": {
+        "hypothesis": "13.1 s42a (seed 102): s41c's recipe exactly (the 12.7 pick continued 100M at delay 14, grow/PFSP p 2, ent 0.0003; pool = s39d's six kept members, the pick and s3-obsv3-d8-s75), only the seed changed. Independent-seed replication of the shipped s41c; s42a's BlackMamba audit (Stage 14, fixed in advance) tests whether s41c's -74 is the recipe or the checkpoint.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s39d-gen2-d14-s77"
+        },
+        "parent": "s41c-ctl-d14-s101",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md 13.1 (independent-seed replication), Henry's go 2026-11-04",
+        "rationale": "Pre-registered in ARCHITECTURE_IMPLEMENTATION 13.1 before the runs. s42a (seed 102) is audited against BlackMamba in Stage 14 regardless of development numbers (replaced in order by s42b, s42c only if training fails or its plain panel v4 mean is >150 below the pick's in either seat). Replicates if M >= -184 (+100 over the old ship+search -284); checkpoint luck if M <= -284; inconclusive between.",
+        "overrides": {
+          "env.delay": "14",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "base.seed": "102",
+          "train.total_timesteps": "100000000",
+          "selfplay.pfsp_p": "2",
+          "train.init_run": "s39d-gen2-d14-s77@299892736"
+        }
+      }
+    },
+    {
+      "id": "s42b-cont-d14-s103",
+      "wall_clock_s": 7200,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "14",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "base.seed": "103",
+        "train.total_timesteps": "100000000",
+        "selfplay.pfsp_p": "2",
+        "train.init_run": "s39d-gen2-d14-s77@299892736"
+      },
+      "proposal": {
+        "hypothesis": "13.1 s42b (seed 103): s41c's recipe exactly (the 12.7 pick continued 100M at delay 14, grow/PFSP p 2, ent 0.0003; pool = s39d's six kept members, the pick and s3-obsv3-d8-s75), only the seed changed. Independent-seed replication of the shipped s41c; s42a's BlackMamba audit (Stage 14, fixed in advance) tests whether s41c's -74 is the recipe or the checkpoint.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s39d-gen2-d14-s77"
+        },
+        "parent": "s41c-ctl-d14-s101",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md 13.1 (independent-seed replication), Henry's go 2026-11-04",
+        "rationale": "Pre-registered in ARCHITECTURE_IMPLEMENTATION 13.1 before the runs. s42a (seed 102) is audited against BlackMamba in Stage 14 regardless of development numbers (replaced in order by s42b, s42c only if training fails or its plain panel v4 mean is >150 below the pick's in either seat). Replicates if M >= -184 (+100 over the old ship+search -284); checkpoint luck if M <= -284; inconclusive between.",
+        "overrides": {
+          "env.delay": "14",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "base.seed": "103",
+          "train.total_timesteps": "100000000",
+          "selfplay.pfsp_p": "2",
+          "train.init_run": "s39d-gen2-d14-s77@299892736"
+        }
+      }
+    },
+    {
+      "id": "s42c-cont-d14-s104",
+      "wall_clock_s": 7200,
+      "panel": "v4",
+      "ladder": "fast",
+      "overrides": {
+        "env.delay": "14",
+        "vec.hist_policy_percent": "1.0",
+        "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+        "train.ent_coef": "0.0003",
+        "selfplay.pool_mode": "grow",
+        "base.checkpoint_interval": "10",
+        "selfplay.opp_timeout_steps": "10000000",
+        "base.seed": "104",
+        "train.total_timesteps": "100000000",
+        "selfplay.pfsp_p": "2",
+        "train.init_run": "s39d-gen2-d14-s77@299892736"
+      },
+      "proposal": {
+        "hypothesis": "13.1 s42c (seed 104): s41c's recipe exactly (the 12.7 pick continued 100M at delay 14, grow/PFSP p 2, ent 0.0003; pool = s39d's six kept members, the pick and s3-obsv3-d8-s75), only the seed changed. Independent-seed replication of the shipped s41c; s42a's BlackMamba audit (Stage 14, fixed in advance) tests whether s41c's -74 is the recipe or the checkpoint.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "s39d-gen2-d14-s77"
+        },
+        "parent": "s41c-ctl-d14-s101",
+        "proposer": "Claude Opus 5.5, ARCHITECTURE_IMPLEMENTATION.md 13.1 (independent-seed replication), Henry's go 2026-11-04",
+        "rationale": "Pre-registered in ARCHITECTURE_IMPLEMENTATION 13.1 before the runs. s42a (seed 102) is audited against BlackMamba in Stage 14 regardless of development numbers (replaced in order by s42b, s42c only if training fails or its plain panel v4 mean is >150 below the pick's in either seat). Replicates if M >= -184 (+100 over the old ship+search -284); checkpoint luck if M <= -284; inconclusive between.",
+        "overrides": {
+          "env.delay": "14",
+          "vec.hist_policy_percent": "1.0",
+          "selfplay.frozen_runs": "s21-exp-s76-s91@99614720,s6-exp-s75-s92@99614720,s21-exp-s76-s93@99614720,s7-league-d8-s75@99614720,bot:8,bot:9,s39d-gen2-d14-s77@299892736,s3-obsv3-d8-s75@99614720",
+          "train.ent_coef": "0.0003",
+          "selfplay.pool_mode": "grow",
+          "base.checkpoint_interval": "10",
+          "selfplay.opp_timeout_steps": "10000000",
+          "base.seed": "104",
+          "train.total_timesteps": "100000000",
+          "selfplay.pfsp_p": "2",
+          "train.init_run": "s39d-gen2-d14-s77@299892736"
+        }
+      }
+    }
+  ]
+}

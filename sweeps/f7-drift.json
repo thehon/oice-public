@@ -1,0 +1,168 @@
+{
+  "note": "The drift question, on Henry's go 2026-10-01. Six 1B arms at delay 8 on seeds 73, 75, 76: three with the pool off (prediction: worse than the same seed at 100M) and three with the rotating pool (prediction: better than the same seed with the pool off). 1B trains in about 26 minutes; the ladder is 30 to 50 minutes on the box; wall_clock_s is training only. Pool-off arms first so each pool arm's reference exists when it is judged.",
+  "base_commit": "b3b22a1b86f574ea664d2b684f1091d9cd2122a1",
+  "arms": [
+    {
+      "id": "f7-drift-nopool-s73",
+      "wall_clock_s": 9000,
+      "overrides": {
+        "env.delay": "8",
+        "selfplay.enabled": "0",
+        "base.seed": "73"
+      },
+      "proposal": {
+        "hypothesis": "With the pool off, ten times the steps makes the policy worse against the bots: the rung-8 margin of seed 73 at 1B decreases against the same seed at 100M.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "decrease",
+          "vs": "f7-11-d8"
+        },
+        "parent": "f7-s4-nopool-1b",
+        "proposer": "claude-fable-5.1, on Henry's go",
+        "rationale": "FINDINGS Step 4: f7-s4-nopool-1b (delay 14, pool off, 1B, seed 73) lost to the 100M pool-off run on every rung but one, rung 8 by about 250 to 290 HP, and its training record (bot_eval absent, entropy 3.47) did not look like the fork. One seed. This is the same question at delay 8, the best-known delay, on three seeds against the same seed at 100M, so a basin flip on one seed is visible as such. The prediction is the drift hypothesis itself: held means more steps hurt. The overrides are the ini's 1B with the pool off and the seed; total_timesteps is not written because the ini's value is 1B. Builds on f7-s4-nopool-1b and the nine-seed table.",
+        "overrides": {
+          "env.delay": "8",
+          "selfplay.enabled": "0",
+          "base.seed": "73"
+        }
+      }
+    },
+    {
+      "id": "f7-drift-nopool-s75",
+      "wall_clock_s": 9000,
+      "overrides": {
+        "env.delay": "8",
+        "selfplay.enabled": "0",
+        "base.seed": "75"
+      },
+      "proposal": {
+        "hypothesis": "With the pool off, ten times the steps makes the policy worse against the bots: the rung-8 margin of seed 75 at 1B decreases against the same seed at 100M.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "decrease",
+          "vs": "f7-s4-d8-s75"
+        },
+        "parent": "f7-s4-nopool-1b",
+        "proposer": "claude-fable-5.1, on Henry's go",
+        "rationale": "FINDINGS Step 4: f7-s4-nopool-1b (delay 14, pool off, 1B, seed 73) lost to the 100M pool-off run on every rung but one, rung 8 by about 250 to 290 HP, and its training record (bot_eval absent, entropy 3.47) did not look like the fork. One seed. This is the same question at delay 8, the best-known delay, on three seeds against the same seed at 100M, so a basin flip on one seed is visible as such. The prediction is the drift hypothesis itself: held means more steps hurt. The overrides are the ini's 1B with the pool off and the seed; total_timesteps is not written because the ini's value is 1B. Builds on f7-s4-nopool-1b and the nine-seed table.",
+        "overrides": {
+          "env.delay": "8",
+          "selfplay.enabled": "0",
+          "base.seed": "75"
+        }
+      }
+    },
+    {
+      "id": "f7-drift-nopool-s76",
+      "wall_clock_s": 9000,
+      "overrides": {
+        "env.delay": "8",
+        "selfplay.enabled": "0",
+        "base.seed": "76"
+      },
+      "proposal": {
+        "hypothesis": "With the pool off, ten times the steps makes the policy worse against the bots: the rung-8 margin of seed 76 at 1B decreases against the same seed at 100M.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "decrease",
+          "vs": "f7-seeds-s76"
+        },
+        "parent": "f7-s4-nopool-1b",
+        "proposer": "claude-fable-5.1, on Henry's go",
+        "rationale": "FINDINGS Step 4: f7-s4-nopool-1b (delay 14, pool off, 1B, seed 73) lost to the 100M pool-off run on every rung but one, rung 8 by about 250 to 290 HP, and its training record (bot_eval absent, entropy 3.47) did not look like the fork. One seed. This is the same question at delay 8, the best-known delay, on three seeds against the same seed at 100M, so a basin flip on one seed is visible as such. The prediction is the drift hypothesis itself: held means more steps hurt. The overrides are the ini's 1B with the pool off and the seed; total_timesteps is not written because the ini's value is 1B. Builds on f7-s4-nopool-1b and the nine-seed table.",
+        "overrides": {
+          "env.delay": "8",
+          "selfplay.enabled": "0",
+          "base.seed": "76"
+        }
+      }
+    },
+    {
+      "id": "f7-drift-pool-s73",
+      "wall_clock_s": 9000,
+      "overrides": {
+        "env.delay": "8",
+        "base.seed": "73",
+        "selfplay.opp_timeout_steps": "20000000",
+        "base.checkpoint_interval": "19"
+      },
+      "proposal": {
+        "hypothesis": "A pool that rotates through the run's recent checkpoints keeps a 1B run from drifting: the rung-8 margin of seed 73 at 1B with the rotating pool increases against the same seed at 1B with the pool off.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "f7-drift-nopool-s73"
+        },
+        "parent": "f7-s4-nopool-1b",
+        "proposer": "claude-fable-5.1, on Henry's go",
+        "rationale": "At 100M the rotating pool (opp_timeout_steps 20M, checkpoint_interval 19) was at best neutral (FINDINGS, The pool as a pool). The case for it was never 100M: it is that self-play against nothing but the current policy drifts once the bots are beaten, which is what f7-s4-nopool-1b looked like. At 1B the same settings rotate fifty times through a pool of the last sixteen checkpoints. Compared against the same seed's pool-off 1B arm in this file, so the pair shares a seed and a budget and differs only in the pool. Three seeds. If the pool-off arms do not drift, this comparison is a null and says so.",
+        "overrides": {
+          "env.delay": "8",
+          "base.seed": "73",
+          "selfplay.opp_timeout_steps": "20000000",
+          "base.checkpoint_interval": "19"
+        }
+      }
+    },
+    {
+      "id": "f7-drift-pool-s75",
+      "wall_clock_s": 9000,
+      "overrides": {
+        "env.delay": "8",
+        "base.seed": "75",
+        "selfplay.opp_timeout_steps": "20000000",
+        "base.checkpoint_interval": "19"
+      },
+      "proposal": {
+        "hypothesis": "A pool that rotates through the run's recent checkpoints keeps a 1B run from drifting: the rung-8 margin of seed 75 at 1B with the rotating pool increases against the same seed at 1B with the pool off.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "f7-drift-nopool-s75"
+        },
+        "parent": "f7-s4-nopool-1b",
+        "proposer": "claude-fable-5.1, on Henry's go",
+        "rationale": "At 100M the rotating pool (opp_timeout_steps 20M, checkpoint_interval 19) was at best neutral (FINDINGS, The pool as a pool). The case for it was never 100M: it is that self-play against nothing but the current policy drifts once the bots are beaten, which is what f7-s4-nopool-1b looked like. At 1B the same settings rotate fifty times through a pool of the last sixteen checkpoints. Compared against the same seed's pool-off 1B arm in this file, so the pair shares a seed and a budget and differs only in the pool. Three seeds. If the pool-off arms do not drift, this comparison is a null and says so.",
+        "overrides": {
+          "env.delay": "8",
+          "base.seed": "75",
+          "selfplay.opp_timeout_steps": "20000000",
+          "base.checkpoint_interval": "19"
+        }
+      }
+    },
+    {
+      "id": "f7-drift-pool-s76",
+      "wall_clock_s": 9000,
+      "overrides": {
+        "env.delay": "8",
+        "base.seed": "76",
+        "selfplay.opp_timeout_steps": "20000000",
+        "base.checkpoint_interval": "19"
+      },
+      "proposal": {
+        "hypothesis": "A pool that rotates through the run's recent checkpoints keeps a 1B run from drifting: the rung-8 margin of seed 76 at 1B with the rotating pool increases against the same seed at 1B with the pool off.",
+        "predicts": {
+          "metric": "M",
+          "rung": 8,
+          "direction": "increase",
+          "vs": "f7-drift-nopool-s76"
+        },
+        "parent": "f7-s4-nopool-1b",
+        "proposer": "claude-fable-5.1, on Henry's go",
+        "rationale": "At 100M the rotating pool (opp_timeout_steps 20M, checkpoint_interval 19) was at best neutral (FINDINGS, The pool as a pool). The case for it was never 100M: it is that self-play against nothing but the current policy drifts once the bots are beaten, which is what f7-s4-nopool-1b looked like. At 1B the same settings rotate fifty times through a pool of the last sixteen checkpoints. Compared against the same seed's pool-off 1B arm in this file, so the pair shares a seed and a budget and differs only in the pool. Three seeds. If the pool-off arms do not drift, this comparison is a null and says so.",
+        "overrides": {
+          "env.delay": "8",
+          "base.seed": "76",
+          "selfplay.opp_timeout_steps": "20000000",
+          "base.checkpoint_interval": "19"
+        }
+      }
+    }
+  ]
+}
