@@ -1,6 +1,6 @@
 import base64, glob, json, os
-S = "/tmp/claude-1000/-home-exedev-oice/773e6ae6-03a9-49a8-8449-55e147923c83/scratchpad"
-D = "/home/exedev/oice/third_party/FightingICE7.1/data/characters/ZEN/graphics"
+S = os.environ["WORK"]  # scratch dir holding logos/pf96.png (PufferLib avatar) and anim/anim.js
+D = os.environ.get("OICE_ROOT", ".") + "/third_party/FightingICE7.1/data/characters/ZEN/graphics"
 def uri(p): return "data:image/png;base64," + base64.b64encode(open(p, "rb").read()).decode()
 sprites = {a: [uri(p) for p in sorted(glob.glob(f"{D}/{a}/*.png"))] for a in ["STAND", "STAND_FB", "STAND_RECOV", "FORWARD_WALK"]}
 sprites["PUFFER"] = [uri(f"{S}/logos/pf96.png")]
