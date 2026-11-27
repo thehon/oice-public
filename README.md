@@ -45,10 +45,10 @@ Our agent is a single small neural network. It plays from the game state alone, 
 
 The arena is packaged as two environments on the [Prime Intellect Environments Hub](https://app.primeintellect.ai/dashboard/environments), built on [Verifiers](https://github.com/PrimeIntellect-ai/verifiers). Both use our C simulator, frozen opponents from the research, our scoring and an HTML replay viewer.
 
-| Environment | The question | The agent's task |
-| --- | --- | --- |
-| [**oice-env**](https://app.primeintellect.ai/dashboard/environments/thehon/oice-env) | Can a coding agent write a fighter? | Write a Python controller, test it against frozen opponents, submit one |
-| [**oice-rl-training**](https://app.primeintellect.ai/dashboard/environments/thehon/oice-rl-training) | Can a coding agent train a fighter? | Write the learning code, train within a fixed compute budget, submit a policy |
+| Hub | Environment | The question | The agent's task |
+| --- | --- | --- | --- |
+| <a href="https://app.primeintellect.ai/dashboard/environments/thehon/oice-env"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/prime-intellect-dark.svg" /><img src="docs/assets/prime-intellect-light.svg" alt="Prime Intellect" height="14" /></picture></a> | [**oice-env**](https://app.primeintellect.ai/dashboard/environments/thehon/oice-env) | Can a coding agent write a fighter? | Write a Python controller, test it against frozen opponents, submit one |
+| <a href="https://app.primeintellect.ai/dashboard/environments/thehon/oice-rl-training"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/prime-intellect-dark.svg" /><img src="docs/assets/prime-intellect-light.svg" alt="Prime Intellect" height="14" /></picture></a> | [**oice-rl-training**](https://app.primeintellect.ai/dashboard/environments/thehon/oice-rl-training) | Can a coding agent train a fighter? | Write the learning code, train within a fixed compute budget, submit a policy |
 
 ```sh
 prime env install thehon/oice-env@0.1.0rc16 --prerelease
