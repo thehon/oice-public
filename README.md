@@ -41,48 +41,6 @@ Because the official Java game is too slow for billions of training steps, we re
 
 For the full story (dead ends included), see the chronological research log in [JOURNEY.md](JOURNEY.md). Every measurement and experimental record lives in [FINDINGS.md](FINDINGS.md).
 
-## Try it yourself
-
-We packaged the C simulator, a suite of fixed opponents from this project, our scoring, and an HTML replay viewer as two environments on the [Prime Intellect Environments Hub](https://app.primeintellect.ai/dashboard/environments), built on [Verifiers](https://github.com/PrimeIntellect-ai/verifiers):
-
-| Hub | Environment | Question | Task |
-| --- | --- | --- | --- |
-| <a href="https://app.primeintellect.ai/dashboard/environments/thehon/oice-env"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/prime-intellect-dark.svg" /><img src="docs/assets/prime-intellect-light.svg" alt="Prime Intellect" height="14" /></picture></a> | [**oice-env**](https://app.primeintellect.ai/dashboard/environments/thehon/oice-env) | Can a coding agent write a fighter? | Write a Python controller, test it against fixed opponents, and submit one |
-| <a href="https://app.primeintellect.ai/dashboard/environments/thehon/oice-rl-training"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/prime-intellect-dark.svg" /><img src="docs/assets/prime-intellect-light.svg" alt="Prime Intellect" height="14" /></picture></a> | [**oice-rl-training**](https://app.primeintellect.ai/dashboard/environments/thehon/oice-rl-training) | Can a coding agent train a fighter? | Write the training code, train under a fixed compute budget, and submit a policy |
-
-```sh
-prime env install thehon/oice-env@0.1.0rc17 --prerelease
-prime env install thehon/oice-rl-training@0.1.0rc11 --prerelease
-```
-
-Opponent weights come from the [`oice-env-weights-v1`](https://github.com/thehon/oice-public/releases/tag/oice-env-weights-v1) release and character data comes from FightingICE v7.1; the [oice-env page](https://app.primeintellect.ai/dashboard/environments/thehon/oice-env) lists the setup commands.
-
-You can also use `oice-env` directly as a standalone RL environment. `FightingEnv` (and the batched `VecFightingEnv`) expose `reset` and `step` with 14-frame delayed observations, legal-action masks, and HP-difference rewards. Its strongest built-in opponent, `policy-s58`, is the agent in the video above.
-
-```python
-from oice_env import FightingEnv
-
-env = FightingEnv("policy-s58", rounds=1, round_frames=3600)
-try:
-    observation, info = env.reset(seed=123)
-    # Feed observations to your policy and call env.step(action).
-finally:
-    env.close()
-```
-
-Note: we don't redistribute third-party competition bots (including BlackMamba), so scores in these environments aren't directly comparable to the benchmark table above.
-
-## How it fits together
-
-<p align="center"><img src="docs/assets/oice-overview.svg" alt="System map: the FightingICE Java game, our C simulator and PufferLib training, with numbered arrows from the game's rules to the BlackMamba audit and the Prime Intellect environments" width="900" /></p>
-
-The diagram traces the pipeline from the official Java game to GPU training and back:
-
-- **C combat simulator ([`engine/`](engine/)):** Reimplements FightingICE 7.1's combat physics fast enough for large-scale RL, checked frame-for-frame against recorded Java matches in [`fixtures/`](fixtures/README.md) *(steps 1–2)*.
-- **Parallel RL training ([`env/ocean/fice/`](env/ocean/fice/)):** Wraps the C engine as a PufferLib environment running thousands of delayed games in parallel, alongside imitation clones of six competition bots learned from 3,500 recorded Java games *(steps 3–4)*.
-- **Real-time Java bridge ([`bridge/`](bridge/README.md)):** Exports the trained weights to a small file, runs inference in C on a single CPU core, and plays inside the official Java game for the held-out BlackMamba evaluation *(steps 5–7)*.
-- **Public benchmarks:** Packages the same simulator and trained policies into the two Prime Intellect environments above *(step 8)*.
-
 ## How it was trained
 
 <p align="center">
@@ -133,6 +91,48 @@ The diagram traces the pipeline from the official Java game to GPU training and 
 | Confidence intervals over seeds and games | [Agarwal et al.](https://arxiv.org/abs/2108.13264) (NeurIPS 2021) |
 
 </details>
+
+## Try it yourself
+
+We packaged the C simulator, a suite of fixed opponents from this project, our scoring, and an HTML replay viewer as two environments on the [Prime Intellect Environments Hub](https://app.primeintellect.ai/dashboard/environments), built on [Verifiers](https://github.com/PrimeIntellect-ai/verifiers):
+
+| Hub | Environment | Question | Task |
+| --- | --- | --- | --- |
+| <a href="https://app.primeintellect.ai/dashboard/environments/thehon/oice-env"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/prime-intellect-dark.svg" /><img src="docs/assets/prime-intellect-light.svg" alt="Prime Intellect" height="14" /></picture></a> | [**oice-env**](https://app.primeintellect.ai/dashboard/environments/thehon/oice-env) | Can a coding agent write a fighter? | Write a Python controller, test it against fixed opponents, and submit one |
+| <a href="https://app.primeintellect.ai/dashboard/environments/thehon/oice-rl-training"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/prime-intellect-dark.svg" /><img src="docs/assets/prime-intellect-light.svg" alt="Prime Intellect" height="14" /></picture></a> | [**oice-rl-training**](https://app.primeintellect.ai/dashboard/environments/thehon/oice-rl-training) | Can a coding agent train a fighter? | Write the training code, train under a fixed compute budget, and submit a policy |
+
+```sh
+prime env install thehon/oice-env@0.1.0rc17 --prerelease
+prime env install thehon/oice-rl-training@0.1.0rc11 --prerelease
+```
+
+Opponent weights come from the [`oice-env-weights-v1`](https://github.com/thehon/oice-public/releases/tag/oice-env-weights-v1) release and character data comes from FightingICE v7.1; the [oice-env page](https://app.primeintellect.ai/dashboard/environments/thehon/oice-env) lists the setup commands.
+
+You can also use `oice-env` directly as a standalone RL environment. `FightingEnv` (and the batched `VecFightingEnv`) expose `reset` and `step` with 14-frame delayed observations, legal-action masks, and HP-difference rewards. Its strongest built-in opponent, `policy-s58`, is the agent in the video above.
+
+```python
+from oice_env import FightingEnv
+
+env = FightingEnv("policy-s58", rounds=1, round_frames=3600)
+try:
+    observation, info = env.reset(seed=123)
+    # Feed observations to your policy and call env.step(action).
+finally:
+    env.close()
+```
+
+Note: we don't redistribute third-party competition bots (including BlackMamba), so scores in these environments aren't directly comparable to the benchmark table above.
+
+## How it fits together
+
+<p align="center"><img src="docs/assets/oice-overview.svg" alt="System map: the FightingICE Java game, our C simulator and PufferLib training, with numbered arrows from the game's rules to the BlackMamba audit and the Prime Intellect environments" width="900" /></p>
+
+The diagram traces the pipeline from the official Java game to GPU training and back:
+
+- **C combat simulator ([`engine/`](engine/)):** Reimplements FightingICE 7.1's combat physics fast enough for large-scale RL, checked frame-for-frame against recorded Java matches in [`fixtures/`](fixtures/README.md) *(steps 1–2)*.
+- **Parallel RL training ([`env/ocean/fice/`](env/ocean/fice/)):** Wraps the C engine as a PufferLib environment running thousands of delayed games in parallel, alongside imitation clones of six competition bots learned from 3,500 recorded Java games *(steps 3–4)*.
+- **Real-time Java bridge ([`bridge/`](bridge/README.md)):** Exports the trained weights to a small file, runs inference in C on a single CPU core, and plays inside the official Java game for the held-out BlackMamba evaluation *(steps 5–7)*.
+- **Public benchmarks:** Packages the same simulator and trained policies into the two Prime Intellect environments above *(step 8)*.
 
 ## How we kept ourselves honest
 
