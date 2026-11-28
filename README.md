@@ -51,8 +51,8 @@ We packaged the C simulator, a suite of fixed opponents from this project, our s
 | <a href="https://app.primeintellect.ai/dashboard/environments/thehon/oice-rl-training"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/prime-intellect-dark.svg" /><img src="docs/assets/prime-intellect-light.svg" alt="Prime Intellect" height="14" /></picture></a> | [**oice-rl-training**](https://app.primeintellect.ai/dashboard/environments/thehon/oice-rl-training) | Can a coding agent train a fighter? | Write the training code, train under a fixed compute budget, and submit a policy |
 
 ```sh
-prime env install thehon/oice-env@0.1.0rc16 --prerelease
-prime env install thehon/oice-rl-training@0.1.0rc10 --prerelease
+prime env install thehon/oice-env@0.1.0rc17 --prerelease
+prime env install thehon/oice-rl-training@0.1.0rc11 --prerelease
 ```
 
 Opponent weights come from the [`oice-env-weights-v1`](https://github.com/thehon/oice-public/releases/tag/oice-env-weights-v1) release and character data comes from FightingICE v7.1; the [oice-env page](https://app.primeintellect.ai/dashboard/environments/thehon/oice-env) lists the setup commands.
